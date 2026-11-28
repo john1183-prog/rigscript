@@ -5,8 +5,9 @@ package com.example.engine
  * [start]/[end] are the unit's character range in the layer's text (end exclusive). [opacity] and [scale] multiply
  * the layer's own; [offsetX]/[offsetY] are a displacement in fractions of the canvas (the same numbers the block
  * enter styles use for their slide). Produced by [OverlayResolver]; the renderers only draw it (I3).
+ * A data class (WP3.2) so two resolves of the same layer and time compare equal, which the seek-equals-sequential tests need.
  */
-class TextUnitState(
+data class TextUnitState(
     val start: Int,
     val end: Int,
     val opacity: Float,

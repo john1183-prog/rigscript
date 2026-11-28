@@ -271,6 +271,8 @@ object ScriptValidator {
                 warnings += "textMode is only used by text layers, ignored on: ${bad.joinToString { it.id.ifBlank { "@${it.startSec}s" } }}"
             }
 
+        validateBehaviors(layers, warnings)
+
         val knownBoneIds = StickFigureRig.BONE_INDEX.keys
         layers.filter { layer ->
             val pb = layer.parentBone
@@ -442,6 +444,76 @@ object ScriptValidator {
             }
         }
         return out
+    }
+
+    /**
+     * Behaviors (WP3.2): every way a `behavior` can quietly do nothing or less than written. An unknown type or prop adds
+     * no motion, a follow with no usable target adds none, a follow chain longer than [OverlayBehaviors.MAX_FOLLOW_DEPTH]
+     * hops (or a cycle) is cut, out-of-range numbers are clamped, and a particles layer ignores its behavior.
+     */
+    private fun validateBehaviors(layers: List<com.example.data.OverlayLayer>, warnings: MutableList<String>) {
+        val withBehavior = layers.filter { it.behavior != null }
+        if (withBehavior.isEmpty()) return
+        fun label(l: com.example.data.OverlayLayer) = l.id.ifBlank { "@${l.startSec}s" }
+
+        unknownValues(withBehavior.map { it.behavior!!.type }, OverlayBehaviors.TYPES)
+            .takeIf { it.isNotEmpty() }
+            ?.let { warnings += "Unknown overlay behavior type(s), no motion applied: ${it.map { t -> t.ifBlank { "(empty)" } }.joinToString()}" }
+
+        withBehavior.filter { l ->
+            val b = l.behavior!!
+            (b.type == OverlayBehaviors.OSCILLATE && b.prop != null && b.prop !in OverlayBehaviors.OSCILLATE_PROPS) ||
+                (b.type == OverlayBehaviors.PULSE && b.prop != null && b.prop !in OverlayBehaviors.PULSE_PROPS)
+        }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad ->
+                warnings += "Unknown behavior prop value(s), no motion applied (oscillate: x, y, scale, rotationDeg, opacity; pulse: scale, opacity): ${bad.joinToString { "${label(it)}='${it.behavior!!.prop}'" }}"
+            }
+
+        withBehavior.filter { it.type == "particles" }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "behavior is not used by particles layers, ignored on: ${bad.joinToString { label(it) }}" }
+
+        withBehavior.filter { (it.behavior!!.periodSec ?: 1f) < OverlayBehaviors.MIN_PERIOD_SEC && it.behavior!!.type != OverlayBehaviors.FOLLOW }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Behavior periodSec below ${OverlayBehaviors.MIN_PERIOD_SEC} is raised to it, on: ${bad.joinToString { label(it) }}" }
+
+        val follows = withBehavior.filter { it.behavior!!.type == OverlayBehaviors.FOLLOW }
+        if (follows.isEmpty()) return
+        val byId = layers.filter { it.id.isNotBlank() }.associateBy { it.id }
+        follows.filter { l ->
+            val t = l.behavior!!.target
+            t.isNullOrBlank() || t == l.id || t !in byId
+        }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad ->
+                warnings += "Follow behavior(s) whose target is missing, is the layer itself or matches no layer id, no motion applied: ${bad.joinToString { "${label(it)}->'${it.behavior!!.target ?: ""}'" }}"
+            }
+        follows.filter { it.behavior!!.lagSec < 0f || it.behavior!!.lagSec > OverlayBehaviors.MAX_LAG_SEC }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Follow lagSec outside 0..${OverlayBehaviors.MAX_LAG_SEC} is clamped, on: ${bad.joinToString { label(it) }}" }
+        follows.filter { l -> l.behavior!!.amount?.let { it < -OverlayBehaviors.MAX_FOLLOW_GAIN || it > OverlayBehaviors.MAX_FOLLOW_GAIN } == true }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Follow amount (gain) outside -${OverlayBehaviors.MAX_FOLLOW_GAIN}..${OverlayBehaviors.MAX_FOLLOW_GAIN} is clamped, on: ${bad.joinToString { label(it) }}" }
+
+        // The number of follow hops from each follower: a chain longer than the guard, or a cycle, is cut at render time.
+        fun hops(start: com.example.data.OverlayLayer): Int {
+            var cur = start
+            var n = 0
+            while (n <= OverlayBehaviors.MAX_FOLLOW_DEPTH + 1) {
+                val b = cur.behavior
+                if (b == null || b.type != OverlayBehaviors.FOLLOW) return n
+                val next = b.target?.let { byId[it] }?.takeIf { it !== cur } ?: return n
+                cur = next
+                n++
+            }
+            return n
+        }
+        follows.filter { hops(it) > OverlayBehaviors.MAX_FOLLOW_DEPTH }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad ->
+                warnings += "Follow chain(s) of more than ${OverlayBehaviors.MAX_FOLLOW_DEPTH} hops or a follow cycle, the chain is cut after ${OverlayBehaviors.MAX_FOLLOW_DEPTH} hops: ${bad.joinToString { label(it) }}"
+            }
     }
 
     private fun unknownValues(values: List<String>, allowed: Set<String>, caseInsensitive: Boolean = false): List<String> {

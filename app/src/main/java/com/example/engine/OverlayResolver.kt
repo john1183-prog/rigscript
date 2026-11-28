@@ -154,13 +154,13 @@ object OverlayResolver {
             if (layer.type == "particles") {
                 out += expandParticles(layer, timeSec - layer.startSec)
             } else {
-                out += resolveOne(layer, timeSec)
+                out += resolveOne(layer, timeSec, layers)
             }
         }
         return out
     }
 
-    private fun resolveOne(layer: OverlayLayer, timeSec: Float): TimeResolvedOverlay {
+    private fun resolveOne(layer: OverlayLayer, timeSec: Float, layers: List<OverlayLayer>): TimeResolvedOverlay {
         val windowLen = (layer.endSec - layer.startSec).coerceAtLeast(0.001f)
         val halfWindow = windowLen / 2f
         val enterDur = layer.enterDuration.coerceIn(0.001f, halfWindow)
@@ -218,22 +218,118 @@ object OverlayResolver {
         val poseAngles: List<Float>? = if (layer.type == "figure") resolveFigurePose(layer.pose) else null
         val expressionIndex = if (layer.type == "figure") Expression.fromString(layer.expression ?: "normal") else 0
 
+        // Behavior (WP3.2): an additive closed-form motion on top of everything above. Skipped entirely (no allocation,
+        // no arithmetic) for a layer without one, so legacy layers resolve exactly as before (I1). A fault in a behavior
+        // is recorded and the behavior skipped for this frame; it never reaches playback or export (I11).
+        var outX = finalX
+        var outY = finalY
+        var outScale = finalScale
+        var outOpacity = finalOpacity
+        var outRotation = finalRotation
+        var outTrail = trailPts
+        val behavior = layer.behavior
+        if (behavior != null && OverlayBehaviors.isKnown(behavior)) {
+            try {
+                val off = OverlayBehaviors.Offsets()
+                if (behavior.type == OverlayBehaviors.FOLLOW) {
+                    val d = DoubleArray(2)
+                    followOffset(layers, layer, behavior, timeSec, 0, d)
+                    off.dx = d[0]; off.dy = d[1]
+                } else {
+                    OverlayBehaviors.accumulate(behavior, layer.id, tSinceStart.toDouble(), off)
+                }
+                outX += off.dx.toFloat()
+                outY += off.dy.toFloat()
+                if (off.dScale != 0.0) outScale = (outScale + off.dScale.toFloat()).coerceAtLeast(0f)
+                if (off.dOpacity != 0.0) outOpacity = (outOpacity + off.dOpacity.toFloat()).coerceIn(0f, 1f)
+                outRotation += off.dRotationDeg.toFloat()
+                if (outTrail.isNotEmpty() && (off.dx != 0.0 || off.dy != 0.0)) {
+                    // the trail's head is the layer's current position, so it moves with the layer
+                    val sx = off.dx.toFloat(); val sy = off.dy.toFloat()
+                    outTrail = outTrail.map { (px, py) -> (px + sx) to (py + sy) }
+                }
+            } catch (e: Throwable) {
+                OverlayBehaviors.recordFault(e)
+            }
+        }
+
         return TimeResolvedOverlay(
             id = layer.id, type = layer.type, shape = layer.shape,
             parentBone = layer.parentBone, parentLayer = layer.parentLayer,
-            localX = finalX, localY = finalY,
-            localRotationDeg = finalRotation, localScale = finalScale,
-            opacity = finalOpacity,
+            localX = outX, localY = outY,
+            localRotationDeg = outRotation, localScale = outScale,
+            opacity = outOpacity,
             text = layer.text, fontSize = layer.fontSize, bold = layer.bold, align = layer.align,
             color = layer.color, gradientColor = layer.gradientColor,
             width = layer.width, height = layer.height, radius = layer.radius,
             glow = layer.glow, glowColor = layer.glowColor ?: layer.color, glowRadius = layer.glowRadius,
-            velocityAngleDeg = velocityAngle, trailPointsLocal = trailPts,
+            velocityAngleDeg = velocityAngle, trailPointsLocal = outTrail,
             figurePoseAngles = poseAngles, figureExpression = expressionIndex,
             inFrontOfFigure = layer.inFrontOfFigure,
             screenSpace = layer.screenSpace,
             textUnits = textUnits
         )
+    }
+
+    /**
+     * Follow (WP3.2): the additive (x, y) offset of [layer] for a behavior of type `follow` at absolute time [tAbs], written
+     * to [out] (0, 0 when the target is missing, the layer itself, or the chain is [OverlayBehaviors.MAX_FOLLOW_DEPTH]
+     * follows deep). It is the target's movement since the target's own start, taken [OverlayBehaviors.followLag] seconds
+     * late (clamped into the target's window) and scaled by the gain, so a layer placed beside its target stays beside it.
+     * Python twin: `behavior_proto.follow_offset`.
+     */
+    private fun followOffset(layers: List<OverlayLayer>, layer: OverlayLayer, b: com.example.data.OverlayBehavior, tAbs: Float, depth: Int, out: DoubleArray) {
+        out[0] = 0.0; out[1] = 0.0
+        if (depth >= OverlayBehaviors.MAX_FOLLOW_DEPTH) return
+        val targetId = b.target
+        if (targetId.isNullOrBlank()) return
+        val target = layers.firstOrNull { it.id == targetId && it !== layer } ?: return
+        val gain = OverlayBehaviors.followGain(b)
+        val lag = OverlayBehaviors.followLag(b)
+        val lo = target.startSec.toDouble()
+        val hi = maxOf(lo, target.endSec.toDouble())
+        val tb = minOf(maxOf(tAbs.toDouble() - lag, lo), hi).toFloat()
+        val now = DoubleArray(2)
+        val then = DoubleArray(2)
+        followPosition(layers, target, tb, depth + 1, now)
+        followPosition(layers, target, target.startSec, depth + 1, then)
+        out[0] = gain * (now[0] - then[0])
+        out[1] = gain * (now[1] - then[1])
+    }
+
+    /**
+     * Local (x, y) of [layer] at absolute time [tAbs] as a follower sees it: its position, [OverlayLayer.anim] and physics
+     * plus its own behavior, but NOT its enter/exit offsets (a slide-in is not motion to copy). Mirrors
+     * `behavior_proto.position`.
+     */
+    private fun followPosition(layers: List<OverlayLayer>, layer: OverlayLayer, tAbs: Float, depth: Int, out: DoubleArray) {
+        val ts = (tAbs - layer.startSec).coerceAtLeast(0f)
+        val windowLen = (layer.endSec - layer.startSec).coerceAtLeast(0.001f)
+        val baseX: Float
+        val baseY: Float
+        if (layer.physics != "none") {
+            val (px, py) = physicsPosition(layer, ts)
+            baseX = px; baseY = py
+        } else {
+            baseX = layer.x
+            baseY = layer.slot?.let { SLOT_Y[it] } ?: layer.y
+        }
+        val anim = resolveAnimatedProperties(layer, (ts / windowLen).coerceIn(0f, 1f), baseX, baseY)
+        var x = (if (anim.hasAnimX) anim.x else baseX).toDouble()
+        var y = (if (anim.hasAnimY) anim.y else baseY).toDouble()
+        val b = layer.behavior
+        if (b != null && layer.type != "particles" && OverlayBehaviors.isKnown(b)) {
+            if (b.type == OverlayBehaviors.FOLLOW) {
+                val d = DoubleArray(2)
+                followOffset(layers, layer, b, tAbs, depth, d)
+                x += d[0]; y += d[1]
+            } else {
+                val off = OverlayBehaviors.Offsets()
+                OverlayBehaviors.accumulate(b, layer.id, ts.toDouble(), off)
+                x += off.dx; y += off.dy
+            }
+        }
+        out[0] = x; out[1] = y
     }
 
     /**
@@ -542,7 +638,7 @@ object OverlayResolver {
      * multiple times on a seeded `Random` would have played. Not
      * cryptographic quality — doesn't need to be, this is cosmetic.
      */
-    private fun hash01(seed: Int, salt: Int): Float {
+    internal fun hash01(seed: Int, salt: Int): Float {
         var h = seed * -0x61c8864f + salt * -0x7a143595 // 0x9E3779B1 / 0x85EBCA6B as signed Int literals, verified numerically before use
         h = h xor (h ushr 15)
         h *= 0x2C1B3C6D

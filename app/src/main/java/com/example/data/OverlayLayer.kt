@@ -215,6 +215,12 @@ import kotlinx.serialization.Serializable
  * [stagger]       Seconds between units (default 0.1). Squeezed so the last
  *                  unit has finished entering before the exit starts.
  *
+ * ── behavior (WP3.2) ────────────────────────────────────────────────────
+ * [behavior]      Optional [OverlayBehavior]: a closed-form, ADDITIVE motion on top of everything above (the layer's
+ *                  position, [anim], [physics], the enter/exit animation), a pure function of the time since
+ *                  [startSec] so it needs no history and can be seeked to. See [OverlayBehavior] for the five types.
+ *                  Not used by "particles" layers ([com.example.engine.ScriptValidator] warns).
+ *
  * ── figure layers (only used when [type] == "figure") ───────────────────
  * A supporting, illustrative second figure — see [type]'s doc comment
  * above for why this is deliberately NOT a co-equal animated character.
@@ -252,6 +258,52 @@ import kotlinx.serialization.Serializable
  * [ease]        Easing curve applied to the segment between this keyframe and the next keyframe.
  *               Defaults to "linear". One of [com.example.engine.EasingMath]'s closed vocabulary.
  */
+/**
+ * A closed-form motion added on top of an [OverlayLayer]'s own animation (WP3.2). Every type is a pure function of
+ * the seconds since the layer's [OverlayLayer.startSec]; nothing is simulated, so any time can be sampled directly
+ * (preview scrub, export and the acting verbs' `layer:<id>` targets all agree). Offsets are in the same fraction-of-canvas
+ * units as the layer's own x/y (so they scale with both export aspects), added AFTER anim/physics/enter-exit.
+ * Python twin: `tools/acting_proto/behavior_proto.py`.
+ *
+ * [type]      "oscillate" | "orbit" | "drift" | "pulse" | "follow". An unknown type does nothing
+ *              ([com.example.engine.ScriptValidator] warns).
+ * [prop]      oscillate: "x" | "y" (default) | "scale" | "rotationDeg" | "opacity". pulse: "scale" (default) | "opacity".
+ *              An unknown prop does nothing.
+ * [amount]    The size of the motion, null = the type's default: oscillate = the swing either side of the layer's value
+ *              (x/y 0.02, scale 0.1, rotationDeg 8, opacity 0.2); orbit = the x radius (0.05, fraction of canvas
+ *              width); drift = the x range (0.02); pulse = the peak (scale 0.15, opacity 0.3); follow = how much of the
+ *              target's movement is copied (gain 1; 0.5 = half, negative mirrors it, at most 2 either way).
+ * [amountY]   orbit / drift only: the y radius or range (fraction of canvas height); null = same as [amount].
+ *              Equal values give an ellipse that follows the canvas shape, not a pixel-round circle.
+ * [periodSec] Seconds per cycle (oscillate 2, orbit 4, pulse 1); for drift the period of its slowest wander (2.5),
+ *              the finer wobble is faster. At least 0.05.
+ * [phase]     Where in the cycle the layer starts, as a fraction (0.25 = a quarter in). oscillate and pulse start at
+ *              rest with phase 0; orbit starts at its right-hand point; drift ignores it (it is seeded by the layer id).
+ * [clockwise] orbit only (default true), seen on screen.
+ * [target]    follow only: the [OverlayLayer.id] of the layer to follow.
+ * [lagSec]    follow only: how many seconds behind the target (default 0.25, 0 to 1).
+ *
+ * oscillate swings a property sinusoidally; orbit moves the layer round an ellipse CENTRED on its own x/y (give a
+ * child layer x = y = 0 and a [OverlayLayer.parentLayer] and it circles its parent); drift is a smooth, never-stopping
+ * wander seeded from the layer id (give layers different ids, a blank id drifts the same as any other blank id);
+ * pulse is a one-sided beat (0 at rest, [amount] at the peak, then back); follow copies the target's movement
+ * since the target's own start, [lagSec] late, so a trail or a shadow can chase a moving layer. follow reads the
+ * target's own motion (position, anim, physics, behavior) in the layer's own space, not a bone it is parented to, and
+ * a chain of follows is followed at most 4 hops deep (a cycle or a longer chain is cut there).
+ */
+@Serializable
+data class OverlayBehavior(
+    val type: String = "",
+    val prop: String? = null,
+    val amount: Float? = null,
+    val amountY: Float? = null,
+    val periodSec: Float? = null,
+    val phase: Float = 0f,
+    val clockwise: Boolean = true,
+    val target: String? = null,
+    val lagSec: Float = 0.25f
+)
+
 @Serializable
 data class OverlayAnimKeyframe(
     val t: Float,
@@ -330,5 +382,7 @@ data class OverlayLayer(
     val expression: String? = null,
     // Kinetic text (WP3.1, only used when type == "text"); the defaults are the legacy block text.
     val textMode: String = "block",
-    val stagger: Float = 0.1f
+    val stagger: Float = 0.1f,
+    // Behavior (WP3.2): an additive closed-form motion; null = none (legacy scripts are untouched).
+    val behavior: OverlayBehavior? = null
 )

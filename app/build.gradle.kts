@@ -84,4 +84,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
+    // Device smoke (emulator, .github/workflows/device-smoke.yml); not part of the APK or of testDebugUnitTest.
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

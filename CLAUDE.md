@@ -2,10 +2,11 @@
 
 RigScript is an offline Android app (Kotlin, Jetpack Compose) for John (github.com/john1183-prog). A multi-session "V2 campaign" is in progress.
 
-Read in this order:
+Read in this order (about 15k tokens; do not read the whole brief or the archive):
 1. `GEMINI.md` — project rules that still bind you.
-2. `docs/CAMPAIGN_BRIEF.md` — the full brief (Part A operating rules, Part C work packages).
-3. `IMPLEMENTATION_LOG.md` — "RESUME HERE" and "OPEN QUESTIONS". Verify it against `git log`, `git tag` and CI before trusting it.
+2. `IMPLEMENTATION_LOG.md` — compact handoff: "How to start", STATE, NEXT, FIELD NOTES. Verify it against `git log`, `git tag` and CI before trusting it. History: `docs/archive/` (grep, do not read).
+3. `python3 tools/brief.py core` (the operating rules and invariants) and `python3 tools/brief.py WP<n>` for the work package you are doing (`list` shows all sections). The full brief is `docs/CAMPAIGN_BRIEF.md` (78 KB): read a section only when needed.
+Shipping: `TOKEN=... tools/ci/push_and_wait.sh` (leak gate, fast-forward push, waits for CI). CI scripts live in `tools/ci/`.
 
 Hard rules (details in the brief):
 - Commit and push as `john1183-prog <john1183-prog@users.noreply.github.com>`. No Claude or bot identity, no `Co-authored-by`.

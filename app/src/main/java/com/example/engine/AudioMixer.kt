@@ -43,13 +43,21 @@ object AudioMixer {
 
     data class PcmAudio(val samples: ShortArray, val sampleRate: Int, val channels: Int)
     data class EncodedSample(val data: ByteArray, val presentationTimeUs: Long, val flags: Int)
-    data class EncodedAudioTrack(val format: MediaFormat, val samples: List<EncodedSample>)
+    data class EncodedAudioTrack(val format: MediaFormat, val samples: List<EncodedSample>, val note: String? = null)
 
     /** The mixed track (null when nothing could be mixed) and what was left out, in plain words (see [ExportAudio]). */
     data class MixResult(val track: EncodedAudioTrack?, val warnings: List<String>)
 
     /** No progress at all from a MediaCodec for this long means it is stalled. */
     private const val WATCHDOG_MS = 5_000L
+
+    /**
+     * While finishing, an encoder that has been silent this long AFTER delivering audio up to within
+     * [ENCODER_TAIL_TOLERANCE_US] of the end is taken as done (some encoders never send the end-of-stream marker; the
+     * emulator smoke job found single-source mixes stalling for the whole watchdog). The result then carries a note.
+     */
+    private const val FINISH_GRACE_MS = 1_500L
+    private const val ENCODER_TAIL_TOLERANCE_US = 250_000L
 
     private fun checkActive(stillActive: () -> Boolean) {
         if (!stillActive()) throw CancellationException("Audio mixing cancelled")
@@ -127,7 +135,7 @@ object AudioMixer {
             loopMusic = loopMusic, totalFrames = totalFrames, channels = MIX_CHANNELS,
             soundEffects = convertedEffects, stillActive = stillActive
         )
-        return MixResult(track, warnings)
+        return MixResult(track, if (track.note != null) warnings + track.note else warnings)
     }
 
     // ── Decode ───────────────────────────────────────────────────────────────
@@ -340,8 +348,30 @@ object AudioMixer {
             var outputFormat = format
             val info = MediaCodec.BufferInfo()
 
+            var inputsQueued = 0
+            var bytesQueued = 0L
+            var outputsDrained = 0
+            var lastOutUs = -1L
+            var tolerated: String? = null
+            val expectedEndUs = (totalFrames * usPerFrame).toLong()
+            fun state() = "encoder ${encoder.name}, inputs $inputsQueued ($bytesQueued bytes), outputs $outputsDrained, " +
+                "last output at $lastOutUs us of $expectedEndUs us"
+
             fun drain(blockForEos: Boolean) {
                 val drainWatchdog = AudioMath.NoProgressWatchdog(WATCHDOG_MS)
+                val grace = AudioMath.NoProgressWatchdog(FINISH_GRACE_MS)
+                fun progressed() { drainWatchdog.progress(); grace.progress() }
+                /** True when the encoder is taken as finished although it sent no end marker; throws when it is truly stuck. */
+                fun stalled(): Boolean {
+                    if (outputsDrained > 0 && lastOutUs + ENCODER_TAIL_TOLERANCE_US >= expectedEndUs && grace.expired()) {
+                        tolerated = "The audio encoder did not signal the end of the audio; accepted because all of it had been delivered (${state()})."
+                        return true
+                    }
+                    check(!drainWatchdog.expired()) {
+                        "Audio encoder gave no output for ${WATCHDOG_MS / 1000} s while finishing (${state()})"
+                    }
+                    return false
+                }
                 while (true) {
                     checkActive(stillActive)
                     val outIdx = encoder.dequeueOutputBuffer(info, if (blockForEos) 10_000L else 0L)
@@ -349,16 +379,14 @@ object AudioMixer {
                         outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> {
                             if (!blockForEos) return
                             // Finishing: keep waiting for the end-of-stream buffer, but not forever.
-                            check(!drainWatchdog.expired()) {
-                                "Audio encoder gave no output for ${WATCHDOG_MS / 1000} s while finishing"
-                            }
+                            if (stalled()) return
                         }
                         outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             outputFormat = encoder.outputFormat
-                            drainWatchdog.progress()
+                            progressed()
                         }
                         outIdx >= 0 -> {
-                            drainWatchdog.progress()
+                            progressed()
                             val isConfig = (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
                             if (!isConfig && info.size > 0) {
                                 val buf = encoder.getOutputBuffer(outIdx)!!
@@ -369,6 +397,8 @@ object AudioMixer {
                                 // MediaCodec queue, not to MediaMuxer, which receives these samples later.
                                 outSamples += EncodedSample(arr, info.presentationTimeUs,
                                     info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv())
+                                outputsDrained++
+                                lastOutUs = info.presentationTimeUs
                             }
                             val isEos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
                             encoder.releaseOutputBuffer(outIdx, false)
@@ -376,9 +406,7 @@ object AudioMixer {
                         }
                         else -> {
                             if (!blockForEos) return
-                            check(!drainWatchdog.expired()) {
-                                "Audio encoder gave no output for ${WATCHDOG_MS / 1000} s while finishing"
-                            }
+                            if (stalled()) return
                         }
                     }
                 }
@@ -417,6 +445,8 @@ object AudioMixer {
                         inBuf.clear()
                         inBuf.put(chunkBytes, offset, size)
                         encoder.queueInputBuffer(inIdx, 0, size, presentationTimeUs, 0)
+                        inputsQueued++
+                        bytesQueued += size
                         presentationTimeUs += ((size / bytesPerFrame) * usPerFrame).toLong()
                         offset += size
                         inputWatchdog.progress()
@@ -444,8 +474,8 @@ object AudioMixer {
             }
             drain(true)
 
-            encoder.stop()
-            return EncodedAudioTrack(outputFormat, outSamples)
+            runCatching { encoder.stop() }
+            return EncodedAudioTrack(outputFormat, outSamples, tolerated)
         } finally {
             runCatching { encoder.release() }
         }

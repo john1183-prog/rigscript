@@ -6,6 +6,7 @@ import com.example.engine.ExportAudioPlan.Mode
 import com.example.engine.SoundEffectCue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** WP1.1: the pure decisions of the shared export-audio unit. */
@@ -28,6 +29,17 @@ class ExportAudioPlanTest {
             }
         }
         assertEquals(24, rows)
+    }
+
+    @Test
+    fun onlyAacAndAmrNarrationIsCopiedIntoAnMp4() {
+        // The regression this pins: a WAV (PCM) or MP3 narration was copied as it was, the MP4 muxer refused the track
+        // ("Failed to add the track to the muxer") and the whole export or preview failed. Those are now re-encoded to AAC.
+        for (ok in listOf("audio/mp4a-latm", "audio/3gpp", "audio/amr-wb", "AUDIO/MP4A-LATM"))
+            assertTrue(ok, ExportAudioPlan.canCopyIntoMp4(ok))
+        for (no in listOf("audio/raw", "audio/mpeg", "audio/vorbis", "audio/opus", "audio/flac", "audio/x-wav", "", "video/avc"))
+            assertFalse(no, ExportAudioPlan.canCopyIntoMp4(no))
+        assertFalse(ExportAudioPlan.canCopyIntoMp4(null))
     }
 
     @Test

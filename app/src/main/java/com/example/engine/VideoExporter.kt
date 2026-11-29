@@ -444,7 +444,7 @@ object VideoExporter {
             Log.i(TAG, "Exported $totalFrames frames x ${targets.size} target(s) -> " +
                 targets.joinToString { it.output.location })
 
-            val warnings = (audio.warnings + audioWriteWarnings).distinct()
+            val warnings = (audio.allWarnings + audioWriteWarnings).distinct()
             targets.map { ExportResult(it.output.uri, it.output.location, it.aspectLabel, warnings) }
 
         } finally {

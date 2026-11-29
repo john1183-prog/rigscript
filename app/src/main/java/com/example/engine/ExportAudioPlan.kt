@@ -31,6 +31,12 @@ object ExportAudioPlan {
         else -> Mode.NONE
     }
 
+    /** Audio formats an MP4 muxer accepts as they are (AAC, AMR); any other narration (WAV/PCM, MP3, Vorbis, FLAC...) must be decoded and AAC-encoded. */
+    private val MP4_COPYABLE_MIMES = setOf("audio/mp4a-latm", "audio/3gpp", "audio/amr-wb")
+
+    /** True when the narration track with this MIME type can be copied into the MP4 unchanged. Unknown (null) counts as no. */
+    fun canCopyIntoMp4(mime: String?): Boolean = mime != null && mime.lowercase() in MP4_COPYABLE_MIMES
+
     /** Export length: the later of the script end and the audio, plus a one-second tail (shared by both backends). */
     fun totalSec(scriptEndSec: Float, audioDurationSec: Float): Float = maxOf(scriptEndSec, audioDurationSec) + 1f
 

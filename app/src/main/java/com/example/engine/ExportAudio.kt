@@ -34,11 +34,27 @@ object ExportAudio {
         private val narrationPath: String?,
         private val narrationFormat: MediaFormat?
     ) {
-        /** Adds the audio track to [muxer] (before it starts). Returns the track index, or -1 when there is no audio. */
-        fun addTrack(muxer: MediaMuxer): Int = when {
-            mixed != null -> muxer.addTrack(mixed.format)
-            narrationFormat != null -> muxer.addTrack(narrationFormat)
-            else -> -1
+        private val addTrackWarnings = ArrayList<String>()
+
+        /** [warnings] plus anything that went wrong adding the track (known only once a muxer was given). Use this for the result. */
+        val allWarnings: List<String> get() = warnings + addTrackWarnings
+
+        /**
+         * Adds the audio track to [muxer] (before it starts). Returns the track index, or -1 when there is no audio OR the
+         * muxer refused it: then the video is made without sound and the reason becomes a warning (as before WP1.1,
+         * when a refused track never stopped an export).
+         */
+        fun addTrack(muxer: MediaMuxer): Int = try {
+            when {
+                mixed != null -> muxer.addTrack(mixed.format)
+                narrationFormat != null -> muxer.addTrack(narrationFormat)
+                else -> -1
+            }
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
+            Log.e(TAG, "addTrack failed", e)
+            addTrackWarnings += "The audio could not be added to the video (${ExportAudioPlan.reasonOf(e)}); the video has no sound."
+            -1
         }
 
         /**
@@ -83,7 +99,16 @@ object ExportAudio {
         val resolution = ExportAudioPlan.resolveCues(cues, library)
         val warnings = ArrayList<String>(resolution.warnings)
         val hasNarration = narrationPath != null
-        val planned = ExportAudioPlan.decideMode(true, hasNarration, music.musicFilePath != null, resolution.resolved.size)
+        var planned = ExportAudioPlan.decideMode(true, hasNarration, music.musicFilePath != null, resolution.resolved.size)
+
+        // A narration the MP4 container cannot take as it is (WAV, MP3, ...) is decoded and AAC-encoded instead of copied.
+        if (planned == ExportAudioPlan.Mode.PASSTHROUGH && narrationPath != null) {
+            val mime = runCatching { findAudioFormat(narrationPath).getString(MediaFormat.KEY_MIME) }.getOrNull()
+            if (mime != null && !ExportAudioPlan.canCopyIntoMp4(mime)) {
+                Log.i(TAG, "Narration is $mime, which an MP4 cannot carry as it is: re-encoding to AAC")
+                planned = ExportAudioPlan.Mode.MIX
+            }
+        }
 
         if (planned == ExportAudioPlan.Mode.MIX) {
             val attempt = runCatching {

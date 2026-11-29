@@ -305,7 +305,7 @@ object GlesExporter {
             Log.i(TAG, "GLES export: $totalFrames frames x ${targets.size} target(s) -> " +
                 targets.joinToString { it.output!!.location })
 
-            val warnings = (plans.flatMap { it.notes } + audio.warnings + audioWriteWarnings).distinct()
+            val warnings = (plans.flatMap { it.notes } + audio.allWarnings + audioWriteWarnings).distinct()
             targets.map { t ->
                 ExportResult(t.output!!.uri, t.output!!.location, aspectLabel ?: t.aspect, warnings)
             }
@@ -355,6 +355,18 @@ object GlesExporter {
         throw GlesExportException(stage, ExportAudioPlan.reasonOf(e), e)
     }
 
+    /** What this phone lists for H.264 encoding, for the message when GLES is refused: name, surface input yes/no, the size yes/no. */
+    private fun describeAvcEncoders(list: MediaCodecList, w: Int, h: Int): String = runCatching {
+        val encoders = list.codecInfos.filter { it.isEncoder && it.supportedTypes.any { t -> t.equals(MIME, ignoreCase = true) } }
+        if (encoders.isEmpty()) "found: no H.264 encoder at all"
+        else "found: " + encoders.joinToString("; ") { info ->
+            val caps = info.getCapabilitiesForType(MIME)
+            val surface = caps.colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            val size = runCatching { caps.videoCapabilities?.isSizeSupported(w, h) }.getOrNull()
+            "${info.name} surface input ${if (surface) "yes" else "no"}, ${w}x$h ${when (size) { true -> "yes"; false -> "no"; null -> "unknown" }}"
+        }
+    }.getOrDefault("could not list the encoders")
+
     /**
      * Decides sizes, bitrate and encoder for one aspect from what the device reports. Throws [GlesExportException]
      * (stage PROBE) when GLES export is impossible here.
@@ -363,22 +375,44 @@ object GlesExporter {
         val (requestedW, requestedH) = settings.dimensions(aspect)
         val codecList = MediaCodecList(MediaCodecList.REGULAR_CODECS)
 
-        fun format(w: Int, h: Int, bitrateBps: Int): MediaFormat = MediaFormat.createVideoFormat(MIME, w, h).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, bitrateBps)
-            setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            // Same 5 s keyframe interval as the Canvas path.
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
-            // Explicit, not left to the driver: BT.601 limited range matches the coefficients the software path's
-            // NV12 conversion uses, so a GLES export is not shifted in tint or contrast.
-            setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT601_PAL)
-            setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
-        }
+        fun format(w: Int, h: Int, bitrateBps: Int, colourKeys: Boolean = true, frameRate: Boolean = true): MediaFormat =
+            MediaFormat.createVideoFormat(MIME, w, h).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                setInteger(MediaFormat.KEY_BIT_RATE, bitrateBps)
+                if (frameRate) setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+                // Same 5 s keyframe interval as the Canvas path.
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
+                if (colourKeys) {
+                    // Explicit, not left to the driver: BT.601 limited range matches the coefficients the software path's
+                    // NV12 conversion uses, so a GLES export is not shifted in tint or contrast.
+                    setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT601_PAL)
+                    setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
+                }
+            }
 
         val requestedBps = EncoderPlan.bitrate(settings.bitrateMbps, null, null).bps
-        val codecName = codecList.findEncoderForFormat(format(requestedW, requestedH, requestedBps))
+        // findEncoderForFormat is strict: it answers null when no encoder accepts this exact size, bitrate, frame rate and
+        // colour keys, which is not the same as "no H.264 encoder with surface input" (a phone that really has none is
+        // very rare). So it is tried in steps, ending with the encoder the platform picks by type; the real GLES check
+        // (a short export) still decides eligibility, so a wrong guess here becomes a real error message, not a false "no".
+        var codecName: String? = runCatching { codecList.findEncoderForFormat(format(requestedW, requestedH, requestedBps)) }.getOrNull()
+        var lookupNote: String? = null
+        if (codecName == null) {
+            val relaxed = listOf(
+                "without the colour standard and range" to format(requestedW, requestedH, requestedBps, colourKeys = false),
+                "without the colour keys and the frame rate" to format(requestedW, requestedH, requestedBps, colourKeys = false, frameRate = false)
+            )
+            for ((label, f) in relaxed) {
+                codecName = runCatching { codecList.findEncoderForFormat(f) }.getOrNull()
+                if (codecName != null) { lookupNote = "The H.264 encoder was found only $label."; break }
+            }
+        }
+        if (codecName == null) {
+            codecName = runCatching { MediaCodec.createEncoderByType(MIME).let { c -> val n = c.name; c.release(); n } }.getOrNull()
+            if (codecName != null) lookupNote = "The H.264 encoder was picked by type; the strict lookup found none for this format."
+        }
         ExportBackendPlan.probeProblem(hasAvcSurfaceEncoder = codecName != null, hasRecordableEglConfig = null)
-            ?.let { throw GlesExportException(ExportBackendPlan.Stage.PROBE, it) }
+            ?.let { throw GlesExportException(ExportBackendPlan.Stage.PROBE, "$it (${describeAvcEncoders(codecList, requestedW, requestedH)})") }
 
         val caps = runCatching {
             codecList.codecInfos.first { it.name == codecName }.getCapabilitiesForType(MIME)
@@ -404,6 +438,7 @@ object GlesExporter {
         }
 
         val notes = listOfNotNull(
+            lookupNote,
             EncoderPlan.sizeNote(EncoderPlan.Size(requestedW, requestedH), aligned.size),
             EncoderPlan.bitrateNote(bitrate)
         )

@@ -283,6 +283,15 @@ fun EditorScreen(
         while (isAudioPlaying) {
             kotlinx.coroutines.delay(100)
             scrubberPos = surfaceView?.currentTimeSec() ?: scrubberPos
+            // The end of playback: nothing used to notice it (the engine clock kept ticking past the total, the
+            // button kept saying "playing"). Same total the timeline shows. Pause everything at the end.
+            if (scrubberPos >= totalDuration) {
+                audioPlayer.pause()
+                musicPlayer.pause()
+                surfaceView?.pause()
+                scrubberPos = totalDuration
+                isAudioPlaying = false
+            }
         }
     }
 
@@ -450,6 +459,13 @@ fun EditorScreen(
                         musicPlayer.pause()
                         surfaceView?.pause()
                     } else {
+                        // Play at the end starts again from the beginning (what Stop then Play does).
+                        if (scrubberPos >= totalDuration - 0.05f) {
+                            audioPlayer.seekTo(0)
+                            musicPlayer.seekTo(0)
+                            surfaceView?.stop()
+                            scrubberPos = 0f
+                        }
                         audioPlayer.play()
                         musicPlayer.play()
                         surfaceView?.play()

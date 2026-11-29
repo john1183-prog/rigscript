@@ -66,6 +66,36 @@ class ShowcaseSampleTest {
     }
 
     @Test
+    fun itExercisesBehaviors() {
+        // WP3.2: a swing, a spin and a pulse; an orbiting child, a drift and a two-link follow chain after a moving lead (a wave down the right edge).
+        val byId = script.overlayLayers.associateBy { it.id }
+        val types = script.overlayLayers.mapNotNull { it.behavior?.type }.toSet()
+        assertEquals("every behavior type", com.example.engine.OverlayBehaviors.TYPES, types)
+        assertEquals("y", byId.getValue("beh_swing").behavior!!.prop)
+        assertEquals("rotationDeg", byId.getValue("beh_spin").behavior!!.prop)
+        assertEquals("scale", byId.getValue("beh_pulse").behavior!!.prop)
+        assertEquals("the orbit circles its parent", "beh_hub", byId.getValue("beh_sat").parentLayer)
+        assertEquals("beh_lead", byId.getValue("beh_tail").behavior!!.target)
+        assertEquals("a chain of two follows", "beh_tail", byId.getValue("beh_tail2").behavior!!.target)
+        for (id in listOf("beh_swing", "beh_spin", "beh_pulse", "beh_sat", "beh_drift", "beh_tail", "beh_tail2")) {
+            val layer = byId.getValue(id)
+            val t = layer.startSec + 3.7f
+            val withIt = com.example.engine.OverlayResolver.resolveTimeBased(script.overlayLayers, t).first { it.id == id }
+            val without = com.example.engine.OverlayResolver.resolveTimeBased(script.overlayLayers.map { l -> if (l.id == id) l.copy(behavior = null) else l }, t).first { it.id == id }
+            val moved = abs(withIt.localX - without.localX) + abs(withIt.localY - without.localY) + abs(withIt.localScale - without.localScale) + abs(withIt.localRotationDeg - without.localRotationDeg)
+            assertTrue("$id moves at $t (moved $moved)", moved > 1e-3f)
+        }
+        // the chain is a travelling wave down the right edge: each follower repeats the lead's swing one lag later, and a
+        // follower of a follower two lags later (copying the lead's movement since its start, so the swing's phase at the
+        // start is shared by all three)
+        fun x(id: String, time: Float) = com.example.engine.OverlayResolver.resolveTimeBased(script.overlayLayers, time).first { it.id == id }.localX
+        for (time in listOf(165.0f, 167.3f, 170.1f)) {
+            assertEquals("tail repeats the lead 0.4 s later at $time", x("beh_lead", time - 0.4f), x("beh_tail", time), 2e-5f)
+            assertEquals("tail2 repeats it 0.8 s later at $time", x("beh_lead", time - 0.8f), x("beh_tail2", time), 2e-5f)
+        }
+    }
+
+    @Test
     fun itRunsAtEveryActingLevelWithoutAFaultAndOffIsTheLegacyFrame() {
         val kfs = EngineHarness.compile(script)
         val total = EngineHarness.totalSec(kfs, 0f)

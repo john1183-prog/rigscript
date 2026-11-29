@@ -72,7 +72,7 @@ If you only have ten minutes: steps 19, 22 and 23 with the chip, then the export
 
 ## 4. Motion graphics showcase (Phase 3; grows with each work package)
 
-Paste `docs/samples/v2_showcase.json` (the same script as section 3) and play from about 120 s. The kinetic-text section runs from 123 to 150 s. Acting does not matter here. Do each step on **Canvas** (the live preview, and an export with Renderer set to Canvas) and again on **GLES** (an export with Renderer set to GLES): the two must look the same.
+Paste `docs/samples/v2_showcase.json` (the same script as section 3) and play from about 120 s. The kinetic-text section runs from 123 to 150 s and the behaviors section from 148.5 to 172 s (steps 33 to 39). Acting does not matter here. Do each step on **Canvas** (the live preview, and an export with Renderer set to Canvas) and again on **GLES** (an export with Renderer set to GLES): the two must look the same.
 
 27. **Block text, 124 to 128 s.** "Block text enters as one piece" fades in as a whole. **Look for:** nothing new; this is the old behaviour and is there to compare against. If it looks different from before Phase 3, that is a bug (tell me).
 28. **Word fade, 128.5 to 133 s.** "Each word fades in on its own", about a seventh of a second apart. **Look for:** words appear left to right, each fading in over about 0.4 s; once all are in, the line is still and sits exactly where the block line sat; at the end the whole line fades out together. **Tell me** if a word is shifted a pixel or two against the others, if the spacing between words looks off, or if a word on a second line is misplaced.
@@ -82,6 +82,20 @@ Paste `docs/samples/v2_showcase.json` (the same script as section 3) and play fr
 32. **Other checks.** Try portrait and landscape; a long sentence that wraps onto two lines (edit one of the layers' `text` in the JSON); `stagger` 0 (all units together) and a very large `stagger` (it is squeezed so the last unit is in before the exit starts). **What to capture:** a screen recording of 124 to 147 s per renderer, and one frame of step 29 on each.
 
 What the unit tests can and cannot say about this: they pin the timing (which word is visible when, how much), but not where each word is drawn: the layout is measured by Android's text engine, which does not run on the JVM, so steps 28 to 31 are the first time that placement is looked at.
+
+### Behaviors (WP3.2), 148.5 to 172 s
+
+New overlay field `behavior`. Everything below is shape layers around the edges, so the figure stays clear. Do it on Canvas and on GLES, as above.
+
+33. **Swing, 149 to 159.5 s (top left, red circle).** It moves up and down by about 5 percent of the screen height, once every 1.6 s, smoothly, starting from where it was placed. **Look for:** a smooth sine, no kink at the turning points, the same on both renderers.
+34. **Spin (top centre, blue bar).** It rotates 20 degrees either way every 2 s. **Look for:** smooth rotation about its own centre; edges equally clean on both renderers (GLES is the one to watch).
+35. **Pulse with glow (top right, yellow circle).** A beat every 0.9 s: it swells by up to 35 percent and returns, resting between beats. **Look for:** one-sided (never smaller than its resting size); **tell me** whether the glow swells with the circle or stays the same size (I do not know what looks right here, it follows the layer's own scale).
+36. **Orbit, 160.5 to 171.5 s (top centre).** A small blue dot circles the red hub, clockwise, once every 3 s, in an ellipse wider than tall. **Look for:** it stays on the hub's centre (the hub is its parent layer), same speed and path on both renderers.
+37. **Drift (left edge, yellow circle).** A slow wander inside a small area (about 2.5 percent of the screen), in smooth loops that never stop. **Look for:** it should read as floating, not as jitter and not as glide-and-stop. **Tell me** if it is too small to see on a phone or too busy.
+38. **Follower wave (right edge, three circles, top to bottom).** The top circle swings sideways every 1.2 s; the second repeats the swing 0.4 s later and the third 0.8 s later, so the three make a travelling wave. **Look for:** the delay is constant and the circles keep their spacing; no jump when they appear.
+39. **Other checks.** (a) Drag the timeline back and forth through 160 to 171: every circle must be in the same place at the same time whether you play or scrub. (b) Portrait and landscape: an orbit's radii are fractions of the screen width and height, so it is an ellipse in both. (c) Change one `behavior.type` to something wrong (for example `"wobble"`): the layer must stand still and the validation text must say so. **What to capture:** a screen recording of 149 to 172 s per renderer.
+
+What the unit tests can and cannot say about behaviors: they pin the numbers to the Python prototype, determinism, seeking, bounds for hostile values, the follow depth guard (four hops) and the validator rules, but not how any of it looks, whether the two renderers agree, or the cost of many followers; steps 33 to 39 are the first time those are looked at.
 
 ## 7. Tuning guide (Phase 1 part)
 
@@ -143,5 +157,7 @@ From WP2.6 (mood idles; with Acting at Subtle, Normal or Bold the idle breathing
 From WP2.7 (the showcase script and this A/B section): paste `docs/samples/v2_showcase.json` and run section 3 above. The script itself is checked by a unit test (it parses, validates with no warnings, covers all ten verbs, nine emotes and six expressions, and runs at every acting level without a fault), so what remains is only how it looks.
 
 From WP3.1 (kinetic text; new overlay fields `textMode` and `stagger`): section 4 above, steps 27 to 32. Block text (the default) must look exactly as before. Not device-tested: the placement of each word (Canvas `drawText` per unit against a GLES bitmap per unit, both placed from the shared layout), the pixel snap of a word at rest on GLES, the glow of a word on both renderers, how much memory a long word-by-word text uses on GLES (one small bitmap per word, at most 40 per layer, shared 200-bitmap cache).
+
+From WP3.2 (behaviors; new overlay field `behavior` with `oscillate`, `orbit`, `drift`, `pulse`, `follow`): section 4 above, steps 33 to 39. A layer without `behavior` must look exactly as before. Not device-tested: how every motion looks (the sizes are guesses: swing 5 percent, rotation 20 degrees, pulse 35 percent, drift 2.5 percent), whether a pulsing glow looks right, the satellite orbiting its parent, the drift on a phone screen, and the follower wave; also a `pulse` or `oscillate` on `scale` for a TEXT layer on GLES (the text bitmap is re-rasterized at a quarter-octave step of the on-screen scale, so a large swing may rebuild it a few times; look for a visible pop).
 
 Gaze (WP2.3, asked in session 10): the figure's eyes drift to the left, right, up and down in idle moments, up to 18 percent of the head radius, which is subtle on a phone by design. If you want to see a bigger look, tell me and I will raise `GAZE_CAP` (the directed `look_at` of WP2.5 (done) is the proper way to make the figure look at something).

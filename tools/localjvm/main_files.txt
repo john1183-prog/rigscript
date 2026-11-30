@@ -48,3 +48,5 @@ engine/acting/ActVerbs.kt
 engine/EmoteExpander.kt
 engine/KineticText.kt
 engine/OverlayBehavior.kt
+engine/OnsetDetector.kt
+engine/ScriptMarkers.kt

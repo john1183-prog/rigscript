@@ -44,6 +44,26 @@ class ShowcaseSampleTest {
     }
 
     @Test
+    fun itExercisesNamedBeats() {
+        // WP3.3: a markers table, references with and without an offset in events, a blink and an overlay window. They resolve to the times
+        // the sample always had (5.0, 10.5, 13.0, the logo window 84.0..101.0), plus one blink at 10.9.
+        val text = Fixtures.docSample("v2_showcase")
+        assertTrue("markers table", text.contains("\"markers\""))
+        for (ref in listOf("\"@settle\"", "\"@wave\"", "\"@wave+2.5\"", "\"@wave+0.4\"", "\"@logo\"", "\"@logo+17\"")) assertTrue("uses $ref", text.contains(ref))
+        assertEquals(mapOf("settle" to 5.0f, "wave" to 10.5f, "logo" to 84.0f), script.markers)
+        assertEquals(emptyList<String>(), script.markerWarnings)
+        val times = script.events.map { it.timeSec }
+        assertTrue("@settle", 5.0f in times)
+        assertTrue("@wave", 10.5f in times)
+        assertTrue("@wave+2.5", 13.0f in times)
+        assertEquals(1, script.blinkEvents.size)
+        assertEquals(10.9f, script.blinkEvents[0], 1e-4f)
+        val logo = script.overlayLayers.first { it.id == "logo" }
+        assertEquals(84.0f, logo.startSec, 0f)
+        assertEquals(101.0f, logo.endSec, 0f)
+    }
+
+    @Test
     fun itExercisesKineticText() {
         // WP3.1: a block layer for comparison, word layers with three enter styles (one with glow, one with a gradient) and a letter-by-letter reveal.
         val byId = script.overlayLayers.associateBy { it.id }

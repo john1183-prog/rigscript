@@ -1,5 +1,9 @@
 package localjvm
 
+import com.example.data.AnimScript
+import com.example.engine.MarkerPrePass
+import com.example.engine.MarkerTree
+import com.example.engine.ScriptMarkers
 import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
 import kotlin.reflect.KType
@@ -8,6 +12,17 @@ import kotlin.reflect.full.primaryConstructor
 /** Local-only: a tiny JSON parser plus reflective data-class decoding (ignore unknown keys, defaults for missing keys). */
 object LocalJson {
     class Num(val raw: String)
+
+    /**
+     * Decodes a script like the app's ScriptText.decode: a script that cannot use markers is decoded as before; otherwise the
+     * marker pre-pass runs on the parsed tree first and its warnings are put on the script (AnimScript.markerWarnings).
+     */
+    fun decodeScript(text: String): AnimScript {
+        val tree = parse(text)
+        val warnings = if (ScriptMarkers.mayUse(text)) MarkerPrePass.run(tree, LocalMarkerTree) else emptyList()
+        val script = decode(AnimScript::class, tree)
+        return if (warnings.isEmpty()) script else script.copy(markerWarnings = warnings)
+    }
 
     fun parse(text: String): Any? {
         val p = Parser(text)
@@ -103,7 +118,15 @@ object LocalJson {
             Boolean::class -> v as Boolean
             String::class -> v as String
             List::class -> (v as List<Any?>).map { convert(type.arguments[0].type!!, it) }
+            Map::class -> (v as Map<String, Any?>).mapValues { convert(type.arguments[1].type!!, it.value) }
             else -> decode(cls, v)
         }
     }
+}
+
+/** Local-only twin of the app's JsonMarkerTree: the parser's strings are Strings, its numbers are [LocalJson.Num]; objects and arrays are its mutable containers. */
+object LocalMarkerTree : MarkerTree {
+    override fun asString(node: Any?): String? = node as? String
+    override fun asNumber(node: Any?): Float? = (node as? LocalJson.Num)?.raw?.toFloatOrNull()
+    override fun number(value: Float): Any = LocalJson.Num(value.toString())
 }

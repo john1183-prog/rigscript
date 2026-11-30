@@ -2,12 +2,12 @@ package com.example
 
 import com.example.data.AnimScript
 import com.example.data.AppJson
-import kotlinx.serialization.decodeFromString
+import com.example.data.ScriptText
 
 /**
  * Loads the committed test resources (WP0.3). Scripts go through the app's real parser,
- * `AppJson.storage.decodeFromString<AnimScript>`, the same call MainViewModel uses when a script
- * is pasted or imported.
+ * `ScriptText.decode` (the marker pre-pass, then `AppJson.storage`), the same call MainViewModel uses
+ * when a script is pasted or imported.
  */
 object Fixtures {
 
@@ -32,10 +32,10 @@ object Fixtures {
 
     fun scriptText(name: String): String = text("fixtures/$name.json")
 
-    fun script(name: String): AnimScript = AppJson.storage.decodeFromString<AnimScript>(scriptText(name))
+    fun script(name: String): AnimScript = ScriptText.decode(AppJson.storage, scriptText(name))
 
     /** A script given as text (the same parser as [script]). */
-    fun scriptFromText(text: String): AnimScript = AppJson.storage.decodeFromString<AnimScript>(text)
+    fun scriptFromText(text: String): AnimScript = ScriptText.decode(AppJson.storage, text)
 
     /** A sample under `docs/samples/` (the repo copy, not a test resource); the working directory is the module (Gradle) or the repo root. */
     fun docSample(name: String): String {

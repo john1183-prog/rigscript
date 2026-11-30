@@ -25,9 +25,9 @@ object Fixtures {
 
     fun scriptText(name: String): String = text("fixtures/$name.json")
 
-    fun script(name: String): AnimScript = LocalJson.decode(AnimScript::class, LocalJson.parse(scriptText(name)))
+    fun script(name: String): AnimScript = LocalJson.decodeScript(scriptText(name))
 
-    fun scriptFromText(text: String): AnimScript = LocalJson.decode(AnimScript::class, LocalJson.parse(text))
+    fun scriptFromText(text: String): AnimScript = LocalJson.decodeScript(text)
 
     fun docSample(name: String): String {
         val roots = listOfNotNull(System.getProperty("repo.root")?.let { File(it) }, File("."), File(".."), File("../.."))

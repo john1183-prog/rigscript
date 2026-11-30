@@ -82,8 +82,9 @@ object ScriptValidator {
      *   since the valid set is per-project, not fixed.
      */
     fun validate(script: AnimScript, soundEffectIds: Set<String>): List<String> {
-        if (script.events.isEmpty() && script.overlayLayers.isEmpty()) return emptyList()
+        if (script.events.isEmpty() && script.overlayLayers.isEmpty()) return script.markerWarnings
         val warnings = mutableListOf<String>()
+        warnings += script.markerWarnings // WP3.3: what the marker pre-pass dropped or fixed, first
         val poseIds = StickFigureRig.BUILT_IN_POSE_INDEX.keys
 
         unknownValues(script.events.mapNotNull { it.pose }.filter { it.isNotBlank() }, poseIds)

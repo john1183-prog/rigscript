@@ -1,11 +1,13 @@
 {
 "version":"1.0",
+"markers":{"settle":5.0,"wave":10.5,"logo":84.0},
+"blinkEvents":["@wave+0.4"],
 "events":[
   {"timeSec":0.0,"pose":"stand_straight","duration":0.4,"caption":"V2 showcase: watch it with Acting Off, then Normal","captionDurationSec":4.0},
-  {"timeSec":5.0,"pose":"explain","duration":0.6,"ease":"ease_in_out","caption":"1. Settle: forearm and head trail the body, then ease in","captionDurationSec":4.0},
+  {"timeSec":"@settle","pose":"explain","duration":0.6,"ease":"ease_in_out","caption":"1. Settle: forearm and head trail the body, then ease in","captionDurationSec":4.0},
   {"timeSec":8.0,"pose":"think","duration":0.6,"ease":"ease_in_out"},
-  {"timeSec":10.5,"pose":"wave","duration":0.6,"ease":"linear"},
-  {"timeSec":13.0,"pose":"point_right","duration":0.5,"ease":"ease_in_out"},
+  {"timeSec":"@wave","pose":"wave","duration":0.6,"ease":"linear"},
+  {"timeSec":"@wave+2.5","pose":"point_right","duration":0.5,"ease":"ease_in_out"},
   {"timeSec":16.0,"pose":"stand_straight","duration":0.6,"ease":"ease_in_out"},
   {"timeSec":19.0,"expression":"normal","caption":"2. Moods: soft expression changes; breathing follows the mood","captionDurationSec":3.5},
   {"timeSec":22.0,"expression":"wide"},
@@ -60,7 +62,7 @@
   {"timeSec":172.0,"pose":"stand_straight","expression":"normal"}
 ],
 "overlayLayers":[
-  {"id":"logo","type":"shape","shape":"circle","x":0.88,"y":0.2,"radius":0.05,"startSec":84.0,"endSec":101.0,"color":4294198070},
+  {"id":"logo","type":"shape","shape":"circle","x":0.88,"y":0.2,"radius":0.05,"startSec":"@logo","endSec":"@logo+17","color":4294198070},
   {"id":"kin_block","type":"text","text":"Block text enters as one piece","slot":"upper","fontSize":0.07,"startSec":124.0,"endSec":128.0,"enterStyle":"fade","enterDuration":0.5},
   {"id":"kin_fade","type":"text","text":"Each word fades in on its own","slot":"upper","fontSize":0.07,"startSec":128.5,"endSec":133.0,"enterStyle":"fade","enterDuration":0.4,"textMode":"word","stagger":0.15},
   {"id":"kin_pop","type":"text","text":"Words pop in one by one","slot":"upper","fontSize":0.08,"startSec":133.5,"endSec":138.0,"enterStyle":"pop","enterEase":"back","enterDuration":0.3,"glow":true,"glowRadius":0.015,"textMode":"word","stagger":0.12},

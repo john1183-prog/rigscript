@@ -445,7 +445,7 @@ fun main(args: Array<String>) {
     val root = File(System.getProperty("repo.root") ?: ".")
     val given = File(o.script ?: "docs/samples/v2_showcase.json")
     val scriptFile = if (given.isAbsolute || given.exists()) given else File(root, given.path)
-    val script: AnimScript = LocalJson.decode(AnimScript::class, LocalJson.parse(scriptFile.readText(Charsets.UTF_8)))
+    val script: AnimScript = LocalJson.decodeScript(scriptFile.readText(Charsets.UTF_8))
 
     val keyframes = EngineHarness.compile(script)
     val total = EngineHarness.totalSec(keyframes, o.audioSec)

@@ -37,3 +37,5 @@ ActVerbTest.kt
 EmoteExpanderTest.kt
 KineticTextTest.kt
 OverlayBehaviorTest.kt
+OnsetDetectorTest.kt
+ScriptMarkersTest.kt

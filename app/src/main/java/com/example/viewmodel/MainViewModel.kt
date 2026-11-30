@@ -414,7 +414,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onScriptTextChanged(raw: String) {
         _scriptText.value = raw
         runCatching {
-            val parsed = json.decodeFromString<AnimScript>(raw)
+            val parsed = ScriptText.decode(json, raw)
             _scriptError.value = null
             val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
             _scriptWarnings.value = ScriptValidator.validate(parsed, soundEffectIds)
@@ -456,7 +456,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ?.bufferedReader()?.readText()
                 } ?: run { _message.emit("Couldn't read file"); return@launch }
 
-                val parsed = AppJson.storage.decodeFromString<AnimScript>(content)
+                val parsed = ScriptText.decode(AppJson.storage, content)
                 // Cancel any pending compile/save and apply immediately
                 compileJob?.cancel(); saveJob?.cancel()
                 updateActive { it.copy(script = parsed) }

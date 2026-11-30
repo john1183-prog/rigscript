@@ -1,6 +1,7 @@
 package com.example.data
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * A single event in the animation script.
@@ -188,13 +189,21 @@ data class ScriptEvent(
  * top-level list rather than fields on [ScriptEvent] because these are
  * self-contained bounded-window elements (explicit start AND end), not
  * carry-forward pose-timeline state — see [OverlayLayer]'s doc comment.
+ * [markers] WP3.3 named beats (name to seconds). Wherever a time in seconds is accepted (event `timeSec`, a `blinkEvents`
+ * entry, overlay `startSec`/`endSec`) the script may write "@name", "@name+0.3" or "@name-0.2" instead of a number;
+ * [com.example.engine.MarkerPrePass] resolves those BEFORE decoding, so every time in this class is still a plain number and the
+ * table here is informational (it is kept so the editor shows it).
+ * [markerWarnings] What that pre-pass reported (a reference to an undefined marker drops its item, and so on). NOT part of the
+ * JSON (`@Transient`): it is set by [ScriptText.decode] and [com.example.engine.ScriptValidator] puts it first in its list.
  */
 @Serializable
 data class AnimScript(
     val version: String = "1.0",
     val events: List<ScriptEvent> = emptyList(),
     val blinkEvents: List<Float> = emptyList(),
-    val overlayLayers: List<OverlayLayer> = emptyList()
+    val overlayLayers: List<OverlayLayer> = emptyList(),
+    val markers: Map<String, Float> = emptyMap(),
+    @Transient val markerWarnings: List<String> = emptyList()
 ) {
     companion object {
         /** Canonical blank script shown when a project is created. */

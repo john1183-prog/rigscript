@@ -97,6 +97,14 @@ New overlay field `behavior`. Everything below is shape layers around the edges,
 
 What the unit tests can and cannot say about behaviors: they pin the numbers to the Python prototype, determinism, seeking, bounds for hostile values, the follow depth guard (four hops) and the validator rules, but not how any of it looks, whether the two renderers agree, or the cost of many followers; steps 33 to 39 are the first time those are looked at.
 
+### Named beats (WP3.3)
+
+The showcase now names three beats (`markers`: `settle` 5 s, `wave` 10.5 s, `logo` 84 s) and uses them as `"@wave+2.5"` and so on. Nothing you see changes except one new blink.
+
+40. **Paste the showcase.** **Look for:** no warning at all; the wave still at 10.5 s, the pointing at 13 s and the logo circle from 84 to 101 s exactly as before; and ONE deliberate blink at about 10.9 s (the `"@wave+0.4"` entry in `blinkEvents`).
+41. **Break a reference on purpose.** In the JSON change `"@wave"` to `"@wavee"`. **Look for:** a warning that names the wave event and says marker "wavee" is not defined and the event was dropped; the wave at 10.5 s no longer happens. Change it back: the warning goes and the wave returns.
+42. **Other checks.** (a) A script from before Phase 3 (no markers) must behave as it always did. (b) Close and reopen the project: the editor now shows plain numbers where you had `@` references (known limit, the stored script is the resolved one); playback is the same. (c) Import the showcase as a file (instead of pasting): same result as step 40.
+
 ## 7. Tuning guide (Phase 1 part)
 
 - **Force a renderer:** export panel, Renderer: Auto, GLES or Canvas. Auto follows the stored verdict; Re-run GLES check refreshes it. A new installed build or an OS update makes the stored verdict stop applying, and the check runs again by itself.
@@ -161,5 +169,7 @@ From WP3.1 (kinetic text; new overlay fields `textMode` and `stagger`): section 
 FIRST: play a project in the editor to the end: the preview must pause by itself at the total time (the button goes back to Play, narration and music stop, the clock stays at the total); pressing Play again must start from 0:00 with sound and picture together. Also try dragging the scrubber while it plays and tell me whether the figure freezes while the audio goes on. Then: after installing the build from commit 'Fix preview audio and GLES probe' (reported on the device): (1) Quick Preview (360p) with the same project and narration file that failed with "Failed to add the track to the muxer" must now play, WITH sound (the narration is re-encoded to AAC when its format is not AAC; an Android emulator on CI now does this for a WAV narration and it passes, so a failure on your phone would be device-specific: send me the warning text); if it plays without sound, the Export screen shows a warning that says why. (2) Do the same for a full export. (3) Export tab, Re-run GLES check: note exactly what it says; if it still says no encoder, the text now lists the encoders the phone reports (copy it to me). (4) If GLES now passes, run section 3 of this checklist (GLES export) first, because the GLES path was never confirmed on this phone.
 
 From WP3.2 (behaviors; new overlay field `behavior` with `oscillate`, `orbit`, `drift`, `pulse`, `follow`): section 4 above, steps 33 to 39. A layer without `behavior` must look exactly as before. Not device-tested: how every motion looks (the sizes are guesses: swing 5 percent, rotation 20 degrees, pulse 35 percent, drift 2.5 percent), whether a pulsing glow looks right, the satellite orbiting its parent, the drift on a phone screen, and the follower wave; also a `pulse` or `oscillate` on `scale` for a TEXT layer on GLES (the text bitmap is re-rasterized at a quarter-octave step of the on-screen scale, so a large swing may rebuild it a few times; look for a visible pop).
+
+From WP3.3 (named beats; new script field `markers` and `"@name"` times): section 4 above, steps 40 to 42. A script without markers must decode exactly as before. The grammar, the resolver, the warnings and the onset detector are unit-tested and CI-tested; not device-tested: the warning list in the editor and file import of a script with markers.
 
 Gaze (WP2.3, asked in session 10): the figure's eyes drift to the left, right, up and down in idle moments, up to 18 percent of the head radius, which is subtle on a phone by design. If you want to see a bigger look, tell me and I will raise `GAZE_CAP` (the directed `look_at` of WP2.5 (done) is the proper way to make the figure look at something).

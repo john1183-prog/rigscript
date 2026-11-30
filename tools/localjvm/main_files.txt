@@ -50,3 +50,5 @@ engine/KineticText.kt
 engine/OverlayBehavior.kt
 engine/OnsetDetector.kt
 engine/ScriptMarkers.kt
+engine/ValidationReport.kt
+engine/ScriptRules.kt

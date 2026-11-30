@@ -77,14 +77,100 @@ object ScriptValidator {
     private const val OFF_SCREEN_MARGIN = 0.1f
 
     /**
+     * WP3.5: the older rules' messages (text unchanged, so every existing test and the editor list still match) classified by their
+     * start or a phrase: a stable rule id and ONE imperative repair sentence each. Order matters (first match wins). A message that
+     * matches nothing becomes rule "other" with a generic hint; ScriptValidatorRulesTest fails if a rule of the old set does.
+     */
+    private val LEGACY: List<Legacy> = listOf(
+        Legacy("unknown-pose", "Replace each unknown pose id with a built-in pose id, or remove the pose field from that event.", start = "Unknown pose id(s)"),
+        Legacy("empty-event", "Give each empty event a pose or another field, or delete it.", start = "Event(s) with no pose and no other field"),
+        Legacy("unknown-act", "Use only these act verbs: ${ActVocabulary.VERBS.joinToString()}, or remove the act field.", start = "Unknown act verb(s)"),
+        Legacy("unknown-emote", "Use only these emotes: ${ActVocabulary.EMOTES.joinToString()}, or remove the emote field.", start = "Unknown emote(s)"),
+        Legacy("act-stacking", "Leave 3 to 4 seconds between act verbs, or remove some of them.", start = "act verbs at "),
+        Legacy("act-target", "Give the act a valid actTarget: left, right, up, down, camera, layer:<id> or x,y.", contains = "needs a valid actTarget"),
+        Legacy("act-target-layer", "Point actTarget at the id of an existing overlay layer (layer:<id>), or use another target.", contains = "actTarget layer"),
+        Legacy("act-intensity", "Set actIntensity between 0 and 1.", contains = "actIntensity"),
+        Legacy("unknown-ease", "Use only these ease values: ${VALID_EASE.sorted().joinToString()}.", start = "Unknown ease value(s)"),
+        Legacy("unknown-scene-shape", "Use only these sceneShape values: ${VALID_SCENE_SHAPE.joinToString()}.", start = "Unknown sceneShape"),
+        Legacy("unknown-atmosphere", "Use only these sceneAtmosphere values: ${VALID_ATMOSPHERE.joinToString()}.", start = "Unknown sceneAtmosphere"),
+        Legacy("no-sound-effects", "Remove the soundEffect fields, because this project has no sound effects imported.", start = "Script references sound effect id(s)"),
+        Legacy("unknown-sound-effect", "Use only sound effect ids from this project's library, or remove the soundEffect field.", start = "Sound effect id(s) not in"),
+        Legacy("unknown-background-style", "Use only these backgroundStyle values: ${VALID_BACKGROUND_STYLE.joinToString()}.", start = "Unknown backgroundStyle"),
+        Legacy("figure-off-screen", "Keep figureX and figureY roughly between 0.15 and 0.85 at figureScale 1, or reduce figureScale.", contains = "likely crop the figure"),
+        Legacy("overlay-over-figure", "Move the layer away from the figure with x, y or slot, or attach it with parentBone if the overlap is intended.", contains = "may overlap the figure"),
+        Legacy("same-timestamp", "Give every event its own timeSec, at least 0.01 s apart, or merge their fields into one event.", start = "Two or more events share"),
+        Legacy("unknown-overlay-type", "Use only these overlay types: ${VALID_OVERLAY_TYPE.joinToString()}.", start = "Unknown overlay layer type(s)"),
+        Legacy("unknown-overlay-shape", "Use only these overlay shapes: ${VALID_OVERLAY_SHAPE.joinToString()}.", start = "Unknown overlay shape value(s)"),
+        Legacy("unknown-enter-style", "Use only these enterStyle values: ${VALID_OVERLAY_STYLE.joinToString()}.", start = "Unknown overlay enterStyle"),
+        Legacy("unknown-exit-style", "Use only these exitStyle values: ${VALID_OVERLAY_STYLE.joinToString()}.", start = "Unknown overlay exitStyle"),
+        Legacy("unknown-enter-ease", "Use only these enterEase values: ${VALID_OVERLAY_EASE.sorted().joinToString()}.", start = "Unknown overlay enterEase"),
+        Legacy("unknown-exit-ease", "Use only these exitEase values: ${VALID_OVERLAY_EASE.sorted().joinToString()}.", start = "Unknown overlay exitEase"),
+        Legacy("unknown-keyframe-ease", "Use only these ease values in anim keyframes: ${VALID_ANIM_EASE.sorted().joinToString()}.", start = "Unknown overlay keyframe ease"),
+        Legacy("unknown-slot", "Use only these slot values: ${VALID_OVERLAY_SLOT.joinToString()}, or leave slot out and set x and y.", start = "Unknown overlay slot"),
+        Legacy("unknown-particle-shape", "Use only these particleShape values: ${VALID_PARTICLE_SHAPE.joinToString()}.", start = "Unknown overlay particleShape"),
+        Legacy("figure-layer-pose", "Use a built-in pose id for figure layers, or remove their pose.", start = "Overlay figure layer(s) with a pose id"),
+        Legacy("unknown-physics", "Use only these physics values: ${VALID_PHYSICS.joinToString()}.", start = "Unknown overlay physics"),
+        Legacy("unknown-text-mode", "Use only these textMode values: ${VALID_TEXT_MODE.joinToString()}.", start = "Unknown overlay textMode"),
+        Legacy("text-mode-units", "Use textMode block for text with fewer than 2 words, or write more words.", start = "Text layer(s) with textMode word/char"),
+        Legacy("text-mode-on-non-text", "Remove textMode from layers that are not text.", start = "textMode is only used by text layers"),
+        Legacy("unknown-behavior", "Use only these behavior types: oscillate, orbit, drift, pulse, follow.", start = "Unknown overlay behavior type(s)"),
+        Legacy("unknown-behavior-prop", "Use only the props the behavior type supports, as listed in the message.", start = "Unknown behavior prop value(s)"),
+        Legacy("behavior-on-particles", "Remove behavior from particles layers.", start = "behavior is not used by particles"),
+        Legacy("behavior-period", "Set periodSec to ${OverlayBehaviors.MIN_PERIOD_SEC} or more.", start = "Behavior periodSec below"),
+        Legacy("follow-target", "Set the follow target to the id of another overlay layer.", start = "Follow behavior(s) whose target"),
+        Legacy("follow-lag", "Set lagSec between 0 and ${OverlayBehaviors.MAX_LAG_SEC}.", start = "Follow lagSec outside"),
+        Legacy("follow-gain", "Set the follow amount between -${OverlayBehaviors.MAX_FOLLOW_GAIN} and ${OverlayBehaviors.MAX_FOLLOW_GAIN}.", start = "Follow amount (gain) outside"),
+        Legacy("follow-chain", "Shorten the follow chain to ${OverlayBehaviors.MAX_FOLLOW_DEPTH} hops and remove any follow cycle.", start = "Follow chain(s) of more than"),
+        Legacy("unknown-parent-bone", "Use one of these bone ids for parentBone: ${StickFigureRig.BONE_INDEX.keys.joinToString()}.", start = "Unknown overlay parentBone"),
+        Legacy("parent-both", "Set only one of parentBone and parentLayer on each of these layers.", start = "Overlay layer(s) with BOTH parentBone and parentLayer"),
+        Legacy("parent-layer-missing", "Set parentLayer to the id of an existing overlay layer, or remove it.", start = "Overlay layer(s) with a parentLayer id"),
+        Legacy("parent-cycle", "Break the parentLayer cycle so every chain ends at a layer with no parent.", contains = "has a parentLayer cycle"),
+        Legacy("screen-space-parent", "Remove either screenSpace or the parent from each of these layers.", start = "Overlay layer(s) with screenSpace=true"),
+        Legacy("anim-opacity-exit", "Set exitStyle to \"none\" on these layers, or end their opacity keyframes at 0.", start = "Overlay layer(s) whose anim keyframes set opacity"),
+        Legacy("window-empty", "Make endSec greater than startSec on these layers, or delete them.", start = "Overlay layer(s) with endSec <= startSec"),
+        Legacy("overlay-collision", "Give the two layers different slots or positions, or make their start and end times not overlap.", contains = "overlap in both time and position")
+    )
+
+    /**
      * @param soundEffectIds ids actually present in the active project's sound
      *   effect library — passed in rather than read from anywhere global,
      *   since the valid set is per-project, not fixed.
      */
-    fun validate(script: AnimScript, soundEffectIds: Set<String>): List<String> {
-        if (script.events.isEmpty() && script.overlayLayers.isEmpty()) return script.markerWarnings
+    fun validate(script: AnimScript, soundEffectIds: Set<String>): List<String> =
+        report(script, soundEffectIds).warnings.map { it.message }
+
+    /**
+     * WP3.5: every finding with its rule id, severity and a repair hint, in a stable order: the marker pre-pass warnings (WP3.3),
+     * the older rules in the order they always ran (their message text is unchanged; [classify] gives each its rule and hint),
+     * then the [ScriptRules]. [validate] is this report's WARNINGs as plain messages; INFO findings only appear here and in
+     * [ValidationReport.toRepairPrompt].
+     */
+    fun report(script: AnimScript, soundEffectIds: Set<String>): ValidationReport {
+        val findings = ArrayList<Finding>()
+        for (m in script.markerWarnings) findings += Finding("marker", Severity.WARNING, m, markerHint(m))
+        for (m in legacyMessages(script, soundEffectIds)) findings += classify(m)
+        if (script.events.isNotEmpty() || script.overlayLayers.isNotEmpty()) findings += ScriptRules.findings(script)
+        return ValidationReport(findings)
+    }
+
+    private fun markerHint(message: String): String = when {
+        message.contains("is not defined") -> "Add that marker to \"markers\", or write the time as a number of seconds."
+        message.contains("neither a number nor") -> "Write the time as a number of seconds, or as \"@name\" with an optional + or - offset."
+        message.startsWith("Marker ") || message.startsWith("markers ") -> "Give every marker a name of letters, digits and _ and a number of seconds of 0 or more."
+        else -> "Write every time as a number of seconds, or as \"@name\" with an optional + or - offset."
+    }
+
+    private class Legacy(val rule: String, val hint: String, val start: String? = null, val contains: String? = null)
+
+    private fun classify(message: String): Finding {
+        val hit = LEGACY.firstOrNull { (it.start != null && message.startsWith(it.start)) || (it.contains != null && message.contains(it.contains)) }
+        return if (hit != null) Finding(hit.rule, Severity.WARNING, message, hit.hint)
+        else Finding("other", Severity.WARNING, message, "Fix this problem and return the complete corrected JSON.")
+    }
+
+    private fun legacyMessages(script: AnimScript, soundEffectIds: Set<String>): List<String> {
+        if (script.events.isEmpty() && script.overlayLayers.isEmpty()) return emptyList()
         val warnings = mutableListOf<String>()
-        warnings += script.markerWarnings // WP3.3: what the marker pre-pass dropped or fixed, first
         val poseIds = StickFigureRig.BUILT_IN_POSE_INDEX.keys
 
         unknownValues(script.events.mapNotNull { it.pose }.filter { it.isNotBlank() }, poseIds)

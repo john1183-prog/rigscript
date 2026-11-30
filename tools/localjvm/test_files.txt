@@ -39,3 +39,4 @@ KineticTextTest.kt
 OverlayBehaviorTest.kt
 OnsetDetectorTest.kt
 ScriptMarkersTest.kt
+ScriptValidatorRulesTest.kt

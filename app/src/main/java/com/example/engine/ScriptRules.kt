@@ -1,0 +1,195 @@
+package com.example.engine
+
+import com.example.data.AnimScript
+import com.example.data.OverlayLayer
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * The WP3.5 validator rules, pure and deterministic (no clock, no random numbers, no Android types). Every number is approximate
+ * on purpose: the validator has no access to the project's appearance settings, the canvas shape or the font, so boxes are
+ * estimated on a 9:16 canvas and every message says so. They are SUGGESTIONS to the AI, never a gate: nothing here changes what
+ * the engine does (A4, I4).
+ *
+ * Order (stable): reads density, text box overlap, text outside the safe area, static framing, crowded screen. Inside a rule:
+ * by time, then layer order.
+ */
+internal object ScriptRules {
+    /** A new text (caption or text layer) is a "read". Three or more reads starting inside this window are too many. */
+    const val READ_WINDOW_SEC = 0.4f
+    /** Two text boxes visible together may overlap by at most this fraction of the smaller box. */
+    const val TEXT_OVERLAP_FRACTION = 0.20f
+    const val SAFE_MIN = 0.10f
+    const val SAFE_MAX = 0.90f
+    /** The figure sitting dead centre with no framing change for longer than this is worth a note. */
+    const val STATIC_FRAMING_SEC = 45f
+    /** More than this many overlay layers visible at once crowds the screen. */
+    const val MAX_SIMULTANEOUS_OVERLAYS = 8
+
+    private const val REF_W = 9f
+    private const val REF_H = 16f
+
+    fun findings(script: AnimScript): List<Finding> {
+        val out = ArrayList<Finding>()
+        readDensity(script)?.let { out += it }
+        out += textBoxOverlap(script)
+        textOutsideSafe(script)?.let { out += it }
+        staticFraming(script)?.let { out += it }
+        tooManyOverlays(script)?.let { out += it }
+        return out
+    }
+
+    private fun label(l: OverlayLayer) = l.id.ifBlank { "@${l.startSec}s" }
+    private fun fmt(v: Float) = "%.2f".format(v)
+
+    private fun slotY(l: OverlayLayer): Float = when (l.slot) {
+        "upper" -> 0.22f
+        "center" -> 0.50f
+        "lower" -> 0.78f
+        else -> l.y
+    }
+
+    private fun textLayers(script: AnimScript): List<OverlayLayer> =
+        script.overlayLayers.filter { it.type == "text" && !it.text.isNullOrBlank() && it.endSec > it.startSec }
+
+    // ── reads density ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+    private fun readDensity(script: AnimScript): Finding? {
+        val reads = ArrayList<Float>()
+        for (e in script.events) if (!e.caption.isNullOrBlank()) reads += e.timeSec
+        for (l in textLayers(script)) reads += l.startSec
+        reads.sort()
+        for (i in 0 until reads.size - 2) {
+            if (reads[i + 2] - reads[i] <= READ_WINDOW_SEC) {
+                return Finding(
+                    "read-density", Severity.WARNING,
+                    "3 or more texts start within 0.4 s (first at ${fmt(reads[i])}s), viewers cannot read them all at once.",
+                    "Space new texts at least 0.4 s apart, or combine them into one text."
+                )
+            }
+        }
+        return null
+    }
+
+    // ── text boxes ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** Estimated box of a text layer as fractions of the canvas: left, top, right, bottom (9:16 canvas, 0.55 em per character, 1.2 line height). */
+    private fun textBox(l: OverlayLayer): FloatArray? {
+        val text = l.text?.takeIf { it.isNotBlank() } ?: return null
+        val size = (if (l.fontSize.isFinite() && l.fontSize > 0f) l.fontSize else 0.05f) * (if (l.scale.isFinite() && l.scale > 0f) l.scale else 1f)
+        val charW = size * (REF_H / REF_W) * 0.55f
+        val maxW = TextLayoutMath.availableWidthPx(l.align, l.x, 1000).toFloat() / 1000f
+        if (maxW <= 0f) return null
+        var lines = 0
+        var widest = 0f
+        for (para in text.split('\n')) {
+            val w = para.length * charW
+            lines += max(1, ceil(w / maxW).toInt())
+            widest = max(widest, min(w, maxW))
+        }
+        val h = lines * size * 1.2f
+        val yc = slotY(l)
+        val x0 = when (l.align) { "left" -> l.x; "right" -> l.x - widest; else -> l.x - widest / 2f }
+        return floatArrayOf(x0, yc - h / 2f, x0 + widest, yc + h / 2f)
+    }
+
+    /** The older overlay-collision rule's condition (same slot, or both unset and near the same x/y): those pairs are already reported there. */
+    private fun alreadyCollides(a: OverlayLayer, b: OverlayLayer): Boolean {
+        val sameSlot = a.slot != null && a.slot == b.slot
+        val nearSame = a.slot == null && b.slot == null && abs(a.x - b.x) < 0.08f && abs(a.y - b.y) < 0.08f
+        return sameSlot || nearSame
+    }
+
+    private fun textBoxOverlap(script: AnimScript): List<Finding> {
+        val layers = textLayers(script).filter { it.physics == "none" }
+        val out = ArrayList<Finding>()
+        for (i in layers.indices) for (j in i + 1 until layers.size) {
+            val a = layers[i]; val b = layers[j]
+            if (!(a.startSec < b.endSec && b.startSec < a.endSec)) continue
+            if (alreadyCollides(a, b)) continue
+            val ba = textBox(a) ?: continue
+            val bb = textBox(b) ?: continue
+            val ix = min(ba[2], bb[2]) - max(ba[0], bb[0])
+            val iy = min(ba[3], bb[3]) - max(ba[1], bb[1])
+            if (ix <= 0f || iy <= 0f) continue
+            val smaller = min((ba[2] - ba[0]) * (ba[3] - ba[1]), (bb[2] - bb[0]) * (bb[3] - bb[1]))
+            if (smaller <= 0f) continue
+            val frac = ix * iy / smaller
+            if (frac > TEXT_OVERLAP_FRACTION) {
+                out += Finding(
+                    "text-box-overlap", Severity.WARNING,
+                    "Text layers '${label(a)}' and '${label(b)}' overlap by about ${(frac * 100f).toInt().coerceAtMost(100)}% of the smaller box while both are visible (approximate check).",
+                    "Move one of the two texts to another slot or position, or change their start and end times so they are not visible together."
+                )
+            }
+        }
+        return out
+    }
+
+    private fun textOutsideSafe(script: AnimScript): Finding? {
+        val bad = textLayers(script).filter {
+            val y = slotY(it)
+            it.x < SAFE_MIN || it.x > SAFE_MAX || y < SAFE_MIN || y > SAFE_MAX
+        }
+        if (bad.isEmpty()) return null
+        val shown = bad.take(6).joinToString { "${label(it)} (x=${fmt(it.x)}, y=${fmt(slotY(it))})" } + if (bad.size > 6) ", ..." else ""
+        return Finding(
+            "text-outside-safe", Severity.INFO,
+            "Text layer(s) anchored outside the 10 to 90% safe area, the screen edge or platform UI may cover them: $shown",
+            "Keep the x and y of text between 0.10 and 0.90, or use a slot (upper, center, lower)."
+        )
+    }
+
+    // ── framing ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** The longest stretch, over the whole script, in which the figure sits at the dead centre (or the default) and no event changes the framing. */
+    private fun staticFraming(script: AnimScript): Finding? {
+        val events = script.events.sortedBy { it.timeSec }
+        if (events.isEmpty()) return null
+        val end = max(events.last().timeSec, script.overlayLayers.maxOfOrNull { it.endSec } ?: 0f)
+        var fx = 0.5f; var fy = 0.5f; var fs = 1f; var zoom = 1f; var px = 0f; var py = 0f
+        fun centred() = abs(fx - 0.5f) <= 0.03f && abs(fy - 0.5f) <= 0.03f && abs(fs - 1f) <= 0.1f &&
+            abs(zoom - 1f) <= 0.05f && abs(px) <= 0.02f && abs(py) <= 0.02f
+        var start = 0f
+        var best = 0f; var bestFrom = 0f; var bestTo = 0f
+        fun close(to: Float) {
+            if (centred() && to - start > best) { best = to - start; bestFrom = start; bestTo = to }
+        }
+        for (e in events) {
+            if (e.figureX == null && e.figureY == null && e.figureScale == null && e.cameraZoom == null && e.cameraPanX == null && e.cameraPanY == null) continue
+            close(e.timeSec)
+            e.figureX?.let { fx = it }; e.figureY?.let { fy = it }; e.figureScale?.let { fs = it }
+            e.cameraZoom?.let { zoom = it }; e.cameraPanX?.let { px = it }; e.cameraPanY?.let { py = it }
+            start = e.timeSec
+        }
+        close(end)
+        if (best <= STATIC_FRAMING_SEC) return null
+        return Finding(
+            "static-framing", Severity.INFO,
+            "The figure sits dead centre with no framing change from ${fmt(bestFrom)}s to ${fmt(bestTo)}s (${best.toInt()} s).",
+            "Add a figureX, figureY or figureScale change, or a camera move, now and then so the framing changes."
+        )
+    }
+
+    // ── crowded screen ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    private fun tooManyOverlays(script: AnimScript): Finding? {
+        val layers = script.overlayLayers.filter { it.endSec > it.startSec }
+        if (layers.size <= MAX_SIMULTANEOUS_OVERLAYS) return null
+        var worst = 0
+        var at = 0f
+        for (l in layers.sortedBy { it.startSec }) {
+            val t = l.startSec
+            val n = layers.count { it.startSec <= t && t < it.endSec }
+            if (n > worst) { worst = n; at = t }
+        }
+        if (worst <= MAX_SIMULTANEOUS_OVERLAYS) return null
+        return Finding(
+            "too-many-overlays", Severity.WARNING,
+            "$worst overlay layers are visible at once at ${fmt(at)}s (more than $MAX_SIMULTANEOUS_OVERLAYS), the screen gets crowded.",
+            "Show at most $MAX_SIMULTANEOUS_OVERLAYS overlay layers at once: shorten their start and end windows or drop the least important ones."
+        )
+    }
+}

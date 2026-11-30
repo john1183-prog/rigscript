@@ -29,6 +29,15 @@ class ShowcaseSampleTest {
     }
 
     @Test
+    fun theReportHasNoWarningsAndOneNoteAboutTheStaticFraming() {
+        // WP3.5: the showcase shows acting, not framing: it never moves the figure or the camera, so the validator notes that (INFO, not
+        // listed in the editor) and says nothing else. A new rule that fires on the showcase must be a conscious change.
+        val report = ScriptValidator.report(script, emptySet())
+        assertEquals(emptyList<String>(), report.warnings.map { it.message })
+        assertEquals(listOf("static-framing"), report.notes.map { it.rule })
+    }
+
+    @Test
     fun itExercisesEveryNewField() {
         val acts = script.events.mapNotNull { it.act }.toSet()
         val emotes = script.events.mapNotNull { it.emote }.toSet()

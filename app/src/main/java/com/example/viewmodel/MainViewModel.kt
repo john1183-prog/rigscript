@@ -69,6 +69,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _scriptWarnings = MutableStateFlow<List<String>>(emptyList())
     val scriptWarnings: StateFlow<List<String>> = _scriptWarnings.asStateFlow()
 
+    /** WP3.5: the paste-ready repair prompt for the AI that wrote the script (warnings plus optional suggestions); empty when there is nothing to report. Read when the Copy repair prompt button is tapped, so it is not a flow. */
+    @Volatile private var repairPrompt: String = ""
+    fun repairPromptText(): String = repairPrompt
+
     // ── Pose library ──────────────────────────────────────────────────────────
 
     val poses: StateFlow<List<PoseDef>> = repo.observePoses()
@@ -417,7 +421,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val parsed = ScriptText.decode(json, raw)
             _scriptError.value = null
             val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
-            _scriptWarnings.value = ScriptValidator.validate(parsed, soundEffectIds)
+            val report = ScriptValidator.report(parsed, soundEffectIds)
+            repairPrompt = report.toRepairPrompt()
+            _scriptWarnings.value = report.warnings.map { it.message }
             // E3: Debounce the updateActive call — previously it fired immediately
             // on every keystroke, triggering a timeline recompile and a playhead
             // reset mid-typing. Now the compile only runs after 400ms of no typing,
@@ -430,6 +436,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.onFailure {
             _scriptError.value = it.message?.take(120)
             _scriptWarnings.value = emptyList()
+            repairPrompt = ""
         }
         scheduleSave()
     }
@@ -445,6 +452,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun dismissScriptWarnings() {
         _scriptWarnings.value = emptyList()
+        repairPrompt = ""
     }
 
     // F1: Import a .json animation script from a file URI.
@@ -463,7 +471,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _scriptText.value  = AppJson.pretty.encodeToString(parsed)
                 _scriptError.value = null
                 val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
-                val warnings = ScriptValidator.validate(parsed, soundEffectIds)
+                val report = ScriptValidator.report(parsed, soundEffectIds)
+                repairPrompt = report.toRepairPrompt()
+                val warnings = report.warnings.map { it.message }
                 _scriptWarnings.value = warnings
                 saveActiveProject()
                 _message.emit(

@@ -296,6 +296,17 @@ fun ScriptEditorScreen(
                             fontSize = 11.sp,
                             modifier = Modifier.weight(1f)
                         )
+                        // WP3.5: paste-ready text for the AI that wrote the script (the problems with one fix sentence each)
+                        TextButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("RigScript repair prompt", vm.repairPromptText()))
+                                vm.notify("Repair prompt copied to clipboard")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Text("Copy repair prompt", fontSize = 11.sp, color = Color(0xFFE0A030))
+                        }
                         TextButton(
                             onClick = { vm.dismissScriptWarnings() },
                             contentPadding = PaddingValues(horizontal = 8.dp)

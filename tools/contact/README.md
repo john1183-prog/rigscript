@@ -1,0 +1,9 @@
+# tools/contact: see what the engine produces (T1)
+
+`sh tools/contact/run.sh [script.json] [options]` runs the REAL `PlaybackEngine` (acting layer included) and `OverlayResolver` on the JVM at chosen times and draws the result with Java2D into one PNG contact sheet (one tile per time, labelled). Open the PNG with the `view` tool.
+Options: `--out PATH` (default `/tmp/contact/sheet.png`), `--times 1,2.5,4` or `--range a:b:step` or `--n N` (default 12 evenly spaced), `--cols C`, `--tile WxH` (default 216x384; `--landscape` gives 384x216), `--env speech|silence|noisy` (synthetic amplitude envelope, default speech), `--acting OFF|SUBTLE|NORMAL|BOLD`, `--audio SEC` (audio length for the total). Default script: `docs/samples/v2_showcase.json`.
+A close look at one moment: `--times 12.5 --tile 540x960 --cols 1`. Motion review: `--range 10:12:0.2`.
+Drawn: figure (bones from `renderAngles`, face from `FaceGeometry`), overlay shapes, text, kinetic text units and secondary figures, captions, sky/ground bands, camera zoom and pan. The tile label lists the visible overlay ids, the scene shape and atmosphere (not drawn), and the zoom.
+Not drawn: scene shapes, atmosphere, camera shake; glow is a few translucent strokes; text is `drawString` with the layer's font size (wrapping and the font differ from Android). Shape geometry is a hand copy of `RigRenderer.computeOverlayShapeParts`: update it here if that changes.
+It is NOT pixel-identical to Android: use it for composition, timing and motion review, never as proof of how a device looks.
+The first run compiles the pure engine with the standalone kotlinc of `tools/localjvm` (fetched by `setup.sh`); the result is cached in `/tmp/contact-out`, keyed by a content stamp, so later runs take a few seconds. New pure engine files must be in `tools/localjvm/main_files.txt` to be visible here.

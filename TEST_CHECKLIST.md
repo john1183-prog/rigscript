@@ -105,6 +105,11 @@ The showcase now names three beats (`markers`: `settle` 5 s, `wave` 10.5 s, `log
 41. **Break a reference on purpose.** In the JSON change `"@wave"` to `"@wavee"`. **Look for:** a warning that names the wave event and says marker "wavee" is not defined and the event was dropped; the wave at 10.5 s no longer happens. Change it back: the warning goes and the wave returns.
 42. **Other checks.** (a) A script from before Phase 3 (no markers) must behave as it always did. (b) Close and reopen the project: the editor now shows plain numbers where you had `@` references (known limit, the stored script is the resolved one); playback is the same. (c) Import the showcase as a file (instead of pasting): same result as step 40.
 
+### Repair prompt (WP3.5)
+
+43. **Copy repair prompt.** In the script editor paste any script, then change one pose name to something that does not exist (for example `"wave"` to `"waveee"`). The yellow warning card appears with a new **Copy repair prompt** button next to Dismiss. Tap it: a toast says the prompt was copied. Paste into any note: it starts with "Your JSON had these problems; return the full corrected JSON only:" and has a numbered list, each problem followed by an indented "Fix:" sentence. **Look for:** the sentences read as instructions you could hand to the AI as they are; **tell me** which ones are unclear.
+44. **New rules.** Three captions within 0.3 s of each other, or nine overlay layers visible at once, give a warning (listed in the card). A text layer with `x` 0.05, or a script where the figure never moves for 45 s or more, is only a suggestion: it is NOT in the card, but it appears under "Optional suggestions" in the repair prompt when at least one warning exists. The showcase has no warnings and one such suggestion (the figure never moves).
+
 ## 7. Tuning guide (Phase 1 part)
 
 - **Force a renderer:** export panel, Renderer: Auto, GLES or Canvas. Auto follows the stored verdict; Re-run GLES check refreshes it. A new installed build or an OS update makes the stored verdict stop applying, and the check runs again by itself.
@@ -171,5 +176,7 @@ FIRST: play a project in the editor to the end: the preview must pause by itself
 From WP3.2 (behaviors; new overlay field `behavior` with `oscillate`, `orbit`, `drift`, `pulse`, `follow`): section 4 above, steps 33 to 39. A layer without `behavior` must look exactly as before. Not device-tested: how every motion looks (the sizes are guesses: swing 5 percent, rotation 20 degrees, pulse 35 percent, drift 2.5 percent), whether a pulsing glow looks right, the satellite orbiting its parent, the drift on a phone screen, and the follower wave; also a `pulse` or `oscillate` on `scale` for a TEXT layer on GLES (the text bitmap is re-rasterized at a quarter-octave step of the on-screen scale, so a large swing may rebuild it a few times; look for a visible pop).
 
 From WP3.3 (named beats; new script field `markers` and `"@name"` times): section 4 above, steps 40 to 42. A script without markers must decode exactly as before. The grammar, the resolver, the warnings and the onset detector are unit-tested and CI-tested; not device-tested: the warning list in the editor and file import of a script with markers.
+
+From WP3.5 (validator findings and the Copy repair prompt button in the script editor): section 4 above, steps 43 and 44. The rules and the prompt text are unit-tested and CI-tested; not device-tested: that the button copies to the clipboard and shows its toast, and how the card looks with the extra button on a narrow screen.
 
 Gaze (WP2.3, asked in session 10): the figure's eyes drift to the left, right, up and down in idle moments, up to 18 percent of the head radius, which is subtle on a phone by design. If you want to see a bigger look, tell me and I will raise `GAZE_CAP` (the directed `look_at` of WP2.5 (done) is the proper way to make the figure look at something).

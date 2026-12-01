@@ -106,7 +106,7 @@ object AudioReactions {
     private fun clamp(v: Double, lo: Double, hi: Double): Double = if (v < lo) lo else if (v > hi) hi else v
 
     /** The level re-mapped by the gate: 0 up to the gate, then rising to 1 at full level. A non-finite gate reads as the default. */
-    fun gated(level: Double, gate: Float): Double {
+    internal fun gated(level: Double, gate: Float): Double {
         val g0 = gate.toDouble()
         val g = if (g0.isNaN() || g0.isInfinite()) DEFAULT_GATE else clamp(g0, 0.0, MAX_GATE)
         val e = if (level.isNaN()) 0.0 else clamp(level, 0.0, 1.0)
@@ -114,7 +114,7 @@ object AudioReactions {
     }
 
     /** `r` rounded to [GLOW_LEVELS] steps (halves round up), so at most GLOW_LEVELS + 1 distinct values exist. */
-    fun quantize(r: Double): Double = floor(r * GLOW_LEVELS + 0.5) / GLOW_LEVELS
+    internal fun quantize(r: Double): Double = floor(r * GLOW_LEVELS + 0.5) / GLOW_LEVELS
 
     /**
      * Adds the offsets of [layer]'s first [MAX_ENTRIES] usable entries at [timeSec] (absolute seconds) to [out]. [presence] is 0..1.

@@ -17,7 +17,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT/main" "$OUT/test" "$OUT/run"
 "$KOTLIN_HOME/bin/kotlinc" -nowarn -jvm-target 17 -cp "$CP" -d "$OUT/main" \
   "$H/stubs/serialization.kt" "$H/stubs/mouthshape.kt" "$H/stubs/androidlog.kt" $MAIN
-"$KOTLIN_HOME/bin/kotlinc" -nowarn -jvm-target 17 -cp "$OUT/main:$CP" -d "$OUT/test" \
+"$KOTLIN_HOME/bin/kotlinc" -nowarn -jvm-target 17 -Xfriend-paths="$OUT/main" -cp "$OUT/main:$CP" -d "$OUT/test" \
   "$H/stubs/junit.kt" "$H/LocalJson.kt" "$H/LocalFixtures.kt" "$H/LocalRunner.kt" $TEST
 CLASSES=${*:-"com.example.TestEnvelopesTest com.example.FixtureParseTest com.example.GoldenCompareTest com.example.EngineInvariantTest com.example.SpringParityTest com.example.ExportAudioPlanTest com.example.AudioMathTest com.example.GlesEligibilityTest com.example.GlesAcceptanceTest com.example.DiagnosticsDspTest com.example.DiagnosticsFixturesTest com.example.DiagnosticsFramesTest com.example.DiagnosticsReportTest com.example.ActingLayerTest com.example.ActingMotionTest com.example.FaceGeometryTest com.example.FaceMotionTest com.example.MouthMotionTest com.example.MoodMotionTest com.example.ShowcaseSampleTest com.example.IntentSchemaTest com.example.ActVerbTest com.example.EmoteExpanderTest com.example.KineticTextTest com.example.OverlayBehaviorTest com.example.OnsetDetectorTest com.example.BandAnalyzerTest com.example.AudioReactTest com.example.ScriptMarkersTest com.example.ScriptValidatorRulesTest com.example.ExportBackendPlanTest com.example.ExportSettingsRendererTest com.example.TrailGeometryTest com.example.OverlayParityRulesTest com.example.TextLayoutMathTest com.example.CaptionFitTest com.example.TextRasterScaleTest com.example.PolygonFringeTest com.example.GoldenTest"}
 status=0

@@ -81,7 +81,7 @@ object BandAnalyzer {
     private val W2_SUM = HANN.sumOf { it * it }
 
     /** In-place iterative radix-2 FFT; the arrays must have the same power-of-two length. */
-    fun fft(re: DoubleArray, im: DoubleArray) {
+    internal fun fft(re: DoubleArray, im: DoubleArray) {
         val n = re.size
         var j = 0
         for (i in 1 until n) {
@@ -126,7 +126,7 @@ object BandAnalyzer {
     }
 
     /** `[first bin, one past the last bin]` of band 1..3 for [sampleRate] (DC excluded, Nyquist included). */
-    fun binRange(band: Int, sampleRate: Int): IntArray {
+    internal fun binRange(band: Int, sampleRate: Int): IntArray {
         val k0 = max(1, ceil(BAND_HZ_LO[band] * WINDOW / sampleRate).toInt())
         val k1 = min(HALF + 1, ceil(BAND_HZ_HI[band] * WINDOW / sampleRate).toInt())
         return intArrayOf(k0, max(k0, k1))
@@ -139,7 +139,7 @@ object BandAnalyzer {
     }
 
     /** The sample index frame [i] is centred on. */
-    fun frameCenter(i: Int, sampleRate: Int): Long = floor(i.toDouble() * sampleRate / FPS + 0.5).toLong()
+    internal fun frameCenter(i: Int, sampleRate: Int): Long = floor(i.toDouble() * sampleRate / FPS + 0.5).toLong()
 
     private fun percentile(values: DoubleArray, n: Int): Double {
         if (n == 0) return 0.0
@@ -153,7 +153,7 @@ object BandAnalyzer {
      * or (for the three frequency bands) under [REL_FLOOR] of the whole signal's, is silent: scale 0, all zeros, so window
      * leakage in a bass-only file is not blown up to full scale in the other bands.
      */
-    fun normalize(raw: Array<DoubleArray>, frames: Int): Pair<Array<FloatArray>, FloatArray> {
+    internal fun normalize(raw: Array<DoubleArray>, frames: Int): Pair<Array<FloatArray>, FloatArray> {
         val p = DoubleArray(BandIds.COUNT) { percentile(raw[it], frames) }
         val floorAll = max(ABS_FLOOR, REL_FLOOR * p[0])
         val scales = FloatArray(BandIds.COUNT)
@@ -229,7 +229,7 @@ object BandAnalyzer {
         }
 
         /** Computes the frames still open (their windows run past the end, padded with zeros) and returns the raw frames, `[band][frame]`. */
-        fun finishRaw(): Array<DoubleArray> {
+        internal fun finishRaw(): Array<DoubleArray> {
             val frames = frameCount(total, sampleRate)
             while (nextFrame < frames) computeFrame(nextFrame++)
             return Array(BandIds.COUNT) { raw[it].a.copyOf(frames) }
@@ -253,7 +253,7 @@ object BandAnalyzer {
     }
 
     /** The raw (not yet normalized) frames of [samples], `[band][frame]`; the tests pin these to the Python prototype. */
-    fun rawFrames(samples: FloatArray, sampleRate: Int): Array<DoubleArray> {
+    internal fun rawFrames(samples: FloatArray, sampleRate: Int): Array<DoubleArray> {
         val s = Stream(sampleRate)
         s.push(samples, samples.size)
         return s.finishRaw()

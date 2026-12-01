@@ -6,6 +6,7 @@ Read in this order (about 15k tokens; do not read the whole brief or the archive
 1. `GEMINI.md` — project rules that still bind you.
 2. `IMPLEMENTATION_LOG.md` — compact handoff: "How to start", STATE, NEXT, FIELD NOTES. Verify it against `git log`, `git tag` and CI before trusting it. History: `docs/archive/` (grep, do not read).
 3. `python3 tools/brief.py core` (the operating rules and invariants) and `python3 tools/brief.py WP<n>` for the work package you are doing (`list` shows all sections). The full brief is `docs/CAMPAIGN_BRIEF.md` (78 KB): read a section only when needed.
+Shortcut: `sh tools/orient.sh WP<n>` prints items 1 to 3 (with the brief section you name) and the handoff check in one call; put `TOKEN` in the environment to include the CI result of HEAD.
 Shipping: `TOKEN=... tools/ci/push_and_wait.sh` (leak gate, fast-forward push, waits for CI). CI scripts live in `tools/ci/`.
 
 Hard rules (details in the brief):

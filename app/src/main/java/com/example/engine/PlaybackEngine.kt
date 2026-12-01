@@ -186,7 +186,15 @@ class PlaybackEngine {
      * with [OverlayResolver.applyParenting], once it has this specific
      * canvas's own bone positions.
      */
-    val currentOverlays: List<TimeResolvedOverlay> get() = OverlayResolver.resolveTimeBased(overlayLayers, currentTimeSec)
+    val currentOverlays: List<TimeResolvedOverlay> get() = OverlayResolver.resolveTimeBased(overlayLayers, currentTimeSec, audioBands)
+
+    /**
+     * Where `audioReact` overlay layers read their loudness (WP3.7); null until the analysis is ready (the preview then shows no
+     * reaction) and for a project without audio. Set by whoever owns the engine (the preview surface, the exporters); it is only
+     * read by [currentOverlays]. The `layer:<id>` targets of the acting verbs deliberately ignore it (a gaze or a pointing arm
+     * should not jitter with the music).
+     */
+    @Volatile var audioBands: AudioReactSource? = null
     @Volatile private var overlayLayers: List<com.example.data.OverlayLayer> = emptyList()
 
     /** Loads the project's overlay layers — call whenever the active script changes. */

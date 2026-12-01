@@ -121,6 +121,16 @@ object ScriptValidator {
         Legacy("follow-lag", "Set lagSec between 0 and ${OverlayBehaviors.MAX_LAG_SEC}.", start = "Follow lagSec outside"),
         Legacy("follow-gain", "Set the follow amount between -${OverlayBehaviors.MAX_FOLLOW_GAIN} and ${OverlayBehaviors.MAX_FOLLOW_GAIN}.", start = "Follow amount (gain) outside"),
         Legacy("follow-chain", "Shorten the follow chain to ${OverlayBehaviors.MAX_FOLLOW_DEPTH} hops and remove any follow cycle.", start = "Follow chain(s) of more than"),
+        Legacy("unknown-react-prop", "Use only these audioReact props: ${AudioReactions.PROPS.joinToString()}.", start = "Unknown audioReact prop"),
+        Legacy("unknown-react-band", "Use only these audioReact bands: ${BandIds.NAMES.joinToString()}.", start = "Unknown audioReact band"),
+        Legacy("unknown-react-smooth", "Use only these audioReact smooth values: ${SmoothIds.NAMES.joinToString()}.", start = "Unknown audioReact smooth"),
+        Legacy("unknown-react-source", "Use only these audioReact sources: ${AudioReactSource.SOURCE_NAMES.joinToString()}.", start = "Unknown audioReact source"),
+        Legacy("react-too-many", "Keep at most ${AudioReactions.MAX_ENTRIES} audioReact entries per layer.", start = "audioReact has more than"),
+        Legacy("react-on-particles", "Remove audioReact from particles layers.", start = "audioReact is not used by particles"),
+        Legacy("react-amount", "Use smaller audioReact amounts (scale at most ${AudioReactions.LARGE_SCALE_AMOUNT}), so the reaction stays a nudge.", start = "audioReact amount(s) beyond"),
+        Legacy("react-gate", "Set the audioReact gate between 0 and ${AudioReactions.MAX_GATE}.", start = "audioReact gate outside"),
+        Legacy("react-glow-off", "Set glow to true on the layer, or react another property.", start = "audioReact glowRadius has no effect"),
+        Legacy("react-size-missing", "Set width, height or radius on the shape layer before reacting it, or react another property.", start = "audioReact width, height and radius only"),
         Legacy("unknown-parent-bone", "Use one of these bone ids for parentBone: ${StickFigureRig.BONE_INDEX.keys.joinToString()}.", start = "Unknown overlay parentBone"),
         Legacy("parent-both", "Set only one of parentBone and parentLayer on each of these layers.", start = "Overlay layer(s) with BOTH parentBone and parentLayer"),
         Legacy("parent-layer-missing", "Set parentLayer to the id of an existing overlay layer, or remove it.", start = "Overlay layer(s) with a parentLayer id"),
@@ -145,11 +155,12 @@ object ScriptValidator {
      * then the [ScriptRules]. [validate] is this report's WARNINGs as plain messages; INFO findings only appear here and in
      * [ValidationReport.toRepairPrompt].
      */
-    fun report(script: AnimScript, soundEffectIds: Set<String>): ValidationReport {
+    fun report(script: AnimScript, soundEffectIds: Set<String>, hasNarration: Boolean? = null, hasMusic: Boolean? = null): ValidationReport {
         val findings = ArrayList<Finding>()
         for (m in script.markerWarnings) findings += Finding("marker", Severity.WARNING, m, markerHint(m))
         for (m in legacyMessages(script, soundEffectIds)) findings += classify(m)
         if (script.events.isNotEmpty() || script.overlayLayers.isNotEmpty()) findings += ScriptRules.findings(script)
+        findings += ScriptRules.audioReactNotes(script, hasNarration, hasMusic)
         return ValidationReport(findings)
     }
 
@@ -359,6 +370,7 @@ object ScriptValidator {
             }
 
         validateBehaviors(layers, warnings)
+        validateAudioReact(layers, warnings)
 
         val knownBoneIds = StickFigureRig.BONE_INDEX.keys
         layers.filter { layer ->
@@ -601,6 +613,63 @@ object ScriptValidator {
             ?.let { bad ->
                 warnings += "Follow chain(s) of more than ${OverlayBehaviors.MAX_FOLLOW_DEPTH} hops or a follow cycle, the chain is cut after ${OverlayBehaviors.MAX_FOLLOW_DEPTH} hops: ${bad.joinToString { label(it) }}"
             }
+    }
+
+    /**
+     * Audio reactions (WP3.7): every way an `audioReact` entry can quietly do nothing or less than written. An entry with an unknown
+     * prop, band, smooth or source does nothing, entries past the third are ignored, a particles layer ignores the field, a
+     * glowRadius reaction needs `glow: true`, a width, height or radius reaction needs a shape layer that sets that size itself, and
+     * out-of-range gates and amounts are clamped.
+     */
+    private fun validateAudioReact(layers: List<com.example.data.OverlayLayer>, warnings: MutableList<String>) {
+        val withReact = layers.filter { !it.audioReact.isNullOrEmpty() }
+        if (withReact.isEmpty()) return
+        fun label(l: com.example.data.OverlayLayer) = l.id.ifBlank { "@${l.startSec}s" }
+        fun used(l: com.example.data.OverlayLayer) = l.audioReact!!.take(AudioReactions.MAX_ENTRIES)
+        fun show(v: String) = v.ifBlank { "(empty)" }
+
+        fun unknown(kind: String, allowed: List<String>, pick: (com.example.data.AudioReactEntry) -> String) {
+            val bad = withReact.flatMap { l -> used(l).filter { pick(it) !in allowed }.map { "${label(l)}='${show(pick(it))}'" } }
+            if (bad.isNotEmpty()) warnings += "Unknown audioReact $kind value(s), entry ignored (${allowed.joinToString()}): ${bad.distinct().joinToString()}"
+        }
+        unknown("prop", AudioReactions.PROPS) { it.prop }
+        unknown("band", BandIds.NAMES) { it.band }
+        unknown("smooth", SmoothIds.NAMES) { it.smooth }
+        unknown("source", AudioReactSource.SOURCE_NAMES) { it.source }
+
+        withReact.filter { it.audioReact!!.size > AudioReactions.MAX_ENTRIES }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "audioReact has more than ${AudioReactions.MAX_ENTRIES} entries, the extras are ignored, on: ${bad.joinToString { label(it) }}" }
+
+        withReact.filter { it.type == "particles" }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "audioReact is not used by particles layers, ignored on: ${bad.joinToString { label(it) }}" }
+
+        val big = withReact.filter { it.type != "particles" }.flatMap { l ->
+            used(l).filter { e ->
+                val a = e.amount
+                a != null && AudioReactions.isKnown(e) &&
+                    (Math.abs(a) > AudioReactions.amountLimit(e.prop) || (e.prop == "scale" && Math.abs(a) > AudioReactions.LARGE_SCALE_AMOUNT))
+            }.map { "${label(l)}.${it.prop}=${it.amount}" }
+        }
+        if (big.isNotEmpty()) warnings += "audioReact amount(s) beyond the useful range (scale above ${AudioReactions.LARGE_SCALE_AMOUNT}; any amount past its property's limit is clamped): ${big.joinToString()}"
+
+        withReact.filter { l -> used(l).any { it.gate.isNaN() || it.gate < 0f || it.gate > AudioReactions.MAX_GATE.toFloat() } }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "audioReact gate outside 0..${AudioReactions.MAX_GATE} is clamped, on: ${bad.joinToString { label(it) }}" }
+
+        withReact.filter { l -> !l.glow && used(l).any { it.prop == "glowRadius" && AudioReactions.isKnown(it) } }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "audioReact glowRadius has no effect without glow: true, on: ${bad.joinToString { label(it) }}" }
+
+        withReact.filter { l ->
+            l.type != "particles" && used(l).any { e ->
+                AudioReactions.isKnown(e) && ((e.prop == "width" && (l.type != "shape" || l.width == null)) ||
+                    (e.prop == "height" && (l.type != "shape" || l.height == null)) || (e.prop == "radius" && (l.type != "shape" || l.radius == null)))
+            }
+        }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "audioReact width, height and radius only react on a shape layer that sets that size itself, ignored on: ${bad.joinToString { label(it) }}" }
     }
 
     private fun unknownValues(values: List<String>, allowed: Set<String>, caseInsensitive: Boolean = false): List<String> {

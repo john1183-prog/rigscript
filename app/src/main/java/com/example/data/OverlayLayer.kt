@@ -221,6 +221,14 @@ import kotlinx.serialization.Serializable
  *                  [startSec] so it needs no history and can be seeked to. See [OverlayBehavior] for the five types.
  *                  Not used by "particles" layers ([com.example.engine.ScriptValidator] warns).
  *
+ * ── audioReact (WP3.7) ───────────────────────────────────────────────────
+ * [audioReact]    Optional list (at most 3 used) of [AudioReactEntry]: properties of THIS layer that follow the loudness of the
+ *                  narration or the music, a band of it (bass, mid, treble or all) at a time. The AI decides what reacts and
+ *                  by how much; the engine only supplies the loudness the AI cannot hear (Direction, never added by the app).
+ *                  An ADDITIVE offset applied after [anim], [physics], [behavior] and the enter/exit animation, weighted by
+ *                  how far the layer has entered or left (so a reaction never makes a layer pop in). Not used by "particles"
+ *                  layers. See [AudioReactEntry].
+ *
  * ── figure layers (only used when [type] == "figure") ───────────────────
  * A supporting, illustrative second figure — see [type]'s doc comment
  * above for why this is deliberately NOT a co-equal animated character.
@@ -304,6 +312,33 @@ data class OverlayBehavior(
     val lagSec: Float = 0.25f
 )
 
+/**
+ * One audio reaction of an overlay layer (WP3.7): [prop] changes by `amount * level` where `level` is the loudness of [band] of
+ * [source], smoothed with [smooth], with nothing below [gate] (continuous: the level is re-mapped so it is 0 at the gate and 1
+ * at full level). The loudness is normalized per file so a quiet recording reacts as much as a loud one.
+ *
+ * [prop]    "scale" | "opacity" | "x" | "y" | "rotationDeg" | "glowRadius" | "width" | "height" | "radius". width, height and
+ *            radius only react when the layer sets that size itself (the renderers' own defaults are not visible to the
+ *            resolver). glowRadius needs `glow: true` to be seen; on a text layer it moves in 8 steps (one cached raster per step).
+ * [band]    "all" (default) | "bass" | "mid" | "treble".
+ * [amount]  The change at full level, in the property's own units (null = the property's default: scale 0.2, opacity 0.2,
+ *            x and y 0.02, rotationDeg 8, glowRadius 0.03, width and height 0.05, radius 0.03). Negative values lower the property.
+ * [smooth]  "tight" (a sharp pulse) | "medium" (default) | "slow" (a swell).
+ * [source]  "narration" (default) | "music".
+ * [gate]    Level below which nothing happens, 0 to 0.95 (default 0.05).
+ *
+ * An entry with an unknown prop, band, smooth or source does nothing ([com.example.engine.ScriptValidator] warns).
+ */
+@Serializable
+data class AudioReactEntry(
+    val prop: String = "",
+    val band: String = "all",
+    val amount: Float? = null,
+    val smooth: String = "medium",
+    val source: String = "narration",
+    val gate: Float = 0.05f
+)
+
 @Serializable
 data class OverlayAnimKeyframe(
     val t: Float,
@@ -384,5 +419,7 @@ data class OverlayLayer(
     val textMode: String = "block",
     val stagger: Float = 0.1f,
     // Behavior (WP3.2): an additive closed-form motion; null = none (legacy scripts are untouched).
-    val behavior: OverlayBehavior? = null
+    val behavior: OverlayBehavior? = null,
+    // Audio reaction (WP3.7): properties that follow the loudness of the narration or music; null = none (legacy scripts untouched).
+    val audioReact: List<AudioReactEntry>? = null
 )

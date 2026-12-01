@@ -400,6 +400,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     proj.audioFilePath?.let { runCatching { File(it).delete() } }
                     EnvelopeStore.deletePaths(proj.amplitudeEnvelopePath, proj.mouthShapeEnvelopePath)
+                    BandStore.deleteFor(getApplication<Application>(), proj.id)   // WP3.7: the analysed audio bands live beside the envelopes
                     proj.referenceOverlay.imagePath?.let { runCatching { File(it).delete() } }
                     proj.backgroundMusic.musicFilePath?.let { runCatching { File(it).delete() } }
                     proj.soundEffects.forEach { clip -> runCatching { File(clip.filePath).delete() } }
@@ -421,7 +422,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val parsed = ScriptText.decode(json, raw)
             _scriptError.value = null
             val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
-            val report = ScriptValidator.report(parsed, soundEffectIds)
+            val report = ScriptValidator.report(
+                parsed, soundEffectIds,
+                _activeProject.value?.let { it.audioFilePath != null },
+                _activeProject.value?.let { it.backgroundMusic.musicFilePath != null })
             repairPrompt = report.toRepairPrompt()
             _scriptWarnings.value = report.warnings.map { it.message }
             // E3: Debounce the updateActive call — previously it fired immediately
@@ -471,7 +475,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _scriptText.value  = AppJson.pretty.encodeToString(parsed)
                 _scriptError.value = null
                 val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
-                val report = ScriptValidator.report(parsed, soundEffectIds)
+                val report = ScriptValidator.report(
+                    parsed, soundEffectIds,
+                    _activeProject.value?.let { it.audioFilePath != null },
+                    _activeProject.value?.let { it.backgroundMusic.musicFilePath != null })
                 repairPrompt = report.toRepairPrompt()
                 val warnings = report.warnings.map { it.message }
                 _scriptWarnings.value = warnings
@@ -613,6 +620,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // the old .bin files.
             withContext(Dispatchers.IO) {
                 EnvelopeStore.deletePaths(project.amplitudeEnvelopePath, project.mouthShapeEnvelopePath)
+                BandStore.deleteFor(getApplication<Application>(), project.id)   // WP3.7: the narration changed, its bands are stale
             }
             val ampPath = withContext(Dispatchers.IO) {
                 EnvelopeStore.writeAmplitude(context, project.id, result.envelope)

@@ -59,7 +59,9 @@
   {"timeSec":148.5,"pose":"stand_straight","expression":"normal","caption":"7. Behaviors: a swing, a spin and a pulse","captionDurationSec":3.5},
   {"timeSec":150.0,"pose":"stand_straight","expression":"normal"},
   {"timeSec":160.0,"pose":"stand_straight","expression":"normal","caption":"7b. Behaviors: an orbit, a drift and a chain of followers","captionDurationSec":3.5},
-  {"timeSec":172.0,"pose":"stand_straight","expression":"normal"}
+  {"timeSec":172.0,"pose":"stand_straight","expression":"normal"},
+  {"timeSec":172.5,"pose":"stand_straight","expression":"normal","caption":"8. Audio reactions: pulse on bass, swell on voice, tilt on treble, a glowing title","captionDurationSec":4.0},
+  {"timeSec":185.0,"pose":"stand_straight","expression":"normal"}
 ],
 "overlayLayers":[
   {"id":"logo","type":"shape","shape":"circle","x":0.88,"y":0.2,"radius":0.05,"startSec":"@logo","endSec":"@logo+17","color":4294198070},
@@ -76,6 +78,11 @@
   {"id":"beh_drift","type":"shape","shape":"circle","x":0.1,"y":0.5,"radius":0.025,"startSec":160.5,"endSec":171.5,"color":4294626325,"behavior":{"type":"drift","amount":0.025,"periodSec":2.5}},
   {"id":"beh_lead","type":"shape","shape":"circle","x":0.88,"y":0.15,"radius":0.025,"startSec":160.5,"endSec":171.5,"color":4294197046,"behavior":{"type":"oscillate","prop":"x","amount":0.05,"periodSec":1.2}},
   {"id":"beh_tail","type":"shape","shape":"circle","x":0.88,"y":0.27,"radius":0.022,"startSec":160.5,"endSec":171.5,"color":4281908728,"behavior":{"type":"follow","target":"beh_lead","lagSec":0.4}},
-  {"id":"beh_tail2","type":"shape","shape":"circle","x":0.88,"y":0.39,"radius":0.02,"startSec":160.5,"endSec":171.5,"color":4294626325,"behavior":{"type":"follow","target":"beh_tail","lagSec":0.4}}
+  {"id":"beh_tail2","type":"shape","shape":"circle","x":0.88,"y":0.39,"radius":0.02,"startSec":160.5,"endSec":171.5,"color":4294626325,"behavior":{"type":"follow","target":"beh_tail","lagSec":0.4}},
+  {"id":"rx_bass","type":"shape","shape":"circle","x":0.3,"y":0.14,"radius":0.05,"startSec":172.5,"endSec":184.5,"color":4294197046,"glow":true,"glowRadius":0.015,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"scale","band":"bass","amount":0.5,"smooth":"tight"},{"prop":"y","band":"bass","amount":-0.03,"smooth":"tight"}]},
+  {"id":"rx_voice","type":"shape","shape":"circle","x":0.5,"y":0.14,"radius":0.04,"startSec":172.5,"endSec":184.5,"color":4283215696,"opacity":0.45,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"opacity","band":"mid","amount":0.5,"smooth":"slow"},{"prop":"radius","band":"mid","amount":0.02}]},
+  {"id":"rx_treble","type":"shape","shape":"rect","x":0.8,"y":0.14,"width":0.08,"height":0.02,"startSec":172.5,"endSec":184.5,"color":4280391411,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"width","band":"treble","amount":0.08,"smooth":"tight"},{"prop":"height","band":"treble","amount":0.02,"smooth":"tight"},{"prop":"rotationDeg","band":"treble","amount":20,"smooth":"tight"}]},
+  {"id":"rx_title","type":"text","text":"LOUD","x":0.5,"y":0.26,"fontSize":0.07,"bold":true,"startSec":172.5,"endSec":184.5,"color":4294951175,"glow":true,"glowColor":4294951175,"glowRadius":0.02,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"glowRadius","amount":0.04},{"prop":"scale","band":"bass","amount":0.12,"smooth":"medium"}]},
+  {"id":"rx_music","type":"shape","shape":"circle","x":0.1,"y":0.14,"radius":0.03,"startSec":172.5,"endSec":184.5,"color":4293467747,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"x","band":"bass","amount":0.03,"source":"music"},{"prop":"scale","band":"all","amount":0.4,"source":"music"}]}
 ]
 }

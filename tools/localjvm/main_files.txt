@@ -52,3 +52,6 @@ engine/OnsetDetector.kt
 engine/ScriptMarkers.kt
 engine/ValidationReport.kt
 engine/ScriptRules.kt
+engine/BandAnalyzer.kt
+engine/BandTrack.kt
+engine/AudioReact.kt

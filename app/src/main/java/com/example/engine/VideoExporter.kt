@@ -151,8 +151,13 @@ object VideoExporter {
             project.mouthShapeEnvelopePath, project.mouthShapeEnvelope)
         val envFps        = AmplitudeAnalyzer.AMPLITUDE_ANALYSIS_FPS
 
+        // WP3.7: audio-reactive overlays read the analysed loudness of the narration/music. Waits for the analysis (cached after the
+        // first time); null when no layer reacts or no audio could be analysed, and then the overlays resolve exactly as before.
+        val audioBands = BandProvider.ensureOrNull(context, project)
+
         val engine = PlaybackEngine().also {
             it.loadTimeline(keyframes)
+            it.audioBands = audioBands
             it.amplitudeSettings = amplitudeSettings
             it.loadBlinkSchedule(project.script.blinkEvents, totalSec)
             it.loadFidgetSchedule(envelope, envFps)

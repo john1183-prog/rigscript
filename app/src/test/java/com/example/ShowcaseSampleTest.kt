@@ -125,6 +125,34 @@ class ShowcaseSampleTest {
     }
 
     @Test
+    fun itExercisesAudioReactions() {
+        // WP3.7: section 8 uses every property, band, smoothing preset and source an audioReact entry can name; each reacting layer
+        // moves under a loud signal, and without audio every one of them resolves exactly as if the field were not there.
+        val rx = script.overlayLayers.filter { it.id.startsWith("rx_") }
+        val entries = rx.flatMap { it.audioReact!! }
+        assertEquals("every prop", com.example.engine.AudioReactions.PROPS.toSet(), entries.map { it.prop }.toSet())
+        assertEquals("every band", com.example.engine.BandIds.NAMES.toSet(), entries.map { it.band }.toSet())
+        assertEquals("every smoothing preset", com.example.engine.SmoothIds.NAMES.toSet(), entries.map { it.smooth }.toSet())
+        assertEquals("both sources", com.example.engine.AudioReactSource.SOURCE_NAMES.toSet(), entries.map { it.source }.toSet())
+        assertEquals(setOf(0, 1), com.example.engine.AudioReactions.sourcesUsed(script.overlayLayers))
+        val loud = object : com.example.engine.AudioReactSource {
+            override fun level(source: Int, band: Int, preset: Int, timeSec: Double) = 1f
+        }
+        for (layer in rx) {
+            val t = layer.startSec + 3f
+            val with = com.example.engine.OverlayResolver.resolveTimeBased(script.overlayLayers, t, loud).first { it.id == layer.id }
+            val without = com.example.engine.OverlayResolver.resolveTimeBased(script.overlayLayers, t).first { it.id == layer.id }
+            val bare = com.example.engine.OverlayResolver.resolveTimeBased(script.overlayLayers.map { l -> if (l.id == layer.id) l.copy(audioReact = null) else l }, t).first { it.id == layer.id }
+            val moved = abs(with.localX - without.localX) + abs(with.localY - without.localY) + abs(with.localScale - without.localScale) +
+                abs(with.localRotationDeg - without.localRotationDeg) + abs(with.opacity - without.opacity) + abs(with.glowRadius - without.glowRadius) +
+                abs((with.width ?: 0f) - (without.width ?: 0f)) + abs((with.height ?: 0f) - (without.height ?: 0f)) + abs((with.radius ?: 0f) - (without.radius ?: 0f))
+            assertTrue("${layer.id} moves under a loud signal (moved $moved)", moved > 1e-3f)
+            assertEquals("${layer.id} without audio is the same as without the field", bare, without)
+        }
+        assertTrue("a layer with a music entry names the music", rx.single { it.id == "rx_music" }.audioReact!!.all { it.source == "music" })
+    }
+
+    @Test
     fun itRunsAtEveryActingLevelWithoutAFaultAndOffIsTheLegacyFrame() {
         val kfs = EngineHarness.compile(script)
         val total = EngineHarness.totalSec(kfs, 0f)

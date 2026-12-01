@@ -41,6 +41,25 @@ internal object ScriptRules {
         return out
     }
 
+    /**
+     * WP3.7: INFO notes when a layer reacts to audio the project does not have. [hasNarration] and [hasMusic] are null when the
+     * caller does not know (no note then). Only usable entries count (an unknown value is already a warning).
+     */
+    fun audioReactNotes(script: AnimScript, hasNarration: Boolean?, hasMusic: Boolean?): List<Finding> {
+        val sources = AudioReactions.sourcesUsed(script.overlayLayers)
+        if (sources.isEmpty()) return emptyList()
+        val out = ArrayList<Finding>()
+        if (AudioReactSource.NARRATION in sources && hasNarration == false) out += Finding(
+            "react-no-audio", Severity.INFO,
+            "audioReact reads the narration, but this project has no narration audio imported, so those layers will not react.",
+            "Remove the audioReact entries, or ask the user to import narration audio first.")
+        if (AudioReactSource.MUSIC in sources && hasMusic == false) out += Finding(
+            "react-no-music", Severity.INFO,
+            "audioReact reads the music (source \"music\"), but this project has no background music, so those layers will not react.",
+            "Use source \"narration\" instead, or ask the user to add background music first.")
+        return out
+    }
+
     private fun label(l: OverlayLayer) = l.id.ifBlank { "@${l.startSec}s" }
     private fun fmt(v: Float) = "%.2f".format(v)
 

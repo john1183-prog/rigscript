@@ -196,6 +196,9 @@ class AnimationSurfaceView @JvmOverloads constructor(
         renderHandler.post { engine.actingContext = ctx }
     }
     fun setAmplitudeSettings(s: AmplitudeSettings) { renderHandler.post { engine.amplitudeSettings = s } }
+
+    /** WP3.7: where audio-reactive overlay layers read their loudness; null until the analysis is ready (no reaction shown meanwhile). */
+    fun setAudioBands(src: com.example.engine.AudioReactSource?) { engine.audioBands = src }
     fun setAudioPlayer(player: AudioPlayer?) { audioPlayer = player }
     fun play()  { isPlaying = true;  lastTickMs = 0L }
     fun pause() { isPlaying = false }

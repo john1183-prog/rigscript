@@ -11,6 +11,9 @@ One script that exercises every field V2 has added so far (acting motion, expres
 | 48 to 63 s | 3. Walk | the mood idles pause while it walks and return after |
 | 64 to 101 s | 4. Intent verbs | all ten `act` verbs; a circle at the top right (84 to 101 s) is the target for `layer:logo` |
 | 103 to 123 s | 5. Emotes | all nine `emote` marks |
+| 123 to 148 s | 6. Kinetic text | block, then words, then letters entering one by one |
+| 148.5 to 172 s | 7. Behaviors | a swing, a spin, a pulse, an orbit, a drift and a chain of followers |
+| 172.5 to 184.5 s | 8. Audio reactions | needs narration audio: a circle that pulses on the bass, one that swells with the voice, a bar that flicks on the treble, a title whose glow follows the sound; a circle at the top left reads the background music and stays still without any |
 
 It also uses named beats (WP3.3): a `markers` table (`settle`, `wave`, `logo`), event times and the logo window written as `"@settle"`, `"@wave"`, `"@wave+2.5"`, `"@logo"`, `"@logo+17"` (they resolve to the times the script always had), and one deliberate blink at `"@wave+0.4"` (10.9 s).
 

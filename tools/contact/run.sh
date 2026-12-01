@@ -2,6 +2,7 @@
 # T1: renders a PNG contact sheet of what the real shared engine produces (see README.md).
 #   tools/contact/run.sh [script.json] [--out PATH] [--times 1,2.5,4 | --range a:b:step | --n N] [--cols C] [--tile WxH]
 #                        [--landscape] [--env speech|silence|noisy] [--acting OFF|SUBTLE|NORMAL|BOLD] [--audio SEC]
+#                        [--wav NARRATION.wav] [--music-wav MUSIC.wav] [--wav-start SEC]   (WP3.7: audio-reactive overlays; see README.md)
 # The engine is compiled once with the standalone kotlinc of tools/localjvm and cached under $OUT, keyed by a content stamp.
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

@@ -58,6 +58,9 @@ private class Options {
     var env = "speech"
     var acting = "NORMAL"
     var audioSec = 0f
+    var wav: String? = null
+    var musicWav: String? = null
+    var wavStart = 0f
 }
 
 private fun parseArgs(args: Array<String>): Options {
@@ -83,6 +86,9 @@ private fun parseArgs(args: Array<String>): Options {
             "--env" -> o.env = next()
             "--acting" -> o.acting = next().uppercase()
             "--audio" -> o.audioSec = next().toFloat()
+            "--wav" -> o.wav = next()
+            "--music-wav" -> o.musicWav = next()
+            "--wav-start" -> o.wavStart = next().toFloat()
             else -> if (a.startsWith("--")) error("unknown option $a") else o.script = a
         }
         i++
@@ -439,6 +445,26 @@ private class FrameDrawer(val appearance: AppearanceSettings) {
     }
 }
 
+/** A 16-bit PCM WAV (any channel count) mixed down to mono floats, and its sample rate. */
+private fun readWavMono(f: File): Pair<FloatArray, Int> {
+    val ais = javax.sound.sampled.AudioSystem.getAudioInputStream(f)
+    val fmt = ais.format
+    require(fmt.sampleSizeInBits == 16 && fmt.encoding == javax.sound.sampled.AudioFormat.Encoding.PCM_SIGNED) { "only 16-bit signed PCM WAV is read (${fmt})" }
+    val bytes = ais.readAllBytes()
+    val ch = fmt.channels
+    val frames = bytes.size / (2 * ch)
+    val out = FloatArray(frames)
+    val bb = java.nio.ByteBuffer.wrap(bytes).order(if (fmt.isBigEndian) java.nio.ByteOrder.BIG_ENDIAN else java.nio.ByteOrder.LITTLE_ENDIAN)
+    for (i in 0 until frames) { var sum = 0f; for (c in 0 until ch) sum += bb.short; out[i] = sum / ch / 32768f }
+    return out to fmt.sampleRate.toInt()
+}
+
+/** WP3.7: the loudness bands of a WAV, as the engine would read them (the real BandAnalyzer, smoothing and sampling), placed at [start] seconds of the script. */
+private fun bandTrackOf(path: String): com.example.engine.BandTrack {
+    val (x, sr) = readWavMono(File(path))
+    return com.example.engine.BandTrack(com.example.engine.BandAnalyzer.analyze(x, sr))
+}
+
 fun main(args: Array<String>) {
     System.setProperty("java.awt.headless", "true")
     val o = parseArgs(args)
@@ -459,6 +485,17 @@ fun main(args: Array<String>) {
             stage = ActingStage.of(aspect, appearance.rootAnchorX, appearance.rootAnchorY, appearance.characterScale)
         )
     }
+    // WP3.7: audio-reactive overlays need loudness. --wav is the narration, --music-wav the music (it loops); --wav-start shifts both.
+    if (o.wav != null || o.musicWav != null) {
+        val narration = o.wav?.let { bandTrackOf(it) }
+        val music = o.musicWav?.let { bandTrackOf(it) }
+        val inner = com.example.engine.BandSources(narration, music, true)
+        val start = o.wavStart.toDouble()
+        engine.audioBands = object : com.example.engine.AudioReactSource {
+            override fun level(source: Int, band: Int, preset: Int, timeSec: Double): Float =
+                if (timeSec < start) 0f else inner.level(source, band, preset, timeSec - start)
+        }
+    }
     val times = o.times ?: List(o.n) { (it + 0.5f) * total / o.n }
 
     val gap = 6; val header = 22
@@ -469,7 +506,7 @@ fun main(args: Array<String>) {
     sg.color = Color(0x20, 0x20, 0x20); sg.fillRect(0, 0, sheet.width, sheet.height)
     sg.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
     sg.color = Color.WHITE; sg.font = Font(Font.SANS_SERIF, Font.PLAIN, 13)
-    sg.drawString("${scriptFile.name}  acting=${o.acting}  env=${o.env}  total=${"%.1f".format(total)}s  ${times.size} tiles", gap, 16)
+    sg.drawString("${scriptFile.name}  acting=${o.acting}  env=${o.env}${if (o.wav != null) "  wav=" + File(o.wav!!).name + "@" + o.wavStart else ""}${if (o.musicWav != null) "  music=" + File(o.musicWav!!).name else ""}  total=${"%.1f".format(total)}s  ${times.size} tiles", gap, 16)
 
     val drawer = FrameDrawer(appearance)
     for ((idx, t) in times.withIndex()) {

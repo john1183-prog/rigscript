@@ -146,7 +146,11 @@ object OverlayResolver {
 
     // ── Phase 1: time-based resolution ──────────────────────────────────────
 
-    fun resolveTimeBased(layers: List<OverlayLayer>, timeSec: Float): List<TimeResolvedOverlay> {
+    /**
+     * [audio] (WP3.7) is where the `audioReact` entries read their loudness; null (the default, and what every caller that has no
+     * audio passes) means no layer reacts, and a layer without `audioReact` never touches it.
+     */
+    fun resolveTimeBased(layers: List<OverlayLayer>, timeSec: Float, audio: AudioReactSource? = null): List<TimeResolvedOverlay> {
         if (layers.isEmpty()) return emptyList()
         val out = mutableListOf<TimeResolvedOverlay>()
         for (layer in layers) {
@@ -154,13 +158,13 @@ object OverlayResolver {
             if (layer.type == "particles") {
                 out += expandParticles(layer, timeSec - layer.startSec)
             } else {
-                out += resolveOne(layer, timeSec, layers)
+                out += resolveOne(layer, timeSec, layers, audio)
             }
         }
         return out
     }
 
-    private fun resolveOne(layer: OverlayLayer, timeSec: Float, layers: List<OverlayLayer>): TimeResolvedOverlay {
+    private fun resolveOne(layer: OverlayLayer, timeSec: Float, layers: List<OverlayLayer>, audio: AudioReactSource?): TimeResolvedOverlay {
         val windowLen = (layer.endSec - layer.startSec).coerceAtLeast(0.001f)
         val halfWindow = windowLen / 2f
         val enterDur = layer.enterDuration.coerceIn(0.001f, halfWindow)
@@ -253,6 +257,37 @@ object OverlayResolver {
             }
         }
 
+        // Audio reaction (WP3.7): an additive offset from the loudness of the narration or music, on top of everything above
+        // (anim, physics, behavior, enter/exit), weighted by how far the layer has entered or left so a reaction never pops a layer
+        // into view, then clamped to each property's legal range. Skipped entirely for a layer without `audioReact` or a caller
+        // without audio, so legacy layers resolve exactly as before (I1). A fault is recorded and the reaction skipped (I11).
+        var outWidth = layer.width
+        var outHeight = layer.height
+        var outRadius = layer.radius
+        var outGlow = layer.glowRadius
+        if (audio != null && !layer.audioReact.isNullOrEmpty()) {
+            try {
+                val presence = minOf(opacityMul.coerceIn(0f, 1f), scaleMul.coerceIn(0f, 1f)).toDouble()
+                val r = AudioReactions.Result()
+                AudioReactions.accumulate(layer, presence, timeSec.toDouble(), audio, r)
+                outX += r.dx.toFloat()
+                outY += r.dy.toFloat()
+                if (r.dScale != 0.0) outScale = (outScale + r.dScale.toFloat()).coerceIn(0f, AudioReactions.MAX_SCALE)
+                if (r.dOpacity != 0.0) outOpacity = (outOpacity + r.dOpacity.toFloat()).coerceIn(0f, 1f)
+                outRotation += r.dRotationDeg.toFloat()
+                if (r.dGlow != 0.0) outGlow = (outGlow + r.dGlow.toFloat()).coerceIn(0f, AudioReactions.MAX_GLOW)
+                if (r.dWidth != 0.0) outWidth = layer.width?.let { (it + r.dWidth.toFloat()).coerceIn(0f, AudioReactions.MAX_SIZE) }
+                if (r.dHeight != 0.0) outHeight = layer.height?.let { (it + r.dHeight.toFloat()).coerceIn(0f, AudioReactions.MAX_SIZE) }
+                if (r.dRadius != 0.0) outRadius = layer.radius?.let { (it + r.dRadius.toFloat()).coerceIn(0f, AudioReactions.MAX_RADIUS) }
+                if (outTrail.isNotEmpty() && (r.dx != 0.0 || r.dy != 0.0)) {
+                    val sx = r.dx.toFloat(); val sy = r.dy.toFloat()
+                    outTrail = outTrail.map { (px, py) -> (px + sx) to (py + sy) }
+                }
+            } catch (e: Throwable) {
+                AudioReactions.recordFault(e)
+            }
+        }
+
         return TimeResolvedOverlay(
             id = layer.id, type = layer.type, shape = layer.shape,
             parentBone = layer.parentBone, parentLayer = layer.parentLayer,
@@ -261,8 +296,8 @@ object OverlayResolver {
             opacity = outOpacity,
             text = layer.text, fontSize = layer.fontSize, bold = layer.bold, align = layer.align,
             color = layer.color, gradientColor = layer.gradientColor,
-            width = layer.width, height = layer.height, radius = layer.radius,
-            glow = layer.glow, glowColor = layer.glowColor ?: layer.color, glowRadius = layer.glowRadius,
+            width = outWidth, height = outHeight, radius = outRadius,
+            glow = layer.glow, glowColor = layer.glowColor ?: layer.color, glowRadius = outGlow,
             velocityAngleDeg = velocityAngle, trailPointsLocal = outTrail,
             figurePoseAngles = poseAngles, figureExpression = expressionIndex,
             inFrontOfFigure = layer.inFrontOfFigure,

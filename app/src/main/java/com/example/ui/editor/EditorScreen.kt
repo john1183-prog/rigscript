@@ -112,6 +112,15 @@ fun EditorScreen(
     // unlike a bare LaunchedEffect which can race ahead of view creation).
     var lastLoadedKeyframes by remember { mutableStateOf<List<BakedKeyframe>?>(null) }
     var surfaceView by remember { mutableStateOf<AnimationSurfaceView?>(null) }
+
+    // WP3.7: audio-reactive overlays read the analysed loudness of the narration/music. Analysed lazily (only when a layer has an
+    // audioReact entry), cached on disk and in memory; until it is ready the preview shows no reaction. Exports wait for it themselves.
+    var audioBands by remember { mutableStateOf<com.example.engine.AudioReactSource?>(null) }
+    val reactSources = project?.script?.overlayLayers?.let { com.example.engine.AudioReactions.sourcesUsed(it) }
+    LaunchedEffect(project?.id, project?.audioFilePath, project?.backgroundMusic, reactSources) {
+        val p = project
+        audioBands = if (p == null || reactSources.isNullOrEmpty()) null else com.example.engine.BandProvider.ensureOrNull(context, p)
+    }
     // Acting A/B (WP2.1): preview-only bypass that shows the exact legacy motion; exports always use the stored setting.
     var actingBypass by remember { mutableStateOf(false) }
 
@@ -398,6 +407,7 @@ fun EditorScreen(
                         project?.appearance?.let { sv.setAppearance(it) }
                         sv.setActing(if (actingBypass) "OFF" else (project?.appearance?.actingIntensity ?: "NORMAL"), project?.id ?: "")
                         sv.setAmplitudeSettings(ampSettings)
+                        sv.setAudioBands(audioBands)
                         project?.referenceOverlay?.let { sv.setReferenceOverlay(it) }
                         sv.setSoundEffectLibrary(project?.soundEffects ?: emptyList())
                     },

@@ -35,7 +35,7 @@ object ScriptValidator {
     private val VALID_SCENE_SHAPE = setOf("none", "mountains", "city", "trees", "clouds", "room", "beach")
     private val VALID_ATMOSPHERE  = setOf("none", "rain", "snow", "fog", "stars")
 
-    private val VALID_OVERLAY_TYPE  = setOf("text", "shape", "particles", "figure")
+    private val VALID_OVERLAY_TYPE  = setOf("text", "shape", "particles", "figure", "transition")
     private val VALID_OVERLAY_SHAPE = setOf("rect", "circle", "line", "arrow", "cross")
     private val VALID_PARTICLE_SHAPE = setOf("circle", "rect")
     private val VALID_PHYSICS = setOf("none", "projectile", "bounce")
@@ -131,6 +131,12 @@ object ScriptValidator {
         Legacy("react-gate", "Set the audioReact gate between 0 and ${AudioReactions.MAX_GATE}.", start = "audioReact gate outside"),
         Legacy("react-glow-off", "Set glow to true on the layer, or react another property.", start = "audioReact glowRadius has no effect"),
         Legacy("react-size-missing", "Set width, height or radius on the shape layer before reacting it, or react another property.", start = "audioReact width, height and radius only"),
+        Legacy("unknown-transition-style", "Use only these transition styles: ${OverlayTransitions.STYLES.joinToString()}.", start = "Unknown or missing transition style"),
+        Legacy("transition-duration", "Set the transition duration between ${OverlayTransitions.MIN_DURATION} and ${OverlayTransitions.MAX_DURATION} seconds.", start = "Transition duration outside"),
+        Legacy("style-not-transition", "Remove style from layers that are not transitions.", start = "style is only used by transition layers"),
+        Legacy("emit-not-particles", "Remove emit from layers that are not particles, or make the layer a particles layer.", start = "emit is only used by particles layers"),
+        Legacy("emit-rate", "Set emitRate between ${OverlayEmitters.MIN_RATE} and ${OverlayEmitters.MAX_RATE} particles per second.", start = "Emitter emitRate outside"),
+        Legacy("emit-cap", "Lower emitRate or particleLifetimeSec so that their product stays at most ${OverlayEmitters.CAP_ALIVE}.", start = "Emitter(s) with more than"),
         Legacy("unknown-parent-bone", "Use one of these bone ids for parentBone: ${StickFigureRig.BONE_INDEX.keys.joinToString()}.", start = "Unknown overlay parentBone"),
         Legacy("parent-both", "Set only one of parentBone and parentLayer on each of these layers.", start = "Overlay layer(s) with BOTH parentBone and parentLayer"),
         Legacy("parent-layer-missing", "Set parentLayer to the id of an existing overlay layer, or remove it.", start = "Overlay layer(s) with a parentLayer id"),
@@ -371,6 +377,7 @@ object ScriptValidator {
 
         validateBehaviors(layers, warnings)
         validateAudioReact(layers, warnings)
+        validateTransitionsAndEmitters(layers, warnings)
 
         val knownBoneIds = StickFigureRig.BONE_INDEX.keys
         layers.filter { layer ->
@@ -453,6 +460,7 @@ object ScriptValidator {
             for (j in i + 1 until layers.size) {
                 val a = layers[i]; val b = layers[j]
                 if (a.physics != "none" || b.physics != "none") continue
+                if (a.type == "transition" || b.type == "transition") continue // a transition covers the whole frame by design
                 val windowsOverlap = a.startSec < b.endSec && b.startSec < a.endSec
                 if (!windowsOverlap) continue
                 val sameSlot = a.slot != null && a.slot == b.slot
@@ -670,6 +678,39 @@ object ScriptValidator {
         }
             .takeIf { it.isNotEmpty() }
             ?.let { bad -> warnings += "audioReact width, height and radius only react on a shape layer that sets that size itself, ignored on: ${bad.joinToString { label(it) }}" }
+    }
+
+    /**
+     * Transitions and emitters (WP3.4): every way the new fields can quietly do nothing or less than written. A transition with an
+     * unknown or missing style draws nothing, a duration outside its range is clamped, `style` on another layer type and `emit` on
+     * a non-particles layer are ignored, an emitRate outside its range is clamped, and an emitter whose rate times lifetime passes
+     * the alive cap only draws its newest particles.
+     */
+    private fun validateTransitionsAndEmitters(layers: List<com.example.data.OverlayLayer>, warnings: MutableList<String>) {
+        fun label(l: com.example.data.OverlayLayer) = l.id.ifBlank { "@${l.startSec}s" }
+        val transitions = layers.filter { it.type == "transition" }
+        transitions.filter { !OverlayTransitions.isKnown(it.style) }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad ->
+                warnings += "Unknown or missing transition style, nothing is drawn (${OverlayTransitions.STYLES.joinToString()}): " +
+                    bad.joinToString { "${label(it)}='${it.style ?: "(none)"}'" }
+            }
+        transitions.filter { it.duration.isNaN() || it.duration < OverlayTransitions.MIN_DURATION || it.duration > OverlayTransitions.MAX_DURATION }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Transition duration outside ${OverlayTransitions.MIN_DURATION}..${OverlayTransitions.MAX_DURATION} s is clamped, on: ${bad.joinToString { label(it) }}" }
+        layers.filter { it.type != "transition" && it.style != null }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "style is only used by transition layers, ignored on: ${bad.joinToString { label(it) }}" }
+        layers.filter { it.type != "particles" && it.emit }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "emit is only used by particles layers, ignored on: ${bad.joinToString { label(it) }}" }
+        val emitters = layers.filter { OverlayEmitters.isEmitter(it) }
+        emitters.filter { it.emitRate.isNaN() || it.emitRate < OverlayEmitters.MIN_RATE || it.emitRate > OverlayEmitters.MAX_RATE }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Emitter emitRate outside ${OverlayEmitters.MIN_RATE}..${OverlayEmitters.MAX_RATE} per second is clamped, on: ${bad.joinToString { label(it) }}" }
+        emitters.filter { OverlayEmitters.rate(it) * OverlayEmitters.lifetime(it) > OverlayEmitters.CAP_ALIVE }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Emitter(s) with more than ${OverlayEmitters.CAP_ALIVE} particles alive at once (rate times lifetime), only the newest are drawn: ${bad.joinToString { label(it) }}" }
     }
 
     private fun unknownValues(values: List<String>, allowed: Set<String>, caseInsensitive: Boolean = false): List<String> {

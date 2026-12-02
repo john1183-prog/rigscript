@@ -33,7 +33,8 @@ import kotlinx.serialization.Serializable
  *                  [com.example.engine.ScriptValidator]'s warning messages
  *                  and as a [parentLayer] target — never otherwise read by
  *                  the renderer.
- * [type]           "text" | "shape" | "particles" | "figure". See
+ * [type]           "text" | "shape" | "particles" | "figure" | "transition"
+ *                  (a full-frame scene-change wipe, flash or colour dip, WP3.4). See
  *                  [com.example.engine.OverlayResolver]. A "particles"
  *                  layer expands into many individual shape particles at
  *                  resolve time — see the Phase 2 particles section below.
@@ -421,5 +422,13 @@ data class OverlayLayer(
     // Behavior (WP3.2): an additive closed-form motion; null = none (legacy scripts are untouched).
     val behavior: OverlayBehavior? = null,
     // Audio reaction (WP3.7): properties that follow the loudness of the narration or music; null = none (legacy scripts untouched).
-    val audioReact: List<AudioReactEntry>? = null
+    val audioReact: List<AudioReactEntry>? = null,
+    // Transitions (WP3.4, only used when type == "transition"): style is wipe_left | wipe_right | wipe_up | wipe_down | flash | fade_color
+    // (color is the layer's color); the transition runs from startSec for `duration` seconds (clamped 0.1..3) and endSec is not used.
+    val style: String? = null,
+    val duration: Float = 0.4f,
+    // Emitters (WP3.4, only used when type == "particles"): emit = true spawns emitRate particles per second from startSec until
+    // endSec (rate clamped 0.5..60) instead of one burst; the particles alive at endSec finish their life.
+    val emit: Boolean = false,
+    val emitRate: Float = 10f
 )

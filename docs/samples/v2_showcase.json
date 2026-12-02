@@ -61,7 +61,9 @@
   {"timeSec":160.0,"pose":"stand_straight","expression":"normal","caption":"7b. Behaviors: an orbit, a drift and a chain of followers","captionDurationSec":3.5},
   {"timeSec":172.0,"pose":"stand_straight","expression":"normal"},
   {"timeSec":172.5,"pose":"stand_straight","expression":"normal","caption":"8. Audio reactions: pulse on bass, swell on voice, tilt on treble, a glowing title","captionDurationSec":4.0},
-  {"timeSec":185.0,"pose":"stand_straight","expression":"normal"}
+  {"timeSec":185.0,"pose":"stand_straight","expression":"normal"},
+  {"timeSec":185.5,"pose":"stand_straight","expression":"normal","caption":"9. Transitions and emitters: six scene-change styles, two particle streams","captionDurationSec":4.0},
+  {"timeSec":200.0,"pose":"stand_straight","expression":"normal"}
 ],
 "overlayLayers":[
   {"id":"logo","type":"shape","shape":"circle","x":0.88,"y":0.2,"radius":0.05,"startSec":"@logo","endSec":"@logo+17","color":4294198070},
@@ -83,6 +85,14 @@
   {"id":"rx_voice","type":"shape","shape":"circle","x":0.5,"y":0.14,"radius":0.04,"startSec":172.5,"endSec":184.5,"color":4283215696,"opacity":0.45,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"opacity","band":"mid","amount":0.5,"smooth":"slow"},{"prop":"radius","band":"mid","amount":0.02}]},
   {"id":"rx_treble","type":"shape","shape":"rect","x":0.8,"y":0.14,"width":0.08,"height":0.02,"startSec":172.5,"endSec":184.5,"color":4280391411,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"width","band":"treble","amount":0.08,"smooth":"tight"},{"prop":"height","band":"treble","amount":0.02,"smooth":"tight"},{"prop":"rotationDeg","band":"treble","amount":20,"smooth":"tight"}]},
   {"id":"rx_title","type":"text","text":"LOUD","x":0.5,"y":0.26,"fontSize":0.07,"bold":true,"startSec":172.5,"endSec":184.5,"color":4294951175,"glow":true,"glowColor":4294951175,"glowRadius":0.02,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"glowRadius","amount":0.04},{"prop":"scale","band":"bass","amount":0.12,"smooth":"medium"}]},
-  {"id":"rx_music","type":"shape","shape":"circle","x":0.1,"y":0.14,"radius":0.03,"startSec":172.5,"endSec":184.5,"color":4293467747,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"x","band":"bass","amount":0.03,"source":"music"},{"prop":"scale","band":"all","amount":0.4,"source":"music"}]}
+  {"id":"rx_music","type":"shape","shape":"circle","x":0.1,"y":0.14,"radius":0.03,"startSec":172.5,"endSec":184.5,"color":4293467747,"enterStyle":"none","exitStyle":"none","audioReact":[{"prop":"x","band":"bass","amount":0.03,"source":"music"},{"prop":"scale","band":"all","amount":0.4,"source":"music"}]},
+  {"id":"emit_sparks","type":"particles","emit":true,"emitRate":14,"x":0.15,"y":0.9,"startSec":186.0,"endSec":193.0,"particleShape":"circle","particleSpeed":0.22,"particleGravity":-0.45,"particleLifetimeSec":1.4,"particleSizeMin":0.008,"particleSizeMax":0.018,"color":4294953047},
+  {"id":"emit_snow","type":"particles","emit":true,"emitRate":10,"x":0.85,"y":0.12,"startSec":193.5,"endSec":199.5,"particleShape":"circle","particleSpeed":0.06,"particleGravity":0.25,"particleLifetimeSec":2.2,"particleSizeMin":0.008,"particleSizeMax":0.016,"color":4290763774},
+  {"id":"tr_wipe_left","type":"transition","style":"wipe_left","duration":0.6,"startSec":187.0,"endSec":187.6,"color":4280171146},
+  {"id":"tr_wipe_right","type":"transition","style":"wipe_right","duration":0.6,"startSec":189.0,"endSec":189.6,"color":4280171146},
+  {"id":"tr_wipe_up","type":"transition","style":"wipe_up","duration":0.6,"startSec":191.0,"endSec":191.6,"color":4280171146},
+  {"id":"tr_wipe_down","type":"transition","style":"wipe_down","duration":0.6,"startSec":193.0,"endSec":193.6,"color":4280171146},
+  {"id":"tr_flash","type":"transition","style":"flash","duration":0.4,"startSec":195.5,"endSec":195.9,"color":4294967295},
+  {"id":"tr_fade_color","type":"transition","style":"fade_color","duration":1.0,"startSec":197.5,"endSec":198.5,"color":4278190080}
 ]
 }

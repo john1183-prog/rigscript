@@ -153,7 +153,18 @@ object OverlayResolver {
     fun resolveTimeBased(layers: List<OverlayLayer>, timeSec: Float, audio: AudioReactSource? = null): List<TimeResolvedOverlay> {
         if (layers.isEmpty()) return emptyList()
         val out = mutableListOf<TimeResolvedOverlay>()
+        var emitBudget = OverlayEmitters.FRAME_CAP
         for (layer in layers) {
+            // WP3.4: a transition and an emitter have their own windows (an emitter's last particles outlive endSec); every other
+            // layer takes the legacy path below untouched (I1).
+            if (layer.type == "transition") {
+                OverlayTransitions.resolve(layer, timeSec)?.let { out += it }
+                continue
+            }
+            if (OverlayEmitters.isEmitter(layer)) {
+                emitBudget -= OverlayEmitters.expand(layer, timeSec, out, emitBudget)
+                continue
+            }
             if (timeSec < layer.startSec || timeSec >= layer.endSec) continue
             if (layer.type == "particles") {
                 out += expandParticles(layer, timeSec - layer.startSec)

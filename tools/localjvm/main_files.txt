@@ -55,3 +55,5 @@ engine/ScriptRules.kt
 engine/BandAnalyzer.kt
 engine/BandTrack.kt
 engine/AudioReact.kt
+engine/OverlayTransitions.kt
+engine/OverlayEmitters.kt

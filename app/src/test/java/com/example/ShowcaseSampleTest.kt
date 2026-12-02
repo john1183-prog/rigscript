@@ -153,6 +153,26 @@ class ShowcaseSampleTest {
     }
 
     @Test
+    fun itExercisesTransitionsAndEmitters() {
+        // WP3.4: section 9 uses every transition style once (each is a full-frame rectangle in the middle of its run, and its endSec is
+        // start plus duration) and two emitters, rising sparks and falling flakes, each with a steady stream alive mid-window.
+        val tr = script.overlayLayers.filter { it.type == "transition" }
+        assertEquals("every style", com.example.engine.OverlayTransitions.STYLES.toSet(), tr.mapNotNull { it.style }.toSet())
+        for (l in tr) {
+            val d = com.example.engine.OverlayTransitions.duration(l)
+            val mid = com.example.engine.OverlayResolver.resolveTimeBased(listOf(l), l.startSec + d * 0.5f).single()
+            assertTrue("${l.id} is a full-frame screen-space rectangle in the middle", mid.screenSpace && mid.width!! > 1f && mid.height!! > 1f)
+            assertTrue("${l.id} ends at start plus duration", abs(l.endSec - (l.startSec + d)) < 1e-4f)
+        }
+        val em = script.overlayLayers.filter { it.emit }
+        assertEquals(setOf("emit_sparks", "emit_snow"), em.map { it.id }.toSet())
+        for (l in em) {
+            val n = com.example.engine.OverlayResolver.resolveTimeBased(listOf(l), (l.startSec + l.endSec) / 2f).size
+            assertTrue("${l.id} streams ($n alive)", n in 5..com.example.engine.OverlayEmitters.CAP_ALIVE)
+        }
+    }
+
+    @Test
     fun itRunsAtEveryActingLevelWithoutAFaultAndOffIsTheLegacyFrame() {
         val kfs = EngineHarness.compile(script)
         val total = EngineHarness.totalSec(kfs, 0f)

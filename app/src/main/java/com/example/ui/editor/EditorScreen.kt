@@ -116,7 +116,7 @@ fun EditorScreen(
     // WP3.7: audio-reactive overlays read the analysed loudness of the narration/music. Analysed lazily (only when a layer has an
     // audioReact entry), cached on disk and in memory; until it is ready the preview shows no reaction. Exports wait for it themselves.
     var audioBands by remember { mutableStateOf<com.example.engine.AudioReactSource?>(null) }
-    val reactSources = project?.script?.overlayLayers?.let { com.example.engine.AudioReactions.sourcesUsed(it) }
+    val reactSources = project?.script?.let { com.example.engine.AudioReactions.sourcesUsed(it) }
     LaunchedEffect(project?.id, project?.audioFilePath, project?.backgroundMusic, reactSources) {
         val p = project
         audioBands = if (p == null || reactSources.isNullOrEmpty()) null else com.example.engine.BandProvider.ensureOrNull(context, p)
@@ -400,7 +400,8 @@ fun EditorScreen(
                                 fidgetEnvelope  = envelopeArray,
                                 captionCues     = project?.script?.let { com.example.engine.TimelineCompiler.extractCaptions(it) } ?: emptyList(),
                                 soundEffectCues = project?.script?.let { com.example.engine.TimelineCompiler.extractSoundEffectCues(it) } ?: emptyList(),
-                                overlayLayers   = project?.script?.let { com.example.engine.TimelineCompiler.extractOverlayLayers(it) } ?: emptyList()
+                                overlayLayers   = project?.script?.let { com.example.engine.TimelineCompiler.extractOverlayLayers(it) } ?: emptyList(),
+                                cameraReact     = project?.script?.cameraReact
                             )
                             lastLoadedKeyframes = keyframes
                         }

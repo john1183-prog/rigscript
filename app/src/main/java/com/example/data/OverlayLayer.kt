@@ -340,6 +340,24 @@ data class AudioReactEntry(
     val gate: Float = 0.05f
 )
 
+/**
+ * One camera reaction window (WP3.7, camera part; the script's top-level `cameraReact`): from [startSec] to [endSec] the camera
+ * [prop] (`zoom` | `shake`) follows the loudness of [source] (`narration` | `music`) in [band], smoothed by [smooth], by [amount]
+ * (zoom: 0.08 by default, shake: 0.3). Same band, smooth, source and gate vocabulary as [AudioReactEntry]. See
+ * [com.example.engine.CameraReactions].
+ */
+@Serializable
+data class CameraReactWindow(
+    val startSec: Float = 0f,
+    val endSec: Float = 0f,
+    val prop: String = "zoom",
+    val band: String = "all",
+    val amount: Float? = null,
+    val smooth: String = "medium",
+    val source: String = "narration",
+    val gate: Float = 0.05f
+)
+
 @Serializable
 data class OverlayAnimKeyframe(
     val t: Float,

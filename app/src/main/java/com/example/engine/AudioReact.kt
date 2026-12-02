@@ -79,6 +79,9 @@ object AudioReactions {
         return out
     }
 
+    /** The sources a script's overlay layers AND camera windows read, together (what the band analysis has to cover). */
+    fun sourcesUsed(script: com.example.data.AnimScript): Set<Int> = sourcesUsed(script.overlayLayers) + CameraReactions.sourcesUsed(script.cameraReact)
+
     fun usesAudioReact(layers: List<OverlayLayer>): Boolean = sourcesUsed(layers).isNotEmpty()
 
     fun defaultAmount(prop: String): Double = when (prop) {

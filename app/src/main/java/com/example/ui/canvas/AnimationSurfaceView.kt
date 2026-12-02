@@ -101,7 +101,8 @@ class AnimationSurfaceView @JvmOverloads constructor(
         fidgetEnvelope: FloatArray = FloatArray(0),
         captionCues: List<CaptionCue> = emptyList(),
         soundEffectCues: List<SoundEffectCue> = emptyList(),
-        overlayLayers: List<com.example.data.OverlayLayer> = emptyList()
+        overlayLayers: List<com.example.data.OverlayLayer> = emptyList(),
+        cameraReact: List<com.example.data.CameraReactWindow>? = null
     ) {
         val snap = !isPlaying
         actingEnvelope = fidgetEnvelope
@@ -113,6 +114,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
             engine.loadCaptions(captionCues)
             engine.loadSoundEffectCues(soundEffectCues)
             engine.loadOverlayLayers(overlayLayers)
+            engine.loadCameraReact(cameraReact)
         }
     }
 

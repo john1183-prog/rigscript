@@ -197,6 +197,13 @@ class PlaybackEngine {
     @Volatile var audioBands: AudioReactSource? = null
     @Volatile private var overlayLayers: List<com.example.data.OverlayLayer> = emptyList()
 
+    /** WP3.7: the script's camera reaction windows (empty = none); they read [audioBands] too. */
+    @Volatile private var cameraReact: List<com.example.data.CameraReactWindow> = emptyList()
+
+    fun loadCameraReact(windows: List<com.example.data.CameraReactWindow>?) {
+        cameraReact = windows ?: emptyList()
+    }
+
     /** Loads the project's overlay layers — call whenever the active script changes. */
     fun loadOverlayLayers(layers: List<com.example.data.OverlayLayer>) {
         overlayLayers = layers
@@ -742,6 +749,21 @@ class PlaybackEngine {
         currentShakeIntensity = if (kf.cameraShake > 0f && shakeElapsed < SHAKE_DECAY_SEC) {
             kf.cameraShake * (1f - shakeElapsed / SHAKE_DECAY_SEC)
         } else 0f
+
+        // ── WP3.7 camera reactivity: additive offsets on what the events set, only inside a script-opened window and only when
+        // the audio is analysed. A fault is recorded and the reaction skipped (I11); the camera is then exactly the scripted one. ──
+        val reactWindows = cameraReact
+        val reactSource = audioBands
+        if (reactWindows.isNotEmpty() && reactSource != null) {
+            try {
+                val r = CameraReactions.Result()
+                CameraReactions.accumulate(reactWindows, timeSec.toDouble(), reactSource, r)
+                if (r.dZoom != 0.0) currentCameraZoom = (currentCameraZoom + r.dZoom.toFloat()).coerceIn(CameraReactions.MIN_ZOOM, CameraReactions.MAX_ZOOM)
+                if (r.dShake != 0.0) currentShakeIntensity = (currentShakeIntensity + r.dShake.toFloat()).coerceIn(0f, 1f)
+            } catch (e: Throwable) {
+                CameraReactions.recordFault(e)
+            }
+        }
 
         // ── V2 — scene, same active-keyframe/progress basis as camera above ──
         currentSkyColor    = lerpNullableColor(kf.fromSkyColor, kf.toSkyColor, easedT)

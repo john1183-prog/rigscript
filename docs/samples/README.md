@@ -15,6 +15,7 @@ One script that exercises every field V2 has added so far (acting motion, expres
 | 148.5 to 172 s | 7. Behaviors | a swing, a spin, a pulse, an orbit, a drift and a chain of followers |
 | 172.5 to 184.5 s | 8. Audio reactions | needs narration audio: a circle that pulses on the bass, one that swells with the voice, a bar that flicks on the treble, a title whose glow follows the sound; a circle at the top left reads the background music and stays still without any |
 | 185.5 to 200 s | 9. Transitions and emitters | six scene-change styles one after another (a wipe in from each side, a white flash, a dip to black), rising gold sparks bottom left (186 to 193 s) and drifting pale dots top right (193.5 to 199.5 s) |
+| 200.5 to 212 s | 10. Camera reactions | needs audio: the camera zooms in on the narration's bass hits (201 to 206 s) and shakes with the background music (206.5 to 211.5 s); without audio the camera stays still |
 
 It also uses named beats (WP3.3): a `markers` table (`settle`, `wave`, `logo`), event times and the logo window written as `"@settle"`, `"@wave"`, `"@wave+2.5"`, `"@logo"`, `"@logo+17"` (they resolve to the times the script always had), and one deliberate blink at `"@wave+0.4"` (10.9 s).
 

@@ -203,6 +203,8 @@ data class AnimScript(
     val blinkEvents: List<Float> = emptyList(),
     val overlayLayers: List<OverlayLayer> = emptyList(),
     val markers: Map<String, Float> = emptyMap(),
+    /** Camera reactivity (WP3.7): windows in which the camera zoom or shake follows the audio; null = none (legacy scripts untouched). See [CameraReactWindow]. */
+    val cameraReact: List<CameraReactWindow>? = null,
     @Transient val markerWarnings: List<String> = emptyList()
 ) {
     companion object {

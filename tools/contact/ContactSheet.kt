@@ -496,6 +496,7 @@ fun main(args: Array<String>) {
                 if (timeSec < start) 0f else inner.level(source, band, preset, timeSec - start)
         }
     }
+    engine.loadCameraReact(script.cameraReact) // WP3.7: camera windows read the same audio
     val times = o.times ?: List(o.n) { (it + 0.5f) * total / o.n }
 
     val gap = 6; val header = 22

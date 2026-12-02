@@ -137,6 +137,13 @@ object ScriptValidator {
         Legacy("emit-not-particles", "Remove emit from layers that are not particles, or make the layer a particles layer.", start = "emit is only used by particles layers"),
         Legacy("emit-rate", "Set emitRate between ${OverlayEmitters.MIN_RATE} and ${OverlayEmitters.MAX_RATE} particles per second.", start = "Emitter emitRate outside"),
         Legacy("emit-cap", "Lower emitRate or particleLifetimeSec so that their product stays at most ${OverlayEmitters.CAP_ALIVE}.", start = "Emitter(s) with more than"),
+        Legacy("unknown-camera-prop", "Use only these cameraReact props: ${CameraReactions.PROPS.joinToString()}.", start = "Unknown cameraReact prop"),
+        Legacy("unknown-camera-band", "Use only these cameraReact bands: ${BandIds.NAMES.joinToString()}.", start = "Unknown cameraReact band"),
+        Legacy("unknown-camera-smooth", "Use only these cameraReact smooth values: ${SmoothIds.NAMES.joinToString()}.", start = "Unknown cameraReact smooth"),
+        Legacy("unknown-camera-source", "Use only these cameraReact sources: ${AudioReactSource.SOURCE_NAMES.joinToString()}.", start = "Unknown cameraReact source"),
+        Legacy("camera-window-empty", "Make endSec greater than startSec on these cameraReact windows, or delete them.", start = "cameraReact window(s) with endSec"),
+        Legacy("camera-too-many", "Keep at most ${CameraReactions.MAX_WINDOWS} cameraReact windows.", start = "cameraReact has more than"),
+        Legacy("camera-amount", "Use smaller cameraReact amounts (zoom at most ${CameraReactions.amountLimit("zoom")}, shake at most ${CameraReactions.amountLimit("shake")}).", start = "cameraReact amount(s) beyond"),
         Legacy("unknown-parent-bone", "Use one of these bone ids for parentBone: ${StickFigureRig.BONE_INDEX.keys.joinToString()}.", start = "Unknown overlay parentBone"),
         Legacy("parent-both", "Set only one of parentBone and parentLayer on each of these layers.", start = "Overlay layer(s) with BOTH parentBone and parentLayer"),
         Legacy("parent-layer-missing", "Set parentLayer to the id of an existing overlay layer, or remove it.", start = "Overlay layer(s) with a parentLayer id"),
@@ -283,6 +290,7 @@ object ScriptValidator {
         }
 
         warnings += validateOverlayLayers(script.overlayLayers)
+        validateCameraReact(script.cameraReact, warnings)
 
         return warnings
     }
@@ -711,6 +719,32 @@ object ScriptValidator {
         emitters.filter { OverlayEmitters.rate(it) * OverlayEmitters.lifetime(it) > OverlayEmitters.CAP_ALIVE }
             .takeIf { it.isNotEmpty() }
             ?.let { bad -> warnings += "Emitter(s) with more than ${OverlayEmitters.CAP_ALIVE} particles alive at once (rate times lifetime), only the newest are drawn: ${bad.joinToString { label(it) }}" }
+    }
+
+    /**
+     * Camera reactions (WP3.7): every way a `cameraReact` window can quietly do nothing or less than written. A window with an
+     * unknown prop, band, smooth or source does nothing, one that ends before it starts never reacts, windows past the sixteenth
+     * are ignored, and an amount past its limit is clamped.
+     */
+    private fun validateCameraReact(windows: List<com.example.data.CameraReactWindow>?, warnings: MutableList<String>) {
+        if (windows.isNullOrEmpty()) return
+        fun label(w: com.example.data.CameraReactWindow) = "@${w.startSec}s"
+        val used = windows.take(CameraReactions.MAX_WINDOWS)
+        fun unknown(kind: String, allowed: List<String>, pick: (com.example.data.CameraReactWindow) -> String) {
+            val bad = used.filter { pick(it) !in allowed }.map { "${label(it)}='${pick(it).ifBlank { "(empty)" }}'" }
+            if (bad.isNotEmpty()) warnings += "Unknown cameraReact $kind value(s), window ignored (${allowed.joinToString()}): ${bad.distinct().joinToString()}"
+        }
+        unknown("prop", CameraReactions.PROPS) { it.prop }
+        unknown("band", BandIds.NAMES) { it.band }
+        unknown("smooth", SmoothIds.NAMES) { it.smooth }
+        unknown("source", AudioReactSource.SOURCE_NAMES) { it.source }
+        used.filter { it.endSec.isNaN() || it.startSec.isNaN() || it.endSec <= it.startSec }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "cameraReact window(s) with endSec <= startSec never react: ${bad.joinToString { label(it) }}" }
+        if (windows.size > CameraReactions.MAX_WINDOWS) warnings += "cameraReact has more than ${CameraReactions.MAX_WINDOWS} windows, the extras are ignored"
+        used.filter { w -> CameraReactions.isKnown(w) && w.amount != null && Math.abs(w.amount) > CameraReactions.amountLimit(w.prop) }
+            .takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "cameraReact amount(s) beyond the limit (zoom ${CameraReactions.amountLimit("zoom")}, shake ${CameraReactions.amountLimit("shake")}; clamped): ${bad.joinToString { "${label(it)}.${it.prop}=${it.amount}" }}" }
     }
 
     private fun unknownValues(values: List<String>, allowed: Set<String>, caseInsensitive: Boolean = false): List<String> {

@@ -63,7 +63,13 @@
   {"timeSec":172.5,"pose":"stand_straight","expression":"normal","caption":"8. Audio reactions: pulse on bass, swell on voice, tilt on treble, a glowing title","captionDurationSec":4.0},
   {"timeSec":185.0,"pose":"stand_straight","expression":"normal"},
   {"timeSec":185.5,"pose":"stand_straight","expression":"normal","caption":"9. Transitions and emitters: six scene-change styles, two particle streams","captionDurationSec":4.0},
-  {"timeSec":200.0,"pose":"stand_straight","expression":"normal"}
+  {"timeSec":200.0,"pose":"stand_straight","expression":"normal"},
+  {"timeSec":200.5,"pose":"stand_straight","expression":"normal","caption":"10. Camera reactions: zoom on the bass, then shake with the music","captionDurationSec":4.0},
+  {"timeSec":212.0,"pose":"stand_straight","expression":"normal"}
+],
+"cameraReact":[
+  {"startSec":201.0,"endSec":206.0,"prop":"zoom","band":"bass","amount":0.15,"smooth":"tight"},
+  {"startSec":206.5,"endSec":211.5,"prop":"shake","band":"all","amount":0.4,"source":"music"}
 ],
 "overlayLayers":[
   {"id":"logo","type":"shape","shape":"circle","x":0.88,"y":0.2,"radius":0.05,"startSec":"@logo","endSec":"@logo+17","color":4294198070},

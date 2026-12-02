@@ -57,3 +57,4 @@ engine/BandTrack.kt
 engine/AudioReact.kt
 engine/OverlayTransitions.kt
 engine/OverlayEmitters.kt
+engine/CameraReact.kt

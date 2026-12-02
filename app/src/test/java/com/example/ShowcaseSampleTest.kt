@@ -153,6 +153,28 @@ class ShowcaseSampleTest {
     }
 
     @Test
+    fun itExercisesCameraReactions() {
+        // WP3.7 (camera part): section 10 uses both props and both sources; under a loud signal the zoom grows in the zoom window and the
+        // shake rises in the shake window, and outside them the camera is the scripted one.
+        val windows = script.cameraReact!!
+        assertEquals("every prop", com.example.engine.CameraReactions.PROPS.toSet(), windows.map { it.prop }.toSet())
+        assertEquals("both sources", setOf("narration", "music"), windows.map { it.source }.toSet())
+        assertEquals(setOf(0, 1), com.example.engine.AudioReactions.sourcesUsed(script))
+        val kfs = EngineHarness.compile(script)
+        val envelope = TestEnvelopes.speechLike(EngineHarness.totalSec(kfs, 0f))
+        val loud = object : com.example.engine.AudioReactSource {
+            override fun level(source: Int, band: Int, preset: Int, timeSec: Double) = 1f
+        }
+        fun at(t: Float, react: Boolean) = EngineHarness.create(script, envelope, AmplitudeSettings(), kfs).also {
+            if (react) { it.audioBands = loud; it.loadCameraReact(script.cameraReact) }
+            EngineHarness.seekFrame(it, envelope, t)
+        }
+        assertTrue("zoom grows in its window", at(203.5f, true).currentCameraZoom > at(203.5f, false).currentCameraZoom + 0.1f)
+        assertTrue("shake rises in its window", at(209f, true).currentShakeIntensity > at(209f, false).currentShakeIntensity + 0.3f)
+        assertEquals("the camera is the scripted one between the windows", at(206.25f, false).currentCameraZoom, at(206.25f, true).currentCameraZoom, 0f)
+    }
+
+    @Test
     fun itExercisesTransitionsAndEmitters() {
         // WP3.4: section 9 uses every transition style once (each is a full-frame rectangle in the middle of its run, and its endSec is
         // start plus duration) and two emitters, rising sparks and falling flakes, each with a steady stream alive mid-window.

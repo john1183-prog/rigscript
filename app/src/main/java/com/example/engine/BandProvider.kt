@@ -23,7 +23,7 @@ object BandProvider {
 
     /** The source for [project], or null when no layer reacts or no audio could be analysed. Blocks while analysing: call it off the main thread (it switches itself to Default). */
     suspend fun ensure(context: Context, project: ProjectDef): AudioReactSource? = withContext(Dispatchers.Default) {
-        val used = AudioReactions.sourcesUsed(project.script.overlayLayers)
+        val used = AudioReactions.sourcesUsed(project.script)
         if (used.isEmpty()) return@withContext null
         val active = { isActive }
         val narration = if (AudioReactSource.NARRATION in used)

@@ -46,7 +46,7 @@ internal object ScriptRules {
      * caller does not know (no note then). Only usable entries count (an unknown value is already a warning).
      */
     fun audioReactNotes(script: AnimScript, hasNarration: Boolean?, hasMusic: Boolean?): List<Finding> {
-        val sources = AudioReactions.sourcesUsed(script.overlayLayers)
+        val sources = AudioReactions.sourcesUsed(script)
         if (sources.isEmpty()) return emptyList()
         val out = ArrayList<Finding>()
         if (AudioReactSource.NARRATION in sources && hasNarration == false) out += Finding(

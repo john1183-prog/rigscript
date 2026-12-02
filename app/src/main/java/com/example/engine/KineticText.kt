@@ -51,13 +51,16 @@ object KineticText {
     const val MODE_WORD = "word"
     const val MODE_CHAR = "char"
 
+    /** WP3.6: a counting number (see [OverlayCounters]); drawn as one block, never split into units. */
+    const val MODE_COUNTER = "counter"
+
     /** Stagger between units when a layer asks for a unit mode but does not say (seconds). */
     const val DEFAULT_STAGGER_SEC = 0.1f
 
     /** More units than this fall back one step (char to word, word to block): one texture per unit on GLES. */
     const val MAX_UNITS = 40
 
-    fun isKnownMode(mode: String): Boolean = mode == MODE_BLOCK || mode == MODE_WORD || mode == MODE_CHAR
+    fun isKnownMode(mode: String): Boolean = mode == MODE_BLOCK || mode == MODE_WORD || mode == MODE_CHAR || mode == MODE_COUNTER
 
     /**
      * The unit ranges of [text] for [mode] as `[start0, end0, start1, end1, ...]` (end exclusive), or an empty array

@@ -33,7 +33,7 @@ import kotlinx.serialization.Serializable
  *                  [com.example.engine.ScriptValidator]'s warning messages
  *                  and as a [parentLayer] target — never otherwise read by
  *                  the renderer.
- * [type]           "text" | "shape" | "particles" | "figure" | "transition"
+ * [type]           "text" | "shape" | "particles" | "figure" | "transition" | "chart" (bars, WP3.6)
  *                  (a full-frame scene-change wipe, flash or colour dip, WP3.4). See
  *                  [com.example.engine.OverlayResolver]. A "particles"
  *                  layer expands into many individual shape particles at
@@ -448,5 +448,15 @@ data class OverlayLayer(
     // Emitters (WP3.4, only used when type == "particles"): emit = true spawns emitRate particles per second from startSec until
     // endSec (rate clamped 0.5..60) instead of one burst; the particles alive at endSec finish their life.
     val emit: Boolean = false,
-    val emitRate: Float = 10f
+    val emitRate: Float = 10f,
+    // Counters and charts (WP3.6). A text layer with textMode "counter" counts from `from` to `to` over `duration` seconds, shown with
+    // `format` (int | comma | dec1 | dec2 | percent | compact); `text` may hold {n} where the number goes. A layer of type "chart" draws
+    // bars for `values` (at most 12) with optional `labels`, `labelColor` for the labels, `format` for the value labels; `duration` is
+    // one bar's growth time and `stagger` the delay between bars. Doubles for from/to so a count to billions stays exact.
+    val from: Double = 0.0,
+    val to: Double = 0.0,
+    val format: String = "int",
+    val values: List<Float>? = null,
+    val labels: List<String>? = null,
+    val labelColor: Long? = null
 )

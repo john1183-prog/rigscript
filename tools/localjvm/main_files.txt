@@ -58,3 +58,5 @@ engine/AudioReact.kt
 engine/OverlayTransitions.kt
 engine/OverlayEmitters.kt
 engine/CameraReact.kt
+engine/OverlayCounters.kt
+engine/OverlayCharts.kt

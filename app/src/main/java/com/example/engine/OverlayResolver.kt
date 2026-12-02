@@ -166,6 +166,10 @@ object OverlayResolver {
                 continue
             }
             if (timeSec < layer.startSec || timeSec >= layer.endSec) continue
+            if (OverlayCharts.isChart(layer)) { // WP3.6: a chart is a macro of rectangles, a line and text labels
+                OverlayCharts.expand(layer, timeSec, out)
+                continue
+            }
             if (layer.type == "particles") {
                 out += expandParticles(layer, timeSec - layer.startSec)
             } else {
@@ -305,7 +309,8 @@ object OverlayResolver {
             localX = outX, localY = outY,
             localRotationDeg = outRotation, localScale = outScale,
             opacity = outOpacity,
-            text = layer.text, fontSize = layer.fontSize, bold = layer.bold, align = layer.align,
+            text = if (OverlayCounters.isCounter(layer)) OverlayCounters.text(layer, timeSec) else layer.text,
+            fontSize = layer.fontSize, bold = layer.bold, align = layer.align,
             color = layer.color, gradientColor = layer.gradientColor,
             width = outWidth, height = outHeight, radius = outRadius,
             glow = layer.glow, glowColor = layer.glowColor ?: layer.color, glowRadius = outGlow,
@@ -386,7 +391,7 @@ object OverlayResolver {
      */
     private fun resolveTextUnits(layer: OverlayLayer, tSinceStart: Float, enterDur: Float, exitDur: Float, windowLen: Float): List<TextUnitState>? {
         val text = layer.text
-        if (text.isNullOrBlank() || layer.textMode == KineticText.MODE_BLOCK) return null
+        if (text.isNullOrBlank() || layer.textMode == KineticText.MODE_BLOCK || layer.textMode == KineticText.MODE_COUNTER) return null
         val ranges = KineticText.unitRanges(text, layer.textMode)
         val n = ranges.size / 2
         if (n < 2) return null

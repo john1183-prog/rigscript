@@ -35,11 +35,11 @@ object ScriptValidator {
     private val VALID_SCENE_SHAPE = setOf("none", "mountains", "city", "trees", "clouds", "room", "beach")
     private val VALID_ATMOSPHERE  = setOf("none", "rain", "snow", "fog", "stars")
 
-    private val VALID_OVERLAY_TYPE  = setOf("text", "shape", "particles", "figure", "transition")
+    private val VALID_OVERLAY_TYPE  = setOf("text", "shape", "particles", "figure", "transition", "chart")
     private val VALID_OVERLAY_SHAPE = setOf("rect", "circle", "line", "arrow", "cross")
     private val VALID_PARTICLE_SHAPE = setOf("circle", "rect")
     private val VALID_PHYSICS = setOf("none", "projectile", "bounce")
-    private val VALID_TEXT_MODE = setOf("block", "word", "char")
+    private val VALID_TEXT_MODE = setOf("block", "word", "char", "counter")
     private val VALID_OVERLAY_STYLE = setOf("fade", "pop", "zoom", "slideup", "slidedown", "none")
     private val VALID_OVERLAY_SLOT  = setOf("upper", "center", "lower")
     // Ease values valid for enterEase/exitEase — same set VALID_EASE covers
@@ -144,6 +144,15 @@ object ScriptValidator {
         Legacy("camera-window-empty", "Make endSec greater than startSec on these cameraReact windows, or delete them.", start = "cameraReact window(s) with endSec"),
         Legacy("camera-too-many", "Keep at most ${CameraReactions.MAX_WINDOWS} cameraReact windows.", start = "cameraReact has more than"),
         Legacy("camera-amount", "Use smaller cameraReact amounts (zoom at most ${CameraReactions.amountLimit("zoom")}, shake at most ${CameraReactions.amountLimit("shake")}).", start = "cameraReact amount(s) beyond"),
+        Legacy("chart-values", "Give every chart layer a values list of 1 to ${OverlayCharts.MAX_BARS} numbers.", start = "Chart layer(s) without values"),
+        Legacy("chart-too-many", "Give a chart at most ${OverlayCharts.MAX_BARS} values; split a longer series over two charts.", start = "Chart(s) with more than"),
+        Legacy("chart-bad-values", "Use values of 0 or more in a chart.", start = "Chart value(s) below 0"),
+        Legacy("chart-labels", "Give a chart exactly one label per value, or leave labels out.", start = "Chart labels count differs"),
+        Legacy("count-duration", "Set duration between ${OverlayCounters.MIN_DURATION} and ${OverlayCounters.MAX_DURATION} seconds on counters and charts.", start = "Chart or counter duration outside"),
+        Legacy("count-format", "Use only these formats: ${OverlayCounters.FORMATS.joinToString()}.", start = "Unknown chart or counter format"),
+        Legacy("chart-ignored", "Remove anim, physics, behavior and audioReact from chart layers, or use a shape or text layer for that motion.", start = "Chart layer(s) ignore"),
+        Legacy("chart-fields-off-type", "Remove values, labels and labelColor from layers that are not charts.", start = "values, labels and labelColor are only used"),
+        Legacy("counter-fields-off-type", "Remove from, to and format from layers that are not counters or charts, or set textMode counter.", start = "from, to and format are only used"),
         Legacy("unknown-parent-bone", "Use one of these bone ids for parentBone: ${StickFigureRig.BONE_INDEX.keys.joinToString()}.", start = "Unknown overlay parentBone"),
         Legacy("parent-both", "Set only one of parentBone and parentLayer on each of these layers.", start = "Overlay layer(s) with BOTH parentBone and parentLayer"),
         Legacy("parent-layer-missing", "Set parentLayer to the id of an existing overlay layer, or remove it.", start = "Overlay layer(s) with a parentLayer id"),
@@ -371,7 +380,7 @@ object ScriptValidator {
         unknownValues(layers.map { it.textMode }, VALID_TEXT_MODE)
             .takeIf { it.isNotEmpty() }
             ?.let { warnings += "Unknown overlay textMode value(s), treated as block: ${it.joinToString()}" }
-        layers.filter { it.type == "text" && it.textMode != KineticText.MODE_BLOCK && KineticText.isKnownMode(it.textMode) }
+        layers.filter { it.type == "text" && it.textMode != KineticText.MODE_BLOCK && it.textMode != KineticText.MODE_COUNTER && KineticText.isKnownMode(it.textMode) }
             .filter { KineticText.unitRanges(it.text ?: "", it.textMode).isEmpty() }
             .takeIf { it.isNotEmpty() }
             ?.let { bad ->
@@ -386,6 +395,7 @@ object ScriptValidator {
         validateBehaviors(layers, warnings)
         validateAudioReact(layers, warnings)
         validateTransitionsAndEmitters(layers, warnings)
+        validateChartsAndCounters(layers, warnings)
 
         val knownBoneIds = StickFigureRig.BONE_INDEX.keys
         layers.filter { layer ->
@@ -719,6 +729,31 @@ object ScriptValidator {
         emitters.filter { OverlayEmitters.rate(it) * OverlayEmitters.lifetime(it) > OverlayEmitters.CAP_ALIVE }
             .takeIf { it.isNotEmpty() }
             ?.let { bad -> warnings += "Emitter(s) with more than ${OverlayEmitters.CAP_ALIVE} particles alive at once (rate times lifetime), only the newest are drawn: ${bad.joinToString { label(it) }}" }
+    }
+
+    /** Charts and counters (WP3.6): every way the data or the numbers of one can quietly do nothing or less than written. */
+    private fun validateChartsAndCounters(layers: List<com.example.data.OverlayLayer>, warnings: MutableList<String>) {
+        fun label(l: com.example.data.OverlayLayer) = l.id.ifBlank { "@${l.startSec}s" }
+        val charts = layers.filter { OverlayCharts.isChart(it) }
+        val counted = layers.filter { OverlayCharts.isChart(it) || OverlayCounters.isCounter(it) }
+        charts.filter { it.values.isNullOrEmpty() }.takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Chart layer(s) without values, nothing is drawn: ${bad.joinToString { label(it) }}" }
+        charts.filter { (it.values?.size ?: 0) > OverlayCharts.MAX_BARS }.takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Chart(s) with more than ${OverlayCharts.MAX_BARS} values, only the first ${OverlayCharts.MAX_BARS} are drawn: ${bad.joinToString { label(it) }}" }
+        charts.filter { c -> c.values.orEmpty().take(OverlayCharts.MAX_BARS).any { it.isNaN() || it.isInfinite() || it < 0f } }.takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Chart value(s) below 0 or not a number are drawn as 0, on: ${bad.joinToString { label(it) }}" }
+        charts.filter { c -> val names = c.labels; names != null && names.size != (c.values?.size ?: 0) }.takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Chart labels count differs from the values count (a missing label is not drawn, an extra one is ignored), on: ${bad.joinToString { label(it) }}" }
+        counted.filter { it.duration.isNaN() || it.duration < OverlayCounters.MIN_DURATION || it.duration > OverlayCounters.MAX_DURATION }.takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Chart or counter duration outside ${OverlayCounters.MIN_DURATION}..${OverlayCounters.MAX_DURATION} s is clamped, on: ${bad.joinToString { label(it) }}" }
+        counted.filter { !OverlayCounters.isKnownFormat(it.format) }.takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Unknown chart or counter format, read as int (${OverlayCounters.FORMATS.joinToString()}): ${bad.joinToString { "${label(it)}='${it.format}'" }}" }
+        charts.filter { it.anim != null || it.physics != "none" || it.behavior != null || !it.audioReact.isNullOrEmpty() }.takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "Chart layer(s) ignore anim, physics, behavior and audioReact, no effect on: ${bad.joinToString { label(it) }}" }
+        layers.filter { !OverlayCharts.isChart(it) && (it.values != null || it.labels != null || it.labelColor != null) }.takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "values, labels and labelColor are only used by chart layers, ignored on: ${bad.joinToString { label(it) }}" }
+        layers.filter { !OverlayCharts.isChart(it) && !OverlayCounters.isCounter(it) && (it.from != 0.0 || it.to != 0.0 || it.format != "int") }.takeIf { it.isNotEmpty() }
+            ?.let { bad -> warnings += "from, to and format are only used by counter text layers and charts, ignored on: ${bad.joinToString { label(it) }}" }
     }
 
     /**

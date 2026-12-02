@@ -195,6 +195,18 @@ class ShowcaseSampleTest {
     }
 
     @Test
+    fun itExercisesCountersAndCharts() {
+        // WP3.6: section 11 has one counter (comma format, a template) and one bar chart (labels, labelColor, compact value labels).
+        val counter = script.overlayLayers.single { it.id == "count_views" }
+        assertEquals("counter mode", "counter", counter.textMode)
+        assertEquals("1,200,000 views", com.example.engine.OverlayResolver.resolveTimeBased(listOf(counter), counter.startSec + 3f).single().text)
+        val chart = script.overlayLayers.single { it.id == "chart_week" }
+        assertTrue("one label per value and a label colour", chart.labels!!.size == chart.values!!.size && chart.labelColor != null)
+        val mid = com.example.engine.OverlayResolver.resolveTimeBased(listOf(chart), chart.startSec + 2.5f)
+        assertTrue("a baseline, bars, labels and values (${mid.size})", mid.size >= 1 + 3 * chart.values!!.size)
+    }
+
+    @Test
     fun itRunsAtEveryActingLevelWithoutAFaultAndOffIsTheLegacyFrame() {
         val kfs = EngineHarness.compile(script)
         val total = EngineHarness.totalSec(kfs, 0f)

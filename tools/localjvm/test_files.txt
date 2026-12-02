@@ -44,3 +44,4 @@ BandAnalyzerTest.kt
 AudioReactTest.kt
 OverlayTransitionTest.kt
 CameraReactTest.kt
+OverlayChartTest.kt

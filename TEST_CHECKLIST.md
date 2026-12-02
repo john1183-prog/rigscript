@@ -122,6 +122,13 @@ New overlay field `audioReact`. It needs a project WITH narration audio (the cir
 
 What the unit tests can and cannot say about audio reactions: they pin the analysis numbers to the Python prototype, determinism, seeking, bounds for hostile values, the glow step rule and the validator rules, and the contact sheet showed the shapes moving with a synthetic signal; they cannot say anything about decoding a real file on a phone, how it looks on either renderer, or whether it feels in time with the sound, so steps 45 to 49 are the first time any of that is seen.
 
+### Transitions and emitters (WP3.4), 185.5 to 200 s
+
+New overlay layer type `transition` (fields `style`, `duration`) and particle emitters (`emit`, `emitRate`). Paste the showcase and play from about 185 s, on Canvas and on GLES, once in portrait and once in landscape.
+
+50. **Transitions.** Six scene changes in a row: a dark blue wipe in from the right (187 s), from the left (189 s), from the bottom (191 s) and from the top (193 s), a white flash (195.5 s) and a dip to black (197.5 s). **Look for:** in the middle of each wipe the whole frame is one colour (no thin strip of picture at any edge, in either orientation); the edge moves smoothly and does not stall; the flash is brief; the captions stay readable on top; Canvas and GLES look the same.
+51. **Emitters.** Gold sparks rise from the bottom left (186 to 193 s) and pale dots drift down from the top right (193.5 to 199.5 s). **Look for:** a steady stream (not one burst and a gap), the stream thins out after its end instead of vanishing at once, no slowdown while it runs; scrubbing back and forth through the section shows the same picture as playing it.
+
 ## 7. Tuning guide (Phase 1 part)
 
 - **Force a renderer:** export panel, Renderer: Auto, GLES or Canvas. Auto follows the stored verdict; Re-run GLES check refreshes it. A new installed build or an OS update makes the stored verdict stop applying, and the check runs again by itself.
@@ -192,5 +199,7 @@ From WP3.2 (behaviors; new overlay field `behavior` with `oscillate`, `orbit`, `
 From WP3.3 (named beats; new script field `markers` and `"@name"` times): section 4 above, steps 40 to 42. A script without markers must decode exactly as before. The grammar, the resolver, the warnings and the onset detector are unit-tested and CI-tested; not device-tested: the warning list in the editor and file import of a script with markers.
 
 From WP3.5 (validator findings and the Copy repair prompt button in the script editor): section 4 above, steps 43 and 44. The rules and the prompt text are unit-tested and CI-tested; not device-tested: that the button copies to the clipboard and shows its toast, and how the card looks with the extra button on a narrow screen.
+
+From WP3.4 (transitions and emitters; new overlay type `transition` and fields `style`, `duration`, `emit`, `emitRate`): section 4 above, steps 50 and 51. A script without them must look exactly as before. The motion, windows, caps and validator rules are unit-tested and CI-tested; not device-tested: how the covering rectangle looks on either renderer (seams at the edges, 9:16 and 16:9) and the cost of a particle stream.
 
 Gaze (WP2.3, asked in session 10): the figure's eyes drift to the left, right, up and down in idle moments, up to 18 percent of the head radius, which is subtle on a phone by design. If you want to see a bigger look, tell me and I will raise `GAZE_CAP` (the directed `look_at` of WP2.5 (done) is the proper way to make the figure look at something).

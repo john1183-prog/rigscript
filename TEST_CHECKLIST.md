@@ -129,6 +129,13 @@ New overlay layer type `transition` (fields `style`, `duration`) and particle em
 50. **Transitions.** Six scene changes in a row: a dark blue wipe in from the right (187 s), from the left (189 s), from the bottom (191 s) and from the top (193 s), a white flash (195.5 s) and a dip to black (197.5 s). **Look for:** in the middle of each wipe the whole frame is one colour (no thin strip of picture at any edge, in either orientation); the edge moves smoothly and does not stall; the flash is brief; the captions stay readable on top; Canvas and GLES look the same.
 51. **Emitters.** Gold sparks rise from the bottom left (186 to 193 s) and pale dots drift down from the top right (193.5 to 199.5 s). **Look for:** a steady stream (not one burst and a gap), the stream thins out after its end instead of vanishing at once, no slowdown while it runs; scrubbing back and forth through the section shows the same picture as playing it.
 
+### Camera reactions (WP3.7, camera part), 200.5 to 212 s
+
+New top-level script field `cameraReact`. It needs narration (the zoom) and background music (the shake). Paste the showcase and play from about 200 s, on Canvas and on GLES.
+
+52. **Zoom on the bass.** From 201 to 206 s the picture pushes in a little on each strong low beat of the narration and settles back. **Look for:** it follows what you hear, no jump when the window opens at 201 or closes at 206, the same on Canvas and GLES.
+53. **Shake with the music.** From 206.5 to 211.5 s the picture shakes more when the music is loud and is calm when it is quiet. **Look for:** a shake that follows the music (not a constant buzz), nothing left over after 211.5 s, the same strength on Canvas and GLES. Without music (or without narration for step 52) the camera stays still.
+
 ## 7. Tuning guide (Phase 1 part)
 
 - **Force a renderer:** export panel, Renderer: Auto, GLES or Canvas. Auto follows the stored verdict; Re-run GLES check refreshes it. A new installed build or an OS update makes the stored verdict stop applying, and the check runs again by itself.
@@ -201,5 +208,7 @@ From WP3.3 (named beats; new script field `markers` and `"@name"` times): sectio
 From WP3.5 (validator findings and the Copy repair prompt button in the script editor): section 4 above, steps 43 and 44. The rules and the prompt text are unit-tested and CI-tested; not device-tested: that the button copies to the clipboard and shows its toast, and how the card looks with the extra button on a narrow screen.
 
 From WP3.4 (transitions and emitters; new overlay type `transition` and fields `style`, `duration`, `emit`, `emitRate`): section 4 above, steps 50 and 51. A script without them must look exactly as before. The motion, windows, caps and validator rules are unit-tested and CI-tested; not device-tested: how the covering rectangle looks on either renderer (seams at the edges, 9:16 and 16:9) and the cost of a particle stream.
+
+From WP3.7 camera part (`cameraReact`): section 4 above, steps 52 and 53, with `docs/samples/v2_showcase.json` in a project that has narration and music. The offsets, ramp, clamps, engine hook and validator rules are unit-tested and CI-tested; not device-tested: that Canvas and GLES move the same, and how the shake feels.
 
 Gaze (WP2.3, asked in session 10): the figure's eyes drift to the left, right, up and down in idle moments, up to 18 percent of the head radius, which is subtle on a phone by design. If you want to see a bigger look, tell me and I will raise `GAZE_CAP` (the directed `look_at` of WP2.5 (done) is the proper way to make the figure look at something).

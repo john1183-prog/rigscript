@@ -97,7 +97,7 @@ T1 contact sheet (8aee701), WP3.3 named beats (6cd803a, CI 46368983510, 442 test
 | T1 | JVM contact-sheet renderer (real engine output to PNG, Java2D) | A | done in session 15 | 8aee701 | n/a (tooling) |
 | 3.4 | Transitions (`type: transition`, six styles) and continuous emitters (`emit`, `emitRate`) | B | done; not device-tested | 5d9db25, docs commit | success (46798997292; 502 tests) |
 | 3.7 (camera) | Camera reactivity (`cameraReact`) | B | done; not device-tested | c99b77f, docs commit | success (46837945507; 511 tests) |
-| 3.6 | Chart and counter primitives | C | not started |  |  |
+| 3.6 | Chart and counter primitives (`textMode` counter, `type` chart) | C | done; not device-tested | 8711deb, docs commit | success (46942472080) |
 | 4.1–4.7 | Director loop (prompt pack, dialects, rewrite, review sheet, patch) | B | not started |  |  |
 | 5.1 | Export presets and SRT | B | not started |  |  |
 | 5.2, 5.3 | Hands and feet; second-speaker design note | C | not started |  |  |

@@ -135,6 +135,8 @@ New top-level script field `cameraReact`. It needs narration (the zoom) and back
 
 52. **Zoom on the bass.** From 201 to 206 s the picture pushes in a little on each strong low beat of the narration and settles back. **Look for:** it follows what you hear, no jump when the window opens at 201 or closes at 206, the same on Canvas and GLES.
 53. **Shake with the music.** From 206.5 to 211.5 s the picture shakes more when the music is loud and is calm when it is quiet. **Look for:** a shake that follows the music (not a constant buzz), nothing left over after 211.5 s, the same strength on Canvas and GLES. Without music (or without narration for step 52) the camera stays still.
+54. **Counter.** From 199 to 205 s a number counts up to 1,200,000 ("{n} views") and holds. **Look for:** it counts fast, then slows, no flicker or jump, the final text steady and on one line, the same in the Canvas and the GLES preview and export.
+55. **Bar chart.** From 206.5 to 211.5 s four bars (Mon to Thu) grow one after another from a baseline, values above (1.2K and so on), then the chart fades out. **Look for:** labels not overlapping, bars sitting on the line, the same size and place in Canvas and GLES.
 
 ## 7. Tuning guide (Phase 1 part)
 
@@ -210,5 +212,7 @@ From WP3.5 (validator findings and the Copy repair prompt button in the script e
 From WP3.4 (transitions and emitters; new overlay type `transition` and fields `style`, `duration`, `emit`, `emitRate`): section 4 above, steps 50 and 51. A script without them must look exactly as before. The motion, windows, caps and validator rules are unit-tested and CI-tested; not device-tested: how the covering rectangle looks on either renderer (seams at the edges, 9:16 and 16:9) and the cost of a particle stream.
 
 From WP3.7 camera part (`cameraReact`): section 4 above, steps 52 and 53, with `docs/samples/v2_showcase.json` in a project that has narration and music. The offsets, ramp, clamps, engine hook and validator rules are unit-tested and CI-tested; not device-tested: that Canvas and GLES move the same, and how the shake feels.
+
+From WP3.6 (counter `textMode` and `type: "chart"`): section 4 above, steps 54 and 55. A script without them must look exactly as before. The formats, the 15 Hz quantization, the bar geometry, caps and validator rules are unit-tested and CI-tested; not device-tested: that Canvas and GLES draw the labels the same and that the counter's text does not flicker on a real GPU.
 
 Gaze (WP2.3, asked in session 10): the figure's eyes drift to the left, right, up and down in idle moments, up to 18 percent of the head radius, which is subtle on a phone by design. If you want to see a bigger look, tell me and I will raise `GAZE_CAP` (the directed `look_at` of WP2.5 (done) is the proper way to make the figure look at something).

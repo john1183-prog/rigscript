@@ -1428,3 +1428,73 @@ matters as much as renderer correctness.
   compounded by a handoff document describing unshipped work as
   complete — the fix isn't just "write it down," it's "verify against
   the actual repo before writing it down."
+
+
+## Dialects (WP4.3) - NOT part of the byte-identical base prompt
+
+The prompt pack (WP4.2, "Pack" button in the script editor) appends one of these snippets to the base prompt. They live in `app/src/main/assets/prompt/dialects/*.txt` (one file per style, the file name is the id), name only implemented fields, and every `EXAMPLE:` line in them is decoded and validated by `PromptPackTest` (a wrong field name or value fails CI). They are not copied into `system_prompt.txt`, so the `cmp` of the base prompt copies is unaffected. Edit the asset file; this block is a readable copy.
+
+### diagram_kinetic
+
+~~~text
+DIALECT: diagram kinetic
+Data and diagrams that build up as the narrator speaks. Style: one diagram at a time, built step by step.
+- Bars: a "type":"chart" layer with "values" (at most 12, 0 or more), "labels" (one per value), "duration" (one bar's growth, 0.4 to 0.8), "stagger" 0.1 to 0.2, "format" for the value labels, "x", "y", "width", "height" for the box. Start it when the numbers are spoken.
+- Connections: "shape" arrow and line layers placed with "x", "y", "rotationDeg" and "width"; show each one as its step is spoken, with "enterStyle" fade.
+- Highlight the one thing that matters with a "behavior" ({"type":"pulse"}) rather than more shapes.
+- Anti-patterns: more than 6 bars, a chart without labels, every element appearing at once, arrows that point at nothing.
+EXAMPLE: {"id":"c1","type":"chart","values":[3,7,5],"labels":["A","B","C"],"startSec":5.0,"endSec":10.0,"duration":0.5,"stagger":0.15}
+EXAMPLE: {"id":"a1","type":"shape","shape":"arrow","startSec":5.0,"endSec":8.0,"x":0.85,"y":0.25,"rotationDeg":90}
+~~~
+
+### kinetic_type
+
+~~~text
+DIALECT: kinetic type
+Words are the picture. Style: big type timed to the speech, almost no props.
+- One text layer per phrase: "type":"text", "textMode":"word" (each word enters in turn) or "char" (each letter), "stagger" 0.05 to 0.15 seconds between units, "fontSize" 0.07 to 0.12, "bold":true, "align":"center".
+- "enterStyle" pop or slideup, "exitStyle" fade; "startSec" at the first spoken word, "endSec" just after the last.
+- Put a number in a "textMode":"counter" layer ("from", "to", "duration", "format": int, comma, dec1, dec2, percent or compact; "text" may be "{n} views").
+- Between phrases use a "type":"transition" layer with "style" wipe_left, wipe_right, wipe_up, wipe_down, flash or fade_color and "duration" 0.3 to 0.6.
+- Anti-patterns: two phrases on screen at once, type smaller than 0.05, char mode on long sentences, a transition between every phrase.
+EXAMPLE: {"id":"k1","type":"text","text":"This changes everything","textMode":"word","stagger":0.12,"startSec":2.0,"endSec":4.5,"fontSize":0.1,"enterStyle":"pop","exitStyle":"fade"}
+~~~
+
+### pulse_beat
+
+~~~text
+DIALECT: pulse beat
+Visuals that breathe with the sound. Style: a few shapes that react, rhythmic, nothing busy.
+- Give 1 to 3 "type":"shape" layers (circle or rect) an "audioReact" list: {"prop":"scale","band":"bass","amount":0.3} (prop scale, opacity, x, y, rotationDeg, glowRadius; band bass, mid, treble or all; "source" narration or music).
+- Add a steady "behavior" such as {"type":"pulse","amount":0.15,"periodSec":0.5} or {"type":"oscillate"} so the layer also moves when the audio is quiet.
+- Use "cameraReact" windows (top-level list of {"startSec","endSec","prop":"zoom" or "shake","band","amount"}) only for a few chosen passages, not for the whole video.
+- Anti-patterns: everything reacting at once, amounts above 0.5, reactions on text that must stay readable.
+EXAMPLE: {"id":"p1","type":"shape","shape":"circle","startSec":3.0,"endSec":9.0,"x":0.85,"y":0.2,"radius":0.05,"behavior":{"type":"pulse","amount":0.15,"periodSec":0.5},"audioReact":[{"prop":"scale","band":"bass","amount":0.3}]}
+~~~
+
+### soft_explainer
+
+~~~text
+DIALECT: soft explainer
+A quiet teacher drawing ideas as simple shapes beside the figure. Style: clean, few things on screen, each shown just long enough to read.
+- "type":"text" layers for key terms (fontSize 0.05 to 0.07, "enterStyle":"fade"); "type":"shape" layers with "shape" arrow, circle, cross, line or rect to point at or group things. At most 3 layers visible at once.
+- Place layers with "x" and "y" (0 to 1) or "slot" ("upper", "center", "lower"); keep the middle of the picture, where the figure's face is, free.
+- "startSec" at the word that introduces the idea, "endSec" 1 to 2 seconds after it is finished.
+- Acting: "nod" or "emphasize" on the key words, "react_think" for a question, "point_at" with "actTarget" set to the id of the layer being explained.
+- Anti-patterns: walls of text, more than one idea per layer, shapes that cover the figure, decoration with no meaning.
+EXAMPLE: {"id":"term1","type":"text","text":"Photosynthesis","startSec":4.0,"endSec":7.5,"slot":"upper","fontSize":0.06,"enterStyle":"fade"}
+~~~
+
+### story_host
+
+~~~text
+DIALECT: story host
+A warm storyteller on screen for the whole video. Style: calm, unhurried, one idea per beat.
+- Acting: events with "act" (nod, shake_head, emphasize, react_surprise, react_think, react_laugh, react_sad, look_at, look_away, point_at) on the key words of the narration; "actIntensity" 0 to 1 (default 0.7); "actTarget" is the id of the overlay layer to look or point at. An "emote" (exclaim, question, sweat, sparkle, heart, idea, anger, zzz, dots) at most once every 10 seconds.
+- Keep pose changes few: at most one pose event per sentence, duration 0.5 to 1.0.
+- "caption" events for names and places only, "captionDurationSec" 2 to 3.
+- Camera: one slow "cameraZoom" push per scene (1.1 to 1.2), no "cameraShake".
+- Scenes: one "sceneShape" (mountains, city, trees, clouds, room, beach) and "sceneAtmosphere" (rain, snow, fog, stars) per chapter, changed only when the chapter changes.
+- Anti-patterns: acting on every word, emotes in a row, a new pose every second, text that repeats the narration.
+EXAMPLE: {"timeSec":12.5,"act":"emphasize","actIntensity":0.7,"emote":"idea"}
+~~~

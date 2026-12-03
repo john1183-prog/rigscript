@@ -1,0 +1,8 @@
+DIALECT: diagram kinetic
+Data and diagrams that build up as the narrator speaks. Style: one diagram at a time, built step by step.
+- Bars: a "type":"chart" layer with "values" (at most 12, 0 or more), "labels" (one per value), "duration" (one bar's growth, 0.4 to 0.8), "stagger" 0.1 to 0.2, "format" for the value labels, "x", "y", "width", "height" for the box. Start it when the numbers are spoken.
+- Connections: "shape" arrow and line layers placed with "x", "y", "rotationDeg" and "width"; show each one as its step is spoken, with "enterStyle" fade.
+- Highlight the one thing that matters with a "behavior" ({"type":"pulse"}) rather than more shapes.
+- Anti-patterns: more than 6 bars, a chart without labels, every element appearing at once, arrows that point at nothing.
+EXAMPLE: {"id":"c1","type":"chart","values":[3,7,5],"labels":["A","B","C"],"startSec":5.0,"endSec":10.0,"duration":0.5,"stagger":0.15}
+EXAMPLE: {"id":"a1","type":"shape","shape":"arrow","startSec":5.0,"endSec":8.0,"x":0.85,"y":0.25,"rotationDeg":90}

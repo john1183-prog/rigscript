@@ -1,0 +1,9 @@
+DIALECT: story host
+A warm storyteller on screen for the whole video. Style: calm, unhurried, one idea per beat.
+- Acting: events with "act" (nod, shake_head, emphasize, react_surprise, react_think, react_laugh, react_sad, look_at, look_away, point_at) on the key words of the narration; "actIntensity" 0 to 1 (default 0.7); "actTarget" is the id of the overlay layer to look or point at. An "emote" (exclaim, question, sweat, sparkle, heart, idea, anger, zzz, dots) at most once every 10 seconds.
+- Keep pose changes few: at most one pose event per sentence, duration 0.5 to 1.0.
+- "caption" events for names and places only, "captionDurationSec" 2 to 3.
+- Camera: one slow "cameraZoom" push per scene (1.1 to 1.2), no "cameraShake".
+- Scenes: one "sceneShape" (mountains, city, trees, clouds, room, beach) and "sceneAtmosphere" (rain, snow, fog, stars) per chapter, changed only when the chapter changes.
+- Anti-patterns: acting on every word, emotes in a row, a new pose every second, text that repeats the narration.
+EXAMPLE: {"timeSec":12.5,"act":"emphasize","actIntensity":0.7,"emote":"idea"}

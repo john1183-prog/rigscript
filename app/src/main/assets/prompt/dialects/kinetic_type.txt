@@ -1,0 +1,8 @@
+DIALECT: kinetic type
+Words are the picture. Style: big type timed to the speech, almost no props.
+- One text layer per phrase: "type":"text", "textMode":"word" (each word enters in turn) or "char" (each letter), "stagger" 0.05 to 0.15 seconds between units, "fontSize" 0.07 to 0.12, "bold":true, "align":"center".
+- "enterStyle" pop or slideup, "exitStyle" fade; "startSec" at the first spoken word, "endSec" just after the last.
+- Put a number in a "textMode":"counter" layer ("from", "to", "duration", "format": int, comma, dec1, dec2, percent or compact; "text" may be "{n} views").
+- Between phrases use a "type":"transition" layer with "style" wipe_left, wipe_right, wipe_up, wipe_down, flash or fade_color and "duration" 0.3 to 0.6.
+- Anti-patterns: two phrases on screen at once, type smaller than 0.05, char mode on long sentences, a transition between every phrase.
+EXAMPLE: {"id":"k1","type":"text","text":"This changes everything","textMode":"word","stagger":0.12,"startSec":2.0,"endSec":4.5,"fontSize":0.1,"enterStyle":"pop","exitStyle":"fade"}

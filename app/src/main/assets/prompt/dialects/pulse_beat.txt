@@ -1,0 +1,7 @@
+DIALECT: pulse beat
+Visuals that breathe with the sound. Style: a few shapes that react, rhythmic, nothing busy.
+- Give 1 to 3 "type":"shape" layers (circle or rect) an "audioReact" list: {"prop":"scale","band":"bass","amount":0.3} (prop scale, opacity, x, y, rotationDeg, glowRadius; band bass, mid, treble or all; "source" narration or music).
+- Add a steady "behavior" such as {"type":"pulse","amount":0.15,"periodSec":0.5} or {"type":"oscillate"} so the layer also moves when the audio is quiet.
+- Use "cameraReact" windows (top-level list of {"startSec","endSec","prop":"zoom" or "shake","band","amount"}) only for a few chosen passages, not for the whole video.
+- Anti-patterns: everything reacting at once, amounts above 0.5, reactions on text that must stay readable.
+EXAMPLE: {"id":"p1","type":"shape","shape":"circle","startSec":3.0,"endSec":9.0,"x":0.85,"y":0.2,"radius":0.05,"behavior":{"type":"pulse","amount":0.15,"periodSec":0.5},"audioReact":[{"prop":"scale","band":"bass","amount":0.3}]}

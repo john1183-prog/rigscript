@@ -47,3 +47,4 @@ CameraReactTest.kt
 OverlayChartTest.kt
 TranscriptTest.kt
 PromptPackTest.kt
+PromptSchemaTest.kt

@@ -137,6 +137,8 @@ New top-level script field `cameraReact`. It needs narration (the zoom) and back
 53. **Shake with the music.** From 206.5 to 211.5 s the picture shakes more when the music is loud and is calm when it is quiet. **Look for:** a shake that follows the music (not a constant buzz), nothing left over after 211.5 s, the same strength on Canvas and GLES. Without music (or without narration for step 52) the camera stays still.
 54. **Counter.** From 199 to 205 s a number counts up to 1,200,000 ("{n} views") and holds. **Look for:** it counts fast, then slows, no flicker or jump, the final text steady and on one line, the same in the Canvas and the GLES preview and export.
 55. **Bar chart.** From 206.5 to 211.5 s four bars (Mon to Thu) grow one after another from a baseline, values above (1.2K and so on), then the chart fades out. **Look for:** labels not overlapping, bars sitting on the line, the same size and place in Canvas and GLES.
+56. **Transcript.** In the script editor tap "Transcript (optional)", paste a few lines like `0:05 hello` or an SRT, Save. **Look for:** the dialog says how many timed lines it understood, the button then shows the count, the text is still there after closing and reopening the project; "Import file" loads an .srt or .txt; Clear empties it.
+57. **Prompt pack.** Tap "Pack", pick a style, tick beats and transcript (greyed out when the project has no audio or no transcript), Copy, paste somewhere. **Look for:** the base prompt first, then the style text, the SFX library, "SUGGESTED BEATS" with times that match the narration (b1, b2, ...), the transcript and the output rules; the old "Prompt" button still gives the plain prompt.
 
 ## 7. Tuning guide (Phase 1 part)
 
@@ -214,5 +216,7 @@ From WP3.4 (transitions and emitters; new overlay type `transition` and fields `
 From WP3.7 camera part (`cameraReact`): section 4 above, steps 52 and 53, with `docs/samples/v2_showcase.json` in a project that has narration and music. The offsets, ramp, clamps, engine hook and validator rules are unit-tested and CI-tested; not device-tested: that Canvas and GLES move the same, and how the shake feels.
 
 From WP3.6 (counter `textMode` and `type: "chart"`): section 4 above, steps 54 and 55. A script without them must look exactly as before. The formats, the 15 Hz quantization, the bar geometry, caps and validator rules are unit-tested and CI-tested; not device-tested: that Canvas and GLES draw the labels the same and that the counter's text does not flicker on a real GPU.
+
+From WP4.1 to WP4.3 (Transcript and Pack buttons in the script editor, `assets/prompt/dialects`): section 4 above, steps 56 and 57. A project without a transcript behaves as before. The parser, the assembly, the beat naming and the dialect examples are unit-tested and CI-tested; not device-tested: both dialogs, the file import, the clipboard copy, and that the beat times fit a real recording. The pack is only worth using after WP4.4 (the base prompt does not yet define the V2 fields).
 
 Gaze (WP2.3, asked in session 10): the figure's eyes drift to the left, right, up and down in idle moments, up to 18 percent of the head radius, which is subtle on a phone by design. If you want to see a bigger look, tell me and I will raise `GAZE_CAP` (the directed `look_at` of WP2.5 (done) is the proper way to make the figure look at something).

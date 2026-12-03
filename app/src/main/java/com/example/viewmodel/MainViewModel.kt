@@ -518,12 +518,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         basePrompt + sfxSection
     }
 
-    /** Generic public entry point for a UI-triggered confirmation message that doesn't originate from a ViewModel action of its own — e.g. a clipboard copy performed by the Composable itself. */
+    /** WP4.3: the bundled dialect snippets (`assets/prompt/dialects/*.txt`), sorted by file name; empty when the folder is missing. */
+    fun loadDialects(context: Context): List<com.example.engine.PromptPack.Dialect> = runCatching {
+        (context.assets.list("prompt/dialects") ?: emptyArray()).filter { it.endsWith(".txt") }.sorted().map { name ->
+            com.example.engine.PromptPack.Dialect(
+                name.removeSuffix(".txt"),
+                context.assets.open("prompt/dialects/$name").bufferedReader().use { it.readText() }
+            )
+        }
+    }.getOrElse { emptyList() }
+
+    /** WP4.2: the prompt pack (base prompt, dialect, SFX library, suggested beats, transcript, output rules) as one text; see [com.example.engine.PromptPack]. */
+    suspend fun buildPromptPack(
+        context: Context,
+        dialect: com.example.engine.PromptPack.Dialect?,
+        includeMarkers: Boolean,
+        includeTranscript: Boolean
+    ): String = withContext(Dispatchers.IO) {
+        val project = _activeProject.value
+        val basePrompt = runCatching {
+            context.assets.open("prompt/system_prompt.txt").bufferedReader().readText()
+        }.getOrElse { "" }
+        val onsets = if (includeMarkers && project != null) {
+            runCatching {
+                com.example.engine.OnsetDetector.detect(
+                    EnvelopeStore.readAmplitudeWithFallback(project.amplitudeEnvelopePath, project.amplitudeEnvelope),
+                    com.example.engine.acting.ActingParams.MOUTH_ENV_FPS
+                )
+            }.getOrElse { emptyList() }
+        } else emptyList()
+        val cues = if (includeTranscript && project != null) com.example.engine.Transcript.parse(project.transcript).cues else emptyList()
+        com.example.engine.PromptPack.build(
+            basePrompt,
+            project?.soundEffects?.map { it.id } ?: emptyList(),
+            onsets,
+            cues,
+            com.example.engine.PromptPack.Options(dialect = dialect, includeMarkers = includeMarkers, includeTranscript = includeTranscript)
+        )
+    }
+
     /** WP4.1: stores the raw transcript text with the project (an empty string clears it). */
     fun setTranscript(raw: String) {
         updateActive { it.copy(transcript = raw.take(com.example.engine.Transcript.MAX_CHARS)) }
     }
 
+    /** Generic public entry point for a UI-triggered confirmation message that doesn't originate from a ViewModel action of its own — e.g. a clipboard copy performed by the Composable itself. */
     fun notify(text: String) {
         viewModelScope.launch { _message.emit(text) }
     }

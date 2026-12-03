@@ -163,6 +163,10 @@ fun ScriptEditorScreen(
                 .imePadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
+            // WP4.2: the prompt pack dialog (style, beats, transcript); the dialog itself is drawn below the Transcript button
+            var showPack by remember { mutableStateOf(false) }
+            val dialects = remember { vm.loadDialects(context) }
+
             // Action button row: moved from ScriptPanel as-is
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -183,6 +187,16 @@ fun ScriptEditorScreen(
                     Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Prompt", fontSize = 12.sp)
+                }
+
+                // WP4.2: prompt pack (base prompt + style + SFX library + beats + transcript + output rules)
+                OutlinedButton(
+                    onClick = { showPack = true },
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Pack", fontSize = 12.sp)
                 }
 
                 // F1: Import a .json script file
@@ -280,6 +294,23 @@ fun ScriptEditorScreen(
             val transcriptLines = remember(project?.transcript) { Transcript.parse(project?.transcript.orEmpty()).cues.size }
             TextButton(onClick = { showTranscript = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Text(if (transcriptLines > 0) "Transcript ($transcriptLines lines)" else "Transcript (optional)", fontSize = 11.sp)
+            }
+            if (showPack) {
+                PromptPackDialog(
+                    dialects = dialects,
+                    hasAudio = project?.audioFilePath != null,
+                    hasTranscript = transcriptLines > 0,
+                    onCopy = { dialect, markers, withTranscript ->
+                        showPack = false
+                        scope.launch {
+                            val text = vm.buildPromptPack(context, dialect, markers, withTranscript)
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("RigScript prompt pack", text))
+                            vm.notify("Prompt pack copied to clipboard")
+                        }
+                    },
+                    onDismiss = { showPack = false }
+                )
             }
             if (showTranscript) {
                 TranscriptDialog(

@@ -1,0 +1,69 @@
+package com.example.engine
+
+/**
+ * The prompt pack (WP4.2): everything the AI that writes the script should be given, as one clipboard text. Pure code: the view
+ * model reads the assets, the envelope and the project and hands the pieces here.
+ *
+ * Order: the base prompt (`assets/prompt/system_prompt.txt`), an optional dialect (WP4.3: the tools and anti-patterns of one style),
+ * this project's sound effect library (the text of the old "Prompt" button, unchanged), suggested beats from [OnsetDetector], the
+ * transcript, short output rules. A section with nothing to say is left out; with every option off the result equals the old
+ * "Prompt" button's text. Suggested beats are only suggestions: the AI may declare any of them in `markers` and use "@name" as a time.
+ */
+object PromptPack {
+    const val MAX_SUGGESTED_MARKERS = 16
+    const val MAX_TRANSCRIPT_CHARS = 30_000
+
+    data class Dialect(val id: String, val text: String) { val title: String get() = id.replace('_', ' ') }
+
+    data class Options(
+        val dialect: Dialect? = null,
+        val includeMarkers: Boolean = true,
+        val includeTranscript: Boolean = true,
+        val includeReminders: Boolean = true
+    )
+
+    /** Leading blank line included: this is appended to the base prompt exactly as the old button did. */
+    fun sfxSection(ids: List<String>): String =
+        if (ids.isEmpty()) "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: none imported yet \u2014 do not use the soundEffect field."
+        else "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (only these ids are valid for soundEffect): " + ids.joinToString()
+
+    /** The strongest [MAX_SUGGESTED_MARKERS] onsets in time order, named b1, b2, ... */
+    fun markerSuggestions(onsets: List<Onset>): List<Pair<String, Float>> =
+        onsets.sortedByDescending { it.strength }.take(MAX_SUGGESTED_MARKERS).sortedBy { it.timeSec }
+            .mapIndexed { i, o -> "b${i + 1}" to o.timeSec }
+
+    fun markersSection(onsets: List<Onset>): String {
+        val s = markerSuggestions(onsets)
+        if (s.isEmpty()) return ""
+        return "\n\nSUGGESTED BEATS (optional): moments where the narration has a strong onset, found by the app. You may declare any of them " +
+            "in the top-level \"markers\" object, for example {\"b1\": 3.2}, and then write \"@b1\" instead of a number for a time. " +
+            "Skip the ones that do not fit the text. Seconds: " + s.joinToString(", ") { (n, t) -> n + " " + Transcript.time(t) }
+    }
+
+    fun transcriptSection(cues: List<Transcript.Cue>): String {
+        if (cues.isEmpty()) return ""
+        val lines = ArrayList<String>(); var used = 0
+        for (c in cues) {
+            val line = Transcript.format(listOf(c))
+            if (used + line.length > MAX_TRANSCRIPT_CHARS) break
+            lines += line; used += line.length + 1
+        }
+        val omitted = cues.size - lines.size
+        return "\n\nTRANSCRIPT (the narration with times as minutes:seconds; time the script to it and keep every event and overlay inside the narration):\n" +
+            lines.joinToString("\n") + if (omitted > 0) "\n(... $omitted more lines omitted)" else ""
+    }
+
+    fun reminders(): String =
+        "\n\nOUTPUT RULES: reply with ONE JSON object only (no markdown fence, no comments, no text around it); use only the fields, ids and values " +
+            "defined above; times are seconds from the start of the audio and events stay in time order; use only the sound effect ids listed for this project."
+
+    fun build(basePrompt: String, sfxIds: List<String>, onsets: List<Onset>, cues: List<Transcript.Cue>, options: Options = Options()): String {
+        val sb = StringBuilder(basePrompt)
+        options.dialect?.let { sb.append("\n\n").append(it.text.trim()) }
+        sb.append(sfxSection(sfxIds))
+        if (options.includeMarkers) sb.append(markersSection(onsets))
+        if (options.includeTranscript) sb.append(transcriptSection(cues))
+        if (options.includeReminders) sb.append(reminders())
+        return sb.toString()
+    }
+}

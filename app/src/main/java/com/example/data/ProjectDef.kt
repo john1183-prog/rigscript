@@ -50,5 +50,7 @@ data class ProjectDef(
     val backgroundMusic: BackgroundMusicSettings = BackgroundMusicSettings(),
     /** Per-project sound effect library, referenced by id from [ScriptEvent.soundEffect] — see [SoundEffectClip]'s doc comment. */
     val soundEffects: List<SoundEffectClip> = emptyList(),
+    /** Optional timed transcript as pasted or imported (WP4.1, parsed by [com.example.engine.Transcript]); empty for an older project. Never changes rendering. */
+    val transcript: String = "",
     val lastModifiedMs: Long = System.currentTimeMillis()
 )

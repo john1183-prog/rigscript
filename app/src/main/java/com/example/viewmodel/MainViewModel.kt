@@ -519,6 +519,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Generic public entry point for a UI-triggered confirmation message that doesn't originate from a ViewModel action of its own — e.g. a clipboard copy performed by the Composable itself. */
+    /** WP4.1: stores the raw transcript text with the project (an empty string clears it). */
+    fun setTranscript(raw: String) {
+        updateActive { it.copy(transcript = raw.take(com.example.engine.Transcript.MAX_CHARS)) }
+    }
+
     fun notify(text: String) {
         viewModelScope.launch { _message.emit(text) }
     }

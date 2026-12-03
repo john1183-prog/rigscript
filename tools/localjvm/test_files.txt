@@ -45,3 +45,4 @@ AudioReactTest.kt
 OverlayTransitionTest.kt
 CameraReactTest.kt
 OverlayChartTest.kt
+TranscriptTest.kt

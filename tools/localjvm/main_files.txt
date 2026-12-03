@@ -60,3 +60,4 @@ engine/OverlayEmitters.kt
 engine/CameraReact.kt
 engine/OverlayCounters.kt
 engine/OverlayCharts.kt
+engine/Transcript.kt

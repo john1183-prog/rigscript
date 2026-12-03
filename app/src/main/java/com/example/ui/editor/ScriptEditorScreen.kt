@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.engine.Transcript
 import com.example.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
@@ -272,6 +273,20 @@ fun ScriptEditorScreen(
                         )
                     }
                 }
+            }
+
+            // WP4.1: optional timed transcript stored with the project (the prompt pack of WP4.2 hands it to the AI)
+            var showTranscript by remember { mutableStateOf(false) }
+            val transcriptLines = remember(project?.transcript) { Transcript.parse(project?.transcript.orEmpty()).cues.size }
+            TextButton(onClick = { showTranscript = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(if (transcriptLines > 0) "Transcript ($transcriptLines lines)" else "Transcript (optional)", fontSize = 11.sp)
+            }
+            if (showTranscript) {
+                TranscriptDialog(
+                    initial = project?.transcript.orEmpty(),
+                    onSave = { vm.setTranscript(it); showTranscript = false },
+                    onDismiss = { showTranscript = false }
+                )
             }
 
             Spacer(Modifier.height(8.dp))

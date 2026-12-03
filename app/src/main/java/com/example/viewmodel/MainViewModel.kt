@@ -518,7 +518,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         basePrompt + sfxSection
     }
 
-    /** WP4.3: the bundled dialect snippets (`assets/prompt/dialects/*.txt`), sorted by file name; empty when the folder is missing. */
+    /** WP4.3: the bundled dialect snippets (the .txt files in assets/prompt/dialects), sorted by file name; empty when the folder is missing. */
     fun loadDialects(context: Context): List<com.example.engine.PromptPack.Dialect> = runCatching {
         (context.assets.list("prompt/dialects") ?: emptyArray()).filter { it.endsWith(".txt") }.sorted().map { name ->
             com.example.engine.PromptPack.Dialect(

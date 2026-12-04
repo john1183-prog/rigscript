@@ -3237,6 +3237,10 @@ approved by the person before implementing:**
   `PatchUndo` keeps the previous script text in one file per project in `filesDir/patch_undo` (no Room change), one level; Undo restores it once. `MainViewModel.applyPatch` and `undoPatch` return a Boolean and never throw; events and layers are re-sorted by time after a patch. Patch button and dialog in the script editor. NOT device-tested: the dialog, the file store on a device.
 
 
+- **2026-12-04 — A burst's `rect` particle is a small circle (known issue 3b, John said yes).**
+  `OverlayResolver.expandParticles` now resolves every burst particle as a circle of its own size (`radius` = the particle size, no width or height). Before, `particleShape: "rect"` gave the shape no size, both renderers fell back to the default rectangle (0.3 x 0.15 of the canvas) and a burst was a cloud of huge blocks (found with the contact sheet in session 17; looked at before and after in session 19). The fix is in the shared resolver, so Canvas and GLES change together. This is the one deliberate break of I1 in Phase 4: an old script with a rect burst now shows specks. An unknown shape such as `"star"` is now resolved as the circle it was already drawn as (warning unchanged). Emitters keep their rect as a square of side 2 x size. The prompt says a burst draws both shapes as small circles.
+  Pinned: `OverlayTransitionTest` (a burst's rect resolves as a circle with a radius in the size range) and the goldens `04_overlays` (30 lines, rect to circle) and `07_edge_cases` (41 lines, star to circle), regenerated after checking that those were the only differences. NOT device-tested.
+
 ## AI drives the pipeline — the app doesn't second-guess it
 
 Camera motion, scene colors/shapes, and captions are all purely

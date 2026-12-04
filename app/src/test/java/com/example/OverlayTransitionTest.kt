@@ -151,7 +151,8 @@ class OverlayTransitionTest {
         val circle = resolve(emitter(), 0.5f)
         assertTrue("circles have no width or height", circle.all { it.width == null && it.height == null && it.radius!! > 0f })
         val burst = resolve(OverlayLayer(id = "b", type = "particles", particleShape = "rect", startSec = 0f, endSec = 3f), 0.5f)
-        assertTrue("a burst's rect is left as it was (no size, legacy)", burst.all { it.width == null && it.height == null })
+        assertTrue("a burst's rect is a small circle of its own size (it used to be a huge default block)",
+            burst.isNotEmpty() && burst.all { it.shape == "circle" && it.width == null && it.height == null && it.radius!! in 0.006f..0.016f })
     }
 
     @Test

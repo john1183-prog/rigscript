@@ -658,7 +658,10 @@ object OverlayResolver {
             val opacity = (1f - lifeProgress) * layer.opacity
 
             out += TimeResolvedOverlay(
-                id = "", type = "shape", shape = layer.particleShape,
+                id = "", type = "shape",
+                // A burst particle is always a small circle of its own size: a "rect" burst used to fall back to the default
+                // rectangle (0.3 x 0.15 of the canvas) and drew a cloud of huge blocks (known issue 3b, changed with John's yes).
+                shape = "circle",
                 parentBone = layer.parentBone, parentLayer = layer.parentLayer,
                 localX = px, localY = py, localRotationDeg = 0f, localScale = 1f,
                 opacity = opacity.coerceIn(0f, 1f),

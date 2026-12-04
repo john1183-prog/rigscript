@@ -224,19 +224,19 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=21 sumx=10.5000 sumy=10.5000
 o e_text_null text/rect pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=- fs=0.0800 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0119 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0156 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0067 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0098 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0090 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0110 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0126 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0073 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0069 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0119 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0156 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0067 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0098 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0090 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0110 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0126 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0073 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5000 y=0.5000 rot=0.0000 sc=1.0000 op=1.0000 col=ffffffff grad=- w=- h=- r=0.0069 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
 cp t=7.1430
 ang -98.0004 5.0002 60.0000 -35.0000 -60.0000 35.0000 80.0000 5.0000 100.0000 -5.0000
 st mouth=0 expr=4 eye=1.0000 hip=0.0000 amp=0.0000
@@ -246,20 +246,20 @@ col bone=- head=- joint=- bg=- grad=- style=plaid line=- showline=- liney=- mout
 scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=21 sumx=9.6890 sumy=10.7526
-o - shape/star pb=- pl=- x=0.3638 y=0.6021 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0119 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4994 y=0.3260 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0156 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4286 y=0.6576 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0067 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.3373 y=0.5518 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5478 y=0.6614 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0098 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.3729 y=0.3915 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4794 y=0.5890 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.3768 y=0.4861 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0090 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5349 y=0.6351 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0110 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4559 y=0.5647 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0126 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4609 y=0.6161 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0073 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4272 y=0.4474 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.3988 y=0.5414 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0069 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5487 y=0.3897 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0121 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3638 y=0.6021 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0119 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4994 y=0.3260 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0156 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4286 y=0.6576 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0067 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3373 y=0.5518 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5478 y=0.6614 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0098 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3729 y=0.3915 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4794 y=0.5890 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3768 y=0.4861 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0090 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5349 y=0.6351 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0110 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4559 y=0.5647 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0126 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4609 y=0.6161 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0073 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4272 y=0.4474 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3988 y=0.5414 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0069 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5487 y=0.3897 rot=0.0000 sc=1.0000 op=0.3570 col=ffffffff grad=- w=- h=- r=0.0121 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
 cp t=7.4000
 ang -97.5484 6.2163 59.5911 -35.0000 -59.5911 35.0000 80.0000 5.0000 100.0000 -5.0000
 st mouth=2 expr=4 eye=1.0000 hip=0.0000 amp=0.3327
@@ -269,20 +269,20 @@ col bone=- head=- joint=- bg=- grad=- style=plaid line=- showline=- liney=- mout
 scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=21 sumx=9.4048 sumy=10.9723
-o - shape/star pb=- pl=- x=0.3093 y=0.6429 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0119 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4992 y=0.2565 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0156 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4000 y=0.7206 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0067 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.2722 y=0.5726 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5669 y=0.7259 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0098 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.3221 y=0.3481 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4711 y=0.6246 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.3276 y=0.4806 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0090 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5489 y=0.6891 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0110 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4383 y=0.5906 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0126 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.4453 y=0.6624 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0073 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.3981 y=0.4264 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.3584 y=0.5579 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0069 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
-o - shape/star pb=- pl=- x=0.5682 y=0.3456 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0121 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3093 y=0.6429 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0119 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4992 y=0.2565 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0156 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4000 y=0.7206 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0067 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.2722 y=0.5726 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5669 y=0.7259 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0098 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3221 y=0.3481 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0147 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4711 y=0.6246 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3276 y=0.4806 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0090 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5489 y=0.6891 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0110 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4383 y=0.5906 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0126 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.4453 y=0.6624 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0073 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3981 y=0.4264 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0075 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.3584 y=0.5579 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0069 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
+o - shape/circle pb=- pl=- x=0.5682 y=0.3456 rot=0.0000 sc=1.0000 op=0.1000 col=ffffffff grad=- w=- h=- r=0.0121 fs=0.0000 glow=false vel=- trail=0 pose=0 fe=0 front=true ss=false txt=-
 cp t=7.9000
 ang -100.2512 5.0967 58.9038 -35.0000 -58.9038 35.0000 80.0000 5.0000 100.0000 -5.0000
 st mouth=2 expr=4 eye=1.0000 hip=0.0000 amp=0.6349

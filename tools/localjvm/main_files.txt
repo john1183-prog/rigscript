@@ -62,3 +62,5 @@ engine/OverlayCounters.kt
 engine/OverlayCharts.kt
 engine/Transcript.kt
 engine/PromptPack.kt
+engine/ScriptPatch.kt
+engine/ReviewSheetPlan.kt

@@ -48,3 +48,5 @@ OverlayChartTest.kt
 TranscriptTest.kt
 PromptPackTest.kt
 PromptSchemaTest.kt
+ScriptPatchTest.kt
+ReviewSheetPlanTest.kt

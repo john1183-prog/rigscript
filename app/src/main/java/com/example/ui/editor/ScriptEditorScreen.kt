@@ -165,6 +165,11 @@ fun ScriptEditorScreen(
         ) {
             // WP4.2: the prompt pack dialog (style, beats, transcript); the dialog itself is drawn below the Transcript button
             var showPack by remember { mutableStateOf(false) }
+            // WP4.6: apply the AI's JSON patch (with one step of undo)
+            var showPatch by remember { mutableStateOf(false) }
+            val patchReport by vm.patchReport.collectAsStateWithLifecycle()
+            val canUndoPatch by vm.canUndoPatch.collectAsStateWithLifecycle()
+            LaunchedEffect(project?.id) { vm.refreshPatchUndo(context) }
             val dialects = remember { vm.loadDialects(context) }
 
             // Action button row: moved from ScriptPanel as-is
@@ -197,6 +202,35 @@ fun ScriptEditorScreen(
                     Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Pack", fontSize = 12.sp)
+                }
+
+                // WP4.6: paste the AI's patch, check it on a copy, apply; Undo goes one step back
+                OutlinedButton(
+                    onClick = { showPatch = true },
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(Icons.Default.Add, null, Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Patch", fontSize = 12.sp)
+                }
+
+                // WP4.5: renders a review sheet (frames and motion strips) plus review_prompt.txt and shares them
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            vm.notify("Rendering the review sheet...")
+                            val files = vm.buildReviewSheet(context)
+                            if (files.isNotEmpty()) {
+                                runCatching { context.startActivity(com.example.engine.ReviewSheetExporter.shareIntent(context, files)) }
+                                    .onFailure { vm.notify("No app found to share the review sheet") }
+                            }
+                        }
+                    },
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(Icons.Default.FileOpen, null, Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Review", fontSize = 12.sp)
                 }
 
                 // F1: Import a .json script file
@@ -310,6 +344,15 @@ fun ScriptEditorScreen(
                         }
                     },
                     onDismiss = { showPack = false }
+                )
+            }
+            if (showPatch) {
+                PatchDialog(
+                    report = patchReport,
+                    canUndo = canUndoPatch,
+                    onApply = { text -> if (vm.applyPatch(context, text)) showPatch = false },
+                    onUndo = { if (vm.undoPatch(context)) showPatch = false },
+                    onDismiss = { showPatch = false }
                 )
             }
             if (showTranscript) {

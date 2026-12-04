@@ -459,6 +459,117 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repairPrompt = ""
     }
 
+    // ── WP4.5: review sheet ───────────────────────────────────────────────────
+
+    /** Renders the review sheet PNG(s) and review_prompt.txt into the cache folder; the files (empty when it could not run). */
+    suspend fun buildReviewSheet(context: Context): List<java.io.File> {
+        val project = _activeProject.value ?: return emptyList()
+        if (exportJob != null) { _message.emit("An export is running; try the review sheet when it has finished"); return emptyList() }
+        return try {
+            val compiled = compileTimeline(project.script)
+            com.example.engine.ReviewSheetExporter.render(context.applicationContext, project, compiled, _amplitudeSettings.value)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _message.emit("Review sheet failed: ${e.message?.take(80)}")
+            emptyList()
+        }
+    }
+
+    // ── WP4.6: JSON patch apply with one step of undo ─────────────────────────
+
+    private val _patchReport = MutableStateFlow<List<String>>(emptyList())
+    /** Why the last patch was refused (empty when it was applied or none was tried). */
+    val patchReport: StateFlow<List<String>> = _patchReport.asStateFlow()
+    private val _canUndoPatch = MutableStateFlow(false)
+    val canUndoPatch: StateFlow<Boolean> = _canUndoPatch.asStateFlow()
+
+    private fun patchUndo(context: Context) =
+        com.example.engine.PatchUndo(com.example.engine.FilePatchUndoStore(java.io.File(context.filesDir, "patch_undo")))
+
+    fun refreshPatchUndo(context: Context) {
+        val id = _activeProject.value?.id
+        _canUndoPatch.value = id != null && runCatching { patchUndo(context).has(id) }.getOrDefault(false)
+    }
+
+    /** Puts [parsed] in the project at once (the import path without the file read), refreshes the warnings and saves. */
+    private fun setScriptNow(parsed: AnimScript) {
+        compileJob?.cancel(); saveJob?.cancel()
+        updateActive { it.copy(script = parsed) }
+        _scriptText.value  = json.encodeToString(parsed)
+        _scriptError.value = null
+        val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
+        val report = ScriptValidator.report(
+            parsed, soundEffectIds,
+            _activeProject.value?.let { it.audioFilePath != null },
+            _activeProject.value?.let { it.backgroundMusic.musicFilePath != null })
+        repairPrompt = report.toRepairPrompt()
+        _scriptWarnings.value = report.warnings.map { it.message }
+        saveActiveProject()
+    }
+
+    /** Applies the AI's patch to a copy, checks it, and only then to the project (the previous text is kept for [undoPatch]). True when applied. */
+    fun applyPatch(context: Context, patchText: String): Boolean =
+        try {
+            applyPatchChecked(context, patchText)
+        } catch (e: Exception) {
+            _patchReport.value = listOf("the patch could not be applied: ${e.message?.take(100)}")
+            false
+        }
+
+    private fun applyPatchChecked(context: Context, patchText: String): Boolean {
+        val project = _activeProject.value ?: return false
+        val soundEffectIds = project.soundEffects.map { it.id }.toSet()
+        val outcome = com.example.engine.ScriptPatch.apply(
+            _scriptText.value, patchText,
+            decode = { ScriptText.decode(AppJson.storage, it) },
+            warnings = { s ->
+                ScriptValidator.report(s, soundEffectIds, project.audioFilePath != null, project.backgroundMusic.musicFilePath != null)
+                    .warnings.map { it.message }
+            })
+        return when (outcome) {
+            is com.example.engine.ScriptPatch.Outcome.Refused -> {
+                _patchReport.value = outcome.errors
+                false
+            }
+            is com.example.engine.ScriptPatch.Outcome.Applied -> {
+                val decoded = ScriptText.decode(AppJson.storage, outcome.text)
+                val sorted = decoded.copy(
+                    events = decoded.events.sortedBy { it.timeSec },
+                    overlayLayers = decoded.overlayLayers.sortedBy { it.startSec })
+                patchUndo(context).push(project.id, _scriptText.value)
+                setScriptNow(sorted)
+                _patchReport.value = emptyList()
+                _canUndoPatch.value = true
+                viewModelScope.launch { _message.emit("Patch applied: ${outcome.opCount} op(s). Undo is in the Patch dialog.") }
+                true
+            }
+        }
+    }
+
+    /** Restores the script text from before the last applied patch (one level). True when something was restored. */
+    fun undoPatch(context: Context): Boolean =
+        try {
+            undoPatchChecked(context)
+        } catch (e: Exception) {
+            _patchReport.value = listOf("the undo could not run: ${e.message?.take(100)}")
+            false
+        }
+
+    private fun undoPatchChecked(context: Context): Boolean {
+        val project = _activeProject.value ?: return false
+        val undo = patchUndo(context)
+        val previous = undo.pop(project.id) ?: return false
+        return runCatching { setScriptNow(ScriptText.decode(AppJson.storage, previous)) }
+            .onSuccess {
+                _patchReport.value = emptyList()
+                _canUndoPatch.value = false
+                viewModelScope.launch { _message.emit("Patch undone") }
+            }
+            .onFailure { viewModelScope.launch { _message.emit("Could not restore the previous script: ${it.message?.take(80)}") } }
+            .isSuccess
+    }
+
     // F1: Import a .json animation script from a file URI.
     fun importScript(context: Context, uri: Uri) {
         viewModelScope.launch {

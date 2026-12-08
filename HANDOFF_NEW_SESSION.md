@@ -9,7 +9,7 @@ git clone https://github.com/john1183-prog/rigscript.git && cd rigscript
 git log --oneline -10
 ```
 
-**Refreshed 2026-10-16 (V2 campaign, WP1.5).** This file started as a
+**Refreshed 2026-12-08 (V2 campaign finished, tag `v2-final`).** The V2 campaign is complete: see `RELEASE_NOTES_V2.md` for what shipped and `IMPLEMENTATION_LOG.md` for the state; nothing in the old sections below describes the current code. Earlier refresh: **2026-10-16 (V2 campaign, WP1.5).** This file started as a
 pre-campaign handoff (HEAD `4ec852a`, the `eb6b0b3` baseline era). The
 sections "Current repo state" and "Completed fixes" below are that history and
 are kept as such. The AUTHORITATIVE, current state is not in this file:

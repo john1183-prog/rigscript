@@ -76,6 +76,14 @@ data class AppearanceSettings(
      * too-tight default); the default here is deliberately higher.
      */
     val neckLengthMultiplier: Float = 1.6f,
+    /** WP5.2: draw a hand (filled circle in the bone colour) at each wrist. Off by default; never changes an existing look. */
+    val showHands: Boolean = false,
+    /** WP5.2: draw a foot (a short line toward the toe) at each ankle. Off by default. */
+    val showFeet: Boolean = false,
+    /** WP5.2: hand radius as a fraction of the figure scale dimension (the bone stroke is 0.06 wide, so 0.045 reads as a hand). */
+    val handRadiusNormalized: Float = 0.045f,
+    /** WP5.2: foot length (ankle to toe) as a fraction of the figure scale dimension. */
+    val footLengthNormalized: Float = 0.07f,
     /** Root anchor as fraction of canvas width (0..1). */
     val rootAnchorX: Float = 0.50f,
     /** Root anchor as fraction of canvas height (0..1). */

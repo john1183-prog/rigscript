@@ -52,6 +52,7 @@ engine/OnsetDetector.kt
 engine/ScriptMarkers.kt
 engine/ValidationReport.kt
 engine/ExportAspect.kt
+engine/LimbEnds.kt
 engine/SrtWriter.kt
 engine/ScriptRules.kt
 engine/BandAnalyzer.kt

@@ -31,6 +31,7 @@ class RigRenderer {
     private val bonePaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val headPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val jointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val handPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val mouthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val gridPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
@@ -365,6 +366,15 @@ class RigRenderer {
                 }
             } else {
                 canvas.drawLine(startX, startY, endX, endY, bonePaint)
+                // WP5.2: optional hands and feet, from the same endpoints (both settings default to off)
+                val limbKind = if (appearance.showHands || appearance.showFeet) LimbEnds.kindOf(bone.id) else LimbEnds.NONE
+                if (limbKind == LimbEnds.HAND && appearance.showHands) {
+                    handPaint.color = bonePaint.color
+                    canvas.drawCircle(endX, endY, LimbEnds.handRadius(appearance.handRadiusNormalized, figureScaleDim), handPaint)
+                } else if (limbKind == LimbEnds.FOOT && appearance.showFeet) {
+                    val toe = LimbEnds.toe(startX, startY, endX, endY, LimbEnds.sideOf(bone.id), appearance.footLengthNormalized * figureScaleDim)
+                    canvas.drawLine(endX, endY, toe[0], toe[1], bonePaint)
+                }
             }
 
             if (showJoints && !bone.isHeadBone) {

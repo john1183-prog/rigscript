@@ -7,6 +7,7 @@ import com.example.data.AnimScript
 import com.example.data.AppearanceSettings
 import com.example.engine.FaceGeometry
 import com.example.engine.KineticText
+import com.example.engine.LimbEnds
 import com.example.engine.OverlayResolver
 import com.example.engine.PlaybackEngine
 import com.example.engine.ResolvedOverlay
@@ -61,6 +62,8 @@ private class Options {
     var wav: String? = null
     var musicWav: String? = null
     var wavStart = 0f
+    var hands = false
+    var feet = false
 }
 
 private fun parseArgs(args: Array<String>): Options {
@@ -83,6 +86,8 @@ private fun parseArgs(args: Array<String>): Options {
             "--cols" -> o.cols = next().toInt()
             "--tile" -> { val p = next().lowercase().split("x"); o.tileW = p[0].toInt(); o.tileH = p[1].toInt() }
             "--landscape" -> o.landscape = true
+            "--hands" -> o.hands = true
+            "--feet" -> o.feet = true
             "--env" -> o.env = next()
             "--acting" -> o.acting = next().uppercase()
             "--audio" -> o.audioSec = next().toFloat()
@@ -244,6 +249,14 @@ private class FrameDrawer(val appearance: AppearanceSettings) {
             } else {
                 g.color = boneCol; g.stroke = stroke
                 g.draw(Line2D.Float(s[0], s[1], d[0], d[1]))
+                val kind = if (appearance.showHands || appearance.showFeet) LimbEnds.kindOf(b.id) else LimbEnds.NONE
+                if (kind == LimbEnds.HAND && appearance.showHands) {
+                    val hr = LimbEnds.handRadius(appearance.handRadiusNormalized, figureScaleDim)
+                    g.fill(Ellipse2D.Float(d[0] - hr, d[1] - hr, 2 * hr, 2 * hr))
+                } else if (kind == LimbEnds.FOOT && appearance.showFeet) {
+                    val toe = LimbEnds.toe(s[0], s[1], d[0], d[1], LimbEnds.sideOf(b.id), appearance.footLengthNormalized * figureScaleDim)
+                    g.draw(Line2D.Float(d[0], d[1], toe[0], toe[1]))
+                }
             }
         }
     }
@@ -476,7 +489,7 @@ fun main(args: Array<String>) {
     val keyframes = EngineHarness.compile(script)
     val total = EngineHarness.totalSec(keyframes, o.audioSec)
     val envelope = when (o.env) { "silence" -> TestEnvelopes.silence(total); "noisy" -> TestEnvelopes.noisy(total); else -> TestEnvelopes.speechLike(total) }
-    val appearance = AppearanceSettings(actingIntensity = o.acting)
+    val appearance = AppearanceSettings(actingIntensity = o.acting, showHands = o.hands, showFeet = o.feet)
     val aspect = if (o.tileW > o.tileH) 16f / 9f else 9f / 16f
     val engine = EngineHarness.create(script, envelope, AmplitudeSettings(), keyframes).also {
         it.actingContext = ActingContext.create(

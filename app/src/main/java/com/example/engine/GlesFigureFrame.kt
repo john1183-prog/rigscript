@@ -505,6 +505,14 @@ data class GlesFigureFrame(
                     }
                 } else {
                     commands += DrawCommand.BoneLine(startX, startY, endX, endY, boneHalfWidth, boneColor)
+                    // WP5.2: optional hands and feet through the same shared geometry as RigRenderer (default off)
+                    val limbKind = if (appearance.showHands || appearance.showFeet) LimbEnds.kindOf(bone.id) else LimbEnds.NONE
+                    if (limbKind == LimbEnds.HAND && appearance.showHands) {
+                        commands += DrawCommand.Joint(endX, endY, LimbEnds.handRadius(appearance.handRadiusNormalized, figureScaleDim), boneColor)
+                    } else if (limbKind == LimbEnds.FOOT && appearance.showFeet) {
+                        val toe = LimbEnds.toe(startX, startY, endX, endY, LimbEnds.sideOf(bone.id), appearance.footLengthNormalized * figureScaleDim)
+                        commands += DrawCommand.BoneLine(endX, endY, toe[0], toe[1], boneHalfWidth, boneColor)
+                    }
                 }
 
                 if (showJoints && !bone.isHeadBone) {

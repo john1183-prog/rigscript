@@ -1061,6 +1061,13 @@ private fun CharacterCategoryContent(
         LabeledSwitch("Show joints in export", appearance.showJointsOnExport) {
             onAppearance(appearance.copy(showJointsOnExport = it))
         }
+        // WP5.2: judge whether the figure needs more body; off by default, preview and export
+        LabeledSwitch("Show hands", appearance.showHands) {
+            onAppearance(appearance.copy(showHands = it))
+        }
+        LabeledSwitch("Show feet", appearance.showFeet) {
+            onAppearance(appearance.copy(showFeet = it))
+        }
 
         LabeledSwitch("Show grid (preview only)", appearance.showGrid) {
             onAppearance(appearance.copy(showGrid = it))

@@ -345,7 +345,7 @@ fun EditorScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    listOf("9:16" to "Portrait", "16:9" to "Landscape").forEach { (value, label) ->
+                    listOf("9:16" to "Portrait", "16:9" to "Landscape", "1:1" to "Square", "4:5" to "4:5").forEach { (value, label) ->
                         FilterChip(
                             selected = previewAspect == value,
                             onClick = { previewAspect = value },
@@ -1493,7 +1493,7 @@ private fun ExportPanel(
             onChange(settings.copy(dualAspectExport = it))
         }
         if (!settings.dualAspectExport) {
-            SegmentedRow("Aspect Ratio", listOf("9:16", "16:9"), settings.aspectRatio) {
+            SegmentedRow("Aspect Ratio", com.example.engine.ExportAspect.CHOICES, settings.aspectRatio) {
                 onChange(settings.copy(aspectRatio = it))
             }
         } else {

@@ -60,6 +60,29 @@ internal object ScriptRules {
         return out
     }
 
+    /**
+     * WP4.1 helper, wired in WP5.1: an INFO note when spoken lines of the project transcript have nothing in the script at that
+     * moment (no event and no overlay layer starting in the line, with [Transcript.COVER_LEAD_SEC] of lead). Empty when there is
+     * no transcript, no parsable line, or the script has nothing at all yet (every line would be flagged while the script is
+     * still being written). At most three lines are named, the count is complete.
+     */
+    fun transcriptCoverage(script: AnimScript, transcriptRaw: String): List<Finding> {
+        if (transcriptRaw.isBlank()) return emptyList()
+        if (script.events.isEmpty() && script.overlayLayers.isEmpty()) return emptyList()
+        val cues = Transcript.parse(transcriptRaw).cues
+        if (cues.isEmpty()) return emptyList()
+        val times = script.events.map { it.timeSec } + script.overlayLayers.map { it.startSec }
+        val missing = Transcript.uncovered(cues, times)
+        if (missing.isEmpty()) return emptyList()
+        val named = missing.take(3).joinToString("; ") { c ->
+            Transcript.time(c.startSec) + " \"" + (if (c.text.length > 40) c.text.take(40) + "..." else c.text) + "\""
+        }
+        return listOf(Finding(
+            "transcript-coverage", Severity.INFO,
+            "${missing.size} of ${cues.size} transcript lines have no event or overlay near them, so the picture does nothing while they are spoken (first: $named).",
+            "Add a pose, expression, gesture, caption or overlay at those times, or leave them still on purpose."))
+    }
+
     private fun label(l: OverlayLayer) = l.id.ifBlank { "@${l.startSec}s" }
     private fun fmt(v: Float) = "%.2f".format(v)
 

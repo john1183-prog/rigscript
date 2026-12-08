@@ -78,7 +78,7 @@ object ReviewSheetExporter {
             it.actingContext = com.example.engine.acting.ActingContext.create(
                 appearance.actingIntensity, project.id, envelope, envFps, mouthShapes = mouthEnvelope,
                 stage = com.example.engine.acting.ActingStage.of(
-                    if (aspect == "16:9") 16f / 9f else 9f / 16f,
+                    ExportAspect.fraction(aspect),
                     appearance.rootAnchorX, appearance.rootAnchorY, appearance.characterScale))
         }
         val renderer = RigRenderer()

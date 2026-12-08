@@ -51,6 +51,8 @@ engine/OverlayBehavior.kt
 engine/OnsetDetector.kt
 engine/ScriptMarkers.kt
 engine/ValidationReport.kt
+engine/ExportAspect.kt
+engine/SrtWriter.kt
 engine/ScriptRules.kt
 engine/BandAnalyzer.kt
 engine/BandTrack.kt

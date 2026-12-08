@@ -233,6 +233,31 @@ fun ScriptEditorScreen(
                     Text("Review", fontSize = 12.sp)
                 }
 
+                // WP5.1: the captions as an .srt subtitle file, shared like the review sheet
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            val file = vm.buildSrt(context)
+                            if (file != null) {
+                                runCatching {
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "application/x-subrip"
+                                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(send, "Share subtitles"))
+                                }.onFailure { vm.notify("No app found to share the subtitles") }
+                            }
+                        }
+                    },
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(Icons.Default.FileOpen, null, Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("SRT", fontSize = 12.sp)
+                }
+
                 // F1: Import a .json script file
                 OutlinedButton(
                     onClick = { scriptPicker.launch(arrayOf("application/json", "*/*")) },

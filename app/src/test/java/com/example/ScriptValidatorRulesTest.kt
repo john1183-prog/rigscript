@@ -236,4 +236,38 @@ class ScriptValidatorRulesTest {
             assertTrue("$rule: nothing falls back to other: ${r.findings.filter { it.rule == "other" }.map { it.message }}", r.findings.none { it.rule == "other" })
         }
     }
+
+    // ── WP5.1: transcript coverage (INFO) ─────────────────────────────────────────────────────────────────────────────
+
+    private val transcript = "0:00 one\n0:10 two\n0:20 three\n0:30 four\n0:40 five"
+
+    @Test
+    fun transcriptCoverageNamesUncoveredLinesAsAnInfoNote() {
+        val s = script(listOf(ev(0.2f), ev(10.2f)))
+        val r = ScriptValidator.report(s, emptySet(), transcript = transcript)
+        val f = r.findings.single { it.rule == "transcript-coverage" }
+        assertEquals(Severity.INFO, f.severity)
+        assertTrue(f.message, f.message.startsWith("3 of 5 transcript lines"))
+        assertTrue(f.message, f.message.contains("0:20.0 \"three\""))
+        assertTrue(r.warnings.none { it.rule == "transcript-coverage" })
+        assertTrue(r.toRepairPrompt().contains("transcript lines"))
+    }
+
+    @Test
+    fun transcriptCoverageIsSilentWhenCoveredEmptyOrNotGiven() {
+        val covered = script((0..4).map { ev(it * 10f + 0.1f) })
+        assertTrue(ScriptValidator.report(covered, emptySet(), transcript = transcript).findings.none { it.rule == "transcript-coverage" })
+        assertTrue(ScriptValidator.report(script(), emptySet()).findings.none { it.rule == "transcript-coverage" })
+        assertTrue(ScriptValidator.report(script(), emptySet(), transcript = "   ").findings.none { it.rule == "transcript-coverage" })
+        assertTrue(ScriptValidator.report(script(), emptySet(), transcript = "no times here").findings.none { it.rule == "transcript-coverage" })
+        // a script with nothing yet is not flagged line by line
+        assertTrue(ScriptValidator.report(AnimScript(), emptySet(), transcript = transcript).findings.none { it.rule == "transcript-coverage" })
+    }
+
+    @Test
+    fun anOverlayLayerCountsAsSomethingHappening() {
+        val s = script(listOf(ev(0.1f)), layers = listOf(text("t", 10.5f, 12f)))
+        val f = ScriptValidator.report(s, emptySet(), transcript = "0:00 a\n0:10 b").findings
+        assertTrue(f.none { it.rule == "transcript-coverage" })
+    }
 }

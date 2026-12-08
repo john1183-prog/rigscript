@@ -177,12 +177,16 @@ object ScriptValidator {
      * then the [ScriptRules]. [validate] is this report's WARNINGs as plain messages; INFO findings only appear here and in
      * [ValidationReport.toRepairPrompt].
      */
-    fun report(script: AnimScript, soundEffectIds: Set<String>, hasNarration: Boolean? = null, hasMusic: Boolean? = null): ValidationReport {
+    fun report(
+        script: AnimScript, soundEffectIds: Set<String>, hasNarration: Boolean? = null, hasMusic: Boolean? = null,
+        transcript: String = ""
+    ): ValidationReport {
         val findings = ArrayList<Finding>()
         for (m in script.markerWarnings) findings += Finding("marker", Severity.WARNING, m, markerHint(m))
         for (m in legacyMessages(script, soundEffectIds)) findings += classify(m)
         if (script.events.isNotEmpty() || script.overlayLayers.isNotEmpty()) findings += ScriptRules.findings(script)
         findings += ScriptRules.audioReactNotes(script, hasNarration, hasMusic)
+        findings += ScriptRules.transcriptCoverage(script, transcript)
         return ValidationReport(findings)
     }
 

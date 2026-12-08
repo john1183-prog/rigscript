@@ -151,7 +151,7 @@ object GlesExporter {
             it.actingContext = com.example.engine.acting.ActingContext.create(
                 appearance.actingIntensity, project.id, envelope, envFps, mouthShapes = mouthEnvelope,
                 stage = com.example.engine.acting.ActingStage.of(
-                    if (!settings.dualAspectExport && settings.aspectRatio == "16:9") 16f / 9f else 9f / 16f,
+                    ExportAspect.stageFraction(settings.dualAspectExport, settings.aspectRatio),
                     appearance.rootAnchorX, appearance.rootAnchorY, appearance.characterScale))
         }
 

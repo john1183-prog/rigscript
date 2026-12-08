@@ -425,7 +425,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val report = ScriptValidator.report(
                 parsed, soundEffectIds,
                 _activeProject.value?.let { it.audioFilePath != null },
-                _activeProject.value?.let { it.backgroundMusic.musicFilePath != null })
+                _activeProject.value?.let { it.backgroundMusic.musicFilePath != null },
+                _activeProject.value?.transcript ?: "")
             repairPrompt = report.toRepairPrompt()
             _scriptWarnings.value = report.warnings.map { it.message }
             // E3: Debounce the updateActive call — previously it fired immediately
@@ -476,6 +477,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * WP5.1: writes the script's captions as an .srt into the cache folder the FileProvider shares and returns the file
+     * (null, with a message, when there are no captions or the write failed). Never throws.
+     */
+    suspend fun buildSrt(context: Context): java.io.File? {
+        val project = _activeProject.value ?: return null
+        return try {
+            val text = com.example.engine.SrtWriter.write(TimelineCompiler.extractCaptions(project.script))
+            if (text.isEmpty()) {
+                _message.emit("This script has no captions, so there is nothing to write as subtitles")
+                null
+            } else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val dir = java.io.File(context.applicationContext.cacheDir, "exports/captions").apply { mkdirs() }
+                val safe = project.projectName.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').take(40).ifEmpty { "captions" }
+                java.io.File(dir, "$safe.srt").also { it.writeText(text, Charsets.UTF_8) }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _message.emit("Subtitles failed: ${e.message?.take(80)}")
+            null
+        }
+    }
+
     // ── WP4.6: JSON patch apply with one step of undo ─────────────────────────
 
     private val _patchReport = MutableStateFlow<List<String>>(emptyList())
@@ -502,7 +527,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val report = ScriptValidator.report(
             parsed, soundEffectIds,
             _activeProject.value?.let { it.audioFilePath != null },
-            _activeProject.value?.let { it.backgroundMusic.musicFilePath != null })
+            _activeProject.value?.let { it.backgroundMusic.musicFilePath != null },
+            _activeProject.value?.transcript ?: "")
         repairPrompt = report.toRepairPrompt()
         _scriptWarnings.value = report.warnings.map { it.message }
         saveActiveProject()
@@ -589,7 +615,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val report = ScriptValidator.report(
                     parsed, soundEffectIds,
                     _activeProject.value?.let { it.audioFilePath != null },
-                    _activeProject.value?.let { it.backgroundMusic.musicFilePath != null })
+                    _activeProject.value?.let { it.backgroundMusic.musicFilePath != null },
+                    _activeProject.value?.transcript ?: "")
                 repairPrompt = report.toRepairPrompt()
                 val warnings = report.warnings.map { it.message }
                 _scriptWarnings.value = warnings

@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 /**
  * Export configuration stored per-project.
  *
- * [aspectRatio] "9:16" (portrait/Reels) or "16:9" (landscape/presentations).
+ * [aspectRatio] "9:16" (portrait/Reels), "16:9" (landscape/presentations), "1:1" (square) or "4:5" (feed post); the last two
+ *               are WP5.1 presets, the resolution still names the SHORT side (4:5 is as wide as 9:16 and 1.25 times as tall).
  *               Ignored when [dualAspectExport] is true — see that field's
  *               doc comment.
  * [resolution]  "360p", "720p", or "1080p" — names the SHORT side of the
@@ -78,6 +79,7 @@ data class ExportSettings(
             "9:16" -> short to (short * 16) / 9
             "16:9" -> (short * 16) / 9 to short
             "1:1"  -> short to short
+            "4:5"  -> short to (short * 5) / 4
             else   -> short to (short * 16) / 9
         }
         // Both dimensions are aligned up to a multiple of 16, which

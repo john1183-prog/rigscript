@@ -36,6 +36,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // E1: Use shared AppJson — was a private Json instance duplicated here, in AppRepository, and AppDatabase
     private val json  get() = AppJson.pretty   // pretty only for the script editor display
 
+    /** The editor text for [script]: every field for a small script, only the non-default fields for a big one (see [EditorLimits]). */
+    private fun editorText(script: AnimScript): String =
+        if (EditorLimits.useLean(script.overlayLayers.size, script.events.size)) AppJson.lean.encodeToString(script)
+        else json.encodeToString(script)
+
     // ── Project list ──────────────────────────────────────────────────────────
 
     /**
@@ -377,7 +382,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             _activeProject.value = project
-            _scriptText.value    = json.encodeToString(project.script)
+            _scriptText.value    = editorText(project.script)
             _scriptError.value   = null
             _audioFileName.value = project.audioFilePath?.let { File(it).name }
             _exportedFile.value  = emptyList()
@@ -521,7 +526,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun setScriptNow(parsed: AnimScript) {
         compileJob?.cancel(); saveJob?.cancel()
         updateActive { it.copy(script = parsed) }
-        _scriptText.value  = json.encodeToString(parsed)
+        _scriptText.value  = editorText(parsed)
         _scriptError.value = null
         val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
         val report = ScriptValidator.report(
@@ -609,7 +614,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Cancel any pending compile/save and apply immediately
                 compileJob?.cancel(); saveJob?.cancel()
                 updateActive { it.copy(script = parsed) }
-                _scriptText.value  = AppJson.pretty.encodeToString(parsed)
+                _scriptText.value  = editorText(parsed)
                 _scriptError.value = null
                 val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
                 val report = ScriptValidator.report(
@@ -713,7 +718,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         compileJob?.cancel()
         updateActive { it.copy(script = newScript) }
-        _scriptText.value  = json.encodeToString(newScript)
+        _scriptText.value  = editorText(newScript)
         _scriptError.value = null
         saveActiveProject()
     }
@@ -733,7 +738,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         compileJob?.cancel()
         updateActive { it.copy(script = newScript) }
-        _scriptText.value  = json.encodeToString(newScript)
+        _scriptText.value  = editorText(newScript)
         _scriptError.value = null
         saveActiveProject()
     }

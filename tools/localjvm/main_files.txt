@@ -67,3 +67,4 @@ engine/Transcript.kt
 engine/PromptPack.kt
 engine/ScriptPatch.kt
 engine/ReviewSheetPlan.kt
+engine/EditorLimits.kt

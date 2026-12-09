@@ -52,3 +52,4 @@ ScriptPatchTest.kt
 ReviewSheetPlanTest.kt
 SrtWriterTest.kt
 LimbEndsTest.kt
+EditorLimitsTest.kt

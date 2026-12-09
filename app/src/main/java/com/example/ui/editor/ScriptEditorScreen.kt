@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.engine.EditorLimits
 import com.example.engine.Transcript
 import com.example.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
@@ -433,8 +434,13 @@ fun ScriptEditorScreen(
                             .heightIn(max = 100.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
-                        scriptWarnings.forEach { w ->
+                        // Known issue (session 21): one text row per warning (about 1,500 for a 447-layer script) is capped; the header above counts them all.
+                        val (shownWarnings, hiddenWarnings) = EditorLimits.shownWarnings(scriptWarnings)
+                        shownWarnings.forEach { w ->
                             Text("⚠ $w", color = Color(0xFFE0A030), fontSize = 11.sp)
+                        }
+                        if (hiddenWarnings > 0) {
+                            Text("… and $hiddenWarnings more", color = Color(0xFFE0A030), fontSize = 11.sp)
                         }
                     }
                 }

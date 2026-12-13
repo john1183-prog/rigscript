@@ -3273,6 +3273,13 @@ approved by the person before implementing:**
   - (d) The "does not support WxH" error carries `EncoderPlan.describeEncoder` per H.264 encoder: name, surface input, width and height ranges, `isSizeSupported` for WxH and HxW (as the "no encoder" error already listed encoders). No fallback ladder is built from guesses: John runs the report, a later session decides.
   - NOT device-tested: the axis-aligned 720p ratio on the phone is unknown until John runs Re-run GLES check and the Self-test (checklist step 65).
 
+- **P0.2 — Evidence from the phone (Tier A, diagnostics only; no script renders differently).**
+
+  - Share summary attaches the `diag_parity_*` and `diag_sharp_*` PNGs that the summary names (`ExportLog.pngNamesIn`) and `export_log.jsonl`. The PNGs sit in the report folder under Android/data, which Android 14 hides, so `DiagnosticsShare` copies them to `cache/exports/diag`, a folder the FileProvider already shares: manifest and `file_paths.xml` are untouched (I12). The summary text carries the newest 30 log lines as well, in case the target app drops attachments.
+  - Export log: one JSON line per finished file, keys at, file, renderer, encoder, size, fps, seconds, retry; newest 200 lines kept. `ExportRouter` writes it for every export, previews included. `retry` is "none", "auto fallback from GLES after N s: reason" (`seconds` is then the Canvas part only) or "user retry with Canvas after a failed GLES export" (`MainViewModel` passes `retryNote`). Fail-soft (I11): a log problem never reaches an export.
+  - `ExportResult` gained `renderer`, `encoder`, `width`, `height`, `fps` (all defaulted); `GlesExporter` fills them from its plan, `VideoExporter` from the encoder it created.
+  - NOT device-tested: the attachments, the share sheet, and the log written by a real export (checklist step 66).
+
 ## AI drives the pipeline — the app doesn't second-guess it
 
 Camera motion, scene colors/shapes, and captions are all purely

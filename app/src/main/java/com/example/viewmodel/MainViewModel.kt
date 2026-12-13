@@ -1168,7 +1168,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     keyframes         = compiled,
                     amplitudeSettings = _amplitudeSettings.value,
                     store             = glesStore,
-                    onProgress        = { progress, eta -> _exportProgress.value = progress; _exportEtaSec.value = eta }
+                    onProgress        = { progress, eta -> _exportProgress.value = progress; _exportEtaSec.value = eta },
+                    retryNote         = if (rendererOverride == RendererSetting.CANVAS) "user retry with Canvas after a failed GLES export" else null
                 )
                 _glesState.value = glesStore.state()
                 val results = outcome.results
@@ -1260,7 +1261,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     keyframes         = compiled,
                     amplitudeSettings = _amplitudeSettings.value,
                     store             = glesStore,
-                    onProgress        = { progress, eta -> _exportProgress.value = progress; _exportEtaSec.value = eta }
+                    onProgress        = { progress, eta -> _exportProgress.value = progress; _exportEtaSec.value = eta },
+                    retryNote         = if (rendererOverride == RendererSetting.CANVAS) "user retry with Canvas after a failed GLES export" else null
                 )
                 _glesState.value = glesStore.state()
                 _exportedFile.value = outcome.results.map { it.copy(aspectLabel = "Preview (360p)") }

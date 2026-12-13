@@ -45,7 +45,13 @@ data class ExportResult(
     val location: String,
     val aspectLabel: String,
     /** Things the export did NOT do as asked (a skipped sound-effect cue, a failed mix, ...), for the UI to show. */
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** Evidence for the export log (P0.2): the backend, the encoder and the size that really produced the file. */
+    val renderer: String = "",
+    val encoder: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+    val fps: Int = 0
 )
 
 /**
@@ -96,7 +102,8 @@ object VideoExporter {
         val height: Int,
         val output: OutputTarget,
         val encoder: MediaCodec,
-        val muxer: MediaMuxer
+        val muxer: MediaMuxer,
+        val encoderName: String = ""
     ) {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -247,7 +254,7 @@ object VideoExporter {
                     createdOutput = output
                     val muxer  = output.openMuxer()
 
-                    ExportTarget(aspect, w, h, output, encoder, muxer).also { builtTargets += it }
+                    ExportTarget(aspect, w, h, output, encoder, muxer, runCatching { encoder.name }.getOrDefault("")).also { builtTargets += it }
                 } catch (e: Throwable) {
                     // This target failed half-built: release its own encoder and partial output file.
                     runCatching { encoder.stop() }
@@ -451,7 +458,7 @@ object VideoExporter {
                 targets.joinToString { it.output.location })
 
             val warnings = (audio.allWarnings + audioWriteWarnings).distinct()
-            targets.map { ExportResult(it.output.uri, it.output.location, it.aspectLabel, warnings) }
+            targets.map { ExportResult(it.output.uri, it.output.location, it.aspectLabel, warnings, "CANVAS", it.encoderName, it.width, it.height, fps) }
 
         } finally {
             for (t in targets) {

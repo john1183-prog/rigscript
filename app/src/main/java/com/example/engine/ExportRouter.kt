@@ -1,10 +1,14 @@
 package com.example.engine
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.example.data.AmplitudeSettings
 import com.example.data.ProjectDef
 import kotlinx.coroutines.CancellationException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Chooses the export backend for one export and applies the fallback rules (WP1.3). The decisions themselves are the
@@ -21,6 +25,18 @@ object ExportRouter {
 
     private const val TAG = "ExportRouter"
 
+    private fun secondsSince(startedMs: Long): Double = (SystemClock.elapsedRealtime() - startedMs) / 1000.0
+
+    /** One export-log line per file (P0.2). Fail-soft: [ExportLogFile.append] swallows its own problems. */
+    private fun logExports(context: Context, results: List<ExportResult>, retry: String, seconds: Double) {
+        runCatching {
+            val at = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date())
+            ExportLogFile.append(context, results.map {
+                ExportLog.Entry(at, it.location, it.renderer, it.encoder, it.width, it.height, it.fps, seconds, retry)
+            })
+        }
+    }
+
     /** What an export produced and which backend actually produced it. */
     class Outcome(val results: List<ExportResult>, val backend: Backend)
 
@@ -34,24 +50,25 @@ object ExportRouter {
         keyframes: List<BakedKeyframe>,
         amplitudeSettings: AmplitudeSettings,
         store: GlesEligibilityStore,
-        onProgress: (progress: Float, etaSec: Float?) -> Unit
+        onProgress: (progress: Float, etaSec: Float?) -> Unit,
+        /** Set by the "Retry with Canvas" path so the export log says so (P0.2). */
+        retryNote: String? = null
     ): Outcome {
+        val started = SystemClock.elapsedRealtime()
         val setting = project.exportSettings.renderer
         val choice = ExportBackendPlan.resolve(setting, store.state())
         Log.i(TAG, "Export renderer: ${choice.backend} (${choice.explanation})")
 
         if (choice.backend == Backend.CANVAS) {
-            return Outcome(
-                VideoExporter.export(context, project, keyframes, amplitudeSettings, onProgress),
-                Backend.CANVAS
-            )
+            val results = VideoExporter.export(context, project, keyframes, amplitudeSettings, onProgress)
+            logExports(context, results, retryNote ?: "none", secondsSince(started))
+            return Outcome(results, Backend.CANVAS)
         }
 
         try {
-            return Outcome(
-                GlesExporter.export(context, project, keyframes, amplitudeSettings, onProgress),
-                Backend.GLES
-            )
+            val results = GlesExporter.export(context, project, keyframes, amplitudeSettings, onProgress)
+            logExports(context, results, retryNote ?: "none", secondsSince(started))
+            return Outcome(results, Backend.GLES)
         } catch (e: CancellationException) {
             throw e
         } catch (e: GlesExporter.GlesExportException) {
@@ -62,7 +79,14 @@ object ExportRouter {
 
             // AUTO: the person still gets a video, and is told why it took the Canvas path.
             onProgress(0f, null)
+            val glesSeconds = secondsSince(started)
+            val canvasStarted = SystemClock.elapsedRealtime()
             val results = VideoExporter.export(context, project, keyframes, amplitudeSettings, onProgress)
+            logExports(
+                context, results,
+                "auto fallback from GLES after ${String.format(Locale.ROOT, "%.1f", glesSeconds)} s: ${e.reason.take(160)}",
+                secondsSince(canvasStarted)
+            )
             return Outcome(
                 results.map { it.copy(warnings = (listOf(decision.message) + it.warnings).distinct()) },
                 Backend.CANVAS

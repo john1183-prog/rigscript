@@ -13,6 +13,7 @@ ExportAudioPlanTest.kt
 AudioMathTest.kt
 GlesEligibilityTest.kt
 ExportBackendPlanTest.kt
+ExportLogTest.kt
 ExportSettingsRendererTest.kt
 TrailGeometryTest.kt
 OverlayParityRulesTest.kt

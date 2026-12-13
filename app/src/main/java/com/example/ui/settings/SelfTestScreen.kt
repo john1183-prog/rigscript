@@ -130,13 +130,7 @@ fun SelfTestScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 }
 
+/** Share summary (P0.2): the text, the export log, and the parity PNGs and log file as attachments. */
 private fun shareText(context: Context, text: String) {
-    runCatching {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "RigScript GLES self-test")
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        context.startActivity(Intent.createChooser(send, "Share self-test summary"))
-    }
+    runCatching { context.startActivity(com.example.engine.DiagnosticsShare.intent(context, text)) }
 }

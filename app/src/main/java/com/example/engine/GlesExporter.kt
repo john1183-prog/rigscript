@@ -313,7 +313,10 @@ object GlesExporter {
 
             val warnings = (plans.flatMap { it.notes } + audio.allWarnings + audioWriteWarnings).distinct()
             targets.map { t ->
-                ExportResult(t.output!!.uri, t.output!!.location, aspectLabel ?: t.aspect, warnings)
+                ExportResult(
+                    t.output!!.uri, t.output!!.location, aspectLabel ?: t.aspect, warnings,
+                    "GLES", plans.firstOrNull { it.aspect == t.aspect }?.codecName ?: "", t.width, t.height, fps
+                )
             }
         } finally {
             // After a cancellation withContext() refuses to start, which would skip the GL teardown and leak the

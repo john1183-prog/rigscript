@@ -18,6 +18,7 @@ engine/ExportAudioPlan.kt
 engine/AudioMath.kt
 engine/GlesEligibility.kt
 engine/ExportBackendPlan.kt
+engine/ExportLog.kt
 data/ExportSettings.kt
 engine/TrailGeometry.kt
 engine/TextLayoutMath.kt

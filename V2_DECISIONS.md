@@ -3264,6 +3264,15 @@ approved by the person before implementing:**
   - Order of work, each step green before the next: (1) data classes, parsing, compile per character, no rendering; (2) `CharacterState` refactor with the goldens bit-equal; (3) Canvas; (4) GLES and parity; (5) validator, prompt, showcase section, contact sheet. Files that change: `AnimScript.kt`, `TimelineCompiler.kt`, `PlaybackEngine.kt`, `RigRenderer.kt`, `GlesFigureFrame.kt`, `ActingContext`, `ScriptValidator`/`ScriptRules`, `ReviewSheetPlan`, `ContactSheet.kt`, the prompt assets and the showcase.
   - Risks: per-frame allocation with several characters (I7); the GLES command count and the Canvas-to-GLES parity of the extra figures; a lip-sync that is wrong whenever two people talk at once; acting verbs (pointing, look targets) assume one stage; the review sheet plan counts pose changes of one figure.
 
+- **P0.1 — GLES gating after the device pass of 11 Dec 2026 (Tier A, Craft: diagnostics and routing only; no script renders differently, goldens untouched).**
+
+  - Evidence (TECNO KL5, Android 14): GLES at 1080p 9:16 refused ("does not support 1088x1920"); GLES at 720p took a few minutes and matched Canvas within 0.9/255 mean difference. Self-test: audio 14/14; offset 0.09 px (limit 0.75); mean diff 0.77 (6.0); anti-aliasing 1.08 to 1.18 (0.85); only sharpness failed, 0.61 (0.90), measured on TILTED text at 360p, which is GLES's worst case.
+  - (a) `ExportBackendPlan.Stage.PROBE_SIZE` is a probe size miss. `onGlesFailure` never stores `Ineligible` for it: AUTO runs Canvas for that export only, a forced GLES offers Retry with Canvas. Every other early failure still blames GLES as before.
+  - (b) `rerunGlesCheck` always runs the 360p quick check; the open project's size probe is information on its own "Size probe" line (`ExportBackendPlan.sizeProbeLine`) and is never stored, so the reason no longer depends on which project is open.
+  - (c) Sharpness now gates on axis-aligned text in a 720p Canvas and GLES export pair (`DiagnosticsFixtures.axisVisualScriptJson`, `SHARP_RESOLUTION`, `DiagnosticsRunner.measureSharpness`), limit 0.90 unchanged. The 360p tilted frames keep the offset, mean difference and anti-aliasing gates; their sharpness is listed as information. A GLES size miss at 720p only informs; any other GLES failure there fails the check; a failed Canvas 720p reference is INCONCLUSIVE; a missing pair fails (never a silent pass). The quick check grows by a 3 s export pair at 720p (time ESTIMATED at 10 to 20 s, not measured).
+  - (d) The "does not support WxH" error carries `EncoderPlan.describeEncoder` per H.264 encoder: name, surface input, width and height ranges, `isSizeSupported` for WxH and HxW (as the "no encoder" error already listed encoders). No fallback ladder is built from guesses: John runs the report, a later session decides.
+  - NOT device-tested: the axis-aligned 720p ratio on the phone is unknown until John runs Re-run GLES check and the Self-test (checklist step 65).
+
 ## AI drives the pipeline — the app doesn't second-guess it
 
 Camera motion, scene colors/shapes, and captions are all purely

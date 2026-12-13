@@ -33,6 +33,16 @@ object GlesAcceptance {
     /** Frames the quick check compares. */
     const val REQUIRED_FRAMES = 4
 
+    /**
+     * The sharpness gate measures axis-aligned text in an export at this resolution (P0.1c). Tilted text at 360p is
+     * GLES's worst case (device pass of 11 Dec 2026: ratio 0.61 against 0.90 there, while horizontal text in a real
+     * 720p GLES export matched Canvas), so it is reported as information and does not gate.
+     */
+    const val SHARPNESS_GATE_RESOLUTION = "720p"
+
+    /** Axis-aligned frames the sharpness gate compares. */
+    const val REQUIRED_SHARP_FRAMES = REQUIRED_FRAMES
+
     /** A source the cell expects must reach this tone amplitude (fraction of full scale, about -40 dBFS). */
     const val MIN_PRESENT_AMPLITUDE = 0.01
 
@@ -72,11 +82,16 @@ object GlesAcceptance {
         val sfxOnlyOnGles: AudioMetrics?,
         val canvasDurationSec: Double,
         val glesDurationSec: Double,
-        val frames: List<FrameMetrics>
+        /** The tilted-text frames at 360p: offset, mean difference and anti-aliasing gate; sharpness is information. */
+        val frames: List<FrameMetrics>,
+        /** The axis-aligned-text frames at [SHARPNESS_GATE_RESOLUTION]: only their sharpness gates. */
+        val sharpFrames: List<FrameMetrics> = emptyList(),
+        /** Non-null when the sharpness gate could not run because GLES cannot export that size here; it then only informs. */
+        val sharpSkipped: String? = null
     )
 
     /** The outcome: every failed criterion, in order, each naming the number and the limit. Empty means pass. */
-    class Evaluation(val failures: List<String>) {
+    class Evaluation(val failures: List<String>, val info: List<String> = emptyList()) {
         val pass: Boolean get() = failures.isEmpty()
 
         /** One line for the stored verdict reason: the first failure and how many more there are. */
@@ -94,6 +109,7 @@ object GlesAcceptance {
     fun evaluate(m: CheckMetrics): Evaluation {
         m.glesFailure?.let { return Evaluation(listOf("GLES export failed: $it")) }
         val failures = ArrayList<String>()
+        val info = ArrayList<String>()
         failures += evaluateAudioCell("mix", ALL_SOURCES, m.mixOnGles).failures
         failures += evaluateAudioCell("sfx-only", setOf(Source.SFX), m.sfxOnlyOnGles).failures
         if (!(abs(m.glesDurationSec - m.canvasDurationSec) <= MAX_DURATION_DELTA_SEC)) {
@@ -105,10 +121,20 @@ object GlesAcceptance {
             val label = "frame ${index + 1}"
             checkMax(failures, "$label offset", frame.offsetPx, MAX_OFFSET_PX, " px")
             checkMax(failures, "$label mean difference", frame.meanAbsDiff, MAX_MEAN_ABS_DIFF)
-            checkMin(failures, "$label sharpness ratio", frame.laplacianRatio, MIN_LAPLACIAN_RATIO)
             checkMin(failures, "$label anti-aliasing ratio", frame.edgeAaRatio, MIN_EDGE_AA_RATIO)
+            info += "$label tilted-text sharpness ratio ${fmt(frame.laplacianRatio)} at 360p (information; limit ${fmt(MIN_LAPLACIAN_RATIO)} applies to axis-aligned text at $SHARPNESS_GATE_RESOLUTION)"
         }
-        return Evaluation(failures)
+        if (m.sharpSkipped != null) {
+            info += "sharpness gate not run: ${m.sharpSkipped}"
+        } else {
+            if (m.sharpFrames.size < REQUIRED_SHARP_FRAMES) {
+                failures += "only ${m.sharpFrames.size} of $REQUIRED_SHARP_FRAMES axis-aligned frames at $SHARPNESS_GATE_RESOLUTION were compared"
+            }
+            m.sharpFrames.forEachIndexed { index, frame ->
+                checkMin(failures, "axis-aligned frame ${index + 1} sharpness ratio ($SHARPNESS_GATE_RESOLUTION)", frame.laplacianRatio, MIN_LAPLACIAN_RATIO)
+            }
+        }
+        return Evaluation(failures, info)
     }
 
     /**

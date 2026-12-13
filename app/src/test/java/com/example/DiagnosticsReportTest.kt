@@ -37,11 +37,19 @@ class DiagnosticsReportTest {
 
     private fun goodFrame(t: Double) = FrameEntry(t, FrameMetrics(0.2, 2.0, 1.0, 1.0, 1.0), "p.png")
 
+    private fun sharpFrame(t: Double, sharp: Double = 1.0) =
+        FrameEntry(t, FrameMetrics(0.2, 2.0, sharp, 1.0, 1.0), "s.png", gatesSharpness = true)
+
+    private fun goodSharp(sharp: Double = 1.0) = DiagnosticsReport.SharpResult(
+        null, null, false, listOf(0.6, 1.2, 2.0, 2.6).map { sharpFrame(it, sharp) }
+    )
+
     private fun parity(
         canvasError: String? = null,
         glesError: String? = null,
-        frames: List<FrameEntry> = listOf(0.6, 1.2, 2.0, 2.6).map { goodFrame(it) }
-    ) = ParityResult(canvasError, glesError, 3.0, 3.02, frames)
+        frames: List<FrameEntry> = listOf(0.6, 1.2, 2.0, 2.6).map { goodFrame(it) },
+        sharp: DiagnosticsReport.SharpResult? = goodSharp()
+    ) = ParityResult(canvasError, glesError, 3.0, 3.02, frames, sharp)
 
     private fun report(cells: List<AudioCell>, p: ParityResult?, complete: Boolean = true) =
         Report("2026-11-22 10:00:00", 61.5, "1.0 (1)", "Test Phone", "UNKNOWN", cells, p, listOf("a note"), complete)
@@ -93,6 +101,46 @@ class DiagnosticsReportTest {
         val v = DiagnosticsReport.verdict(allCells(), p)
         assertEquals("FAIL", v.word)
         assertTrue(v.failures[0].startsWith("frame 3 offset"))
+    }
+
+    @Test
+    fun tiltedSharpnessIsInformationAndTheAxisAlignedFramesGate() {
+        val tilted = listOf(0.6, 1.2, 2.0, 2.6).map { FrameEntry(it, FrameMetrics(0.1, 1.0, 0.61, 1.1, 1.0), null) }
+        val ok = DiagnosticsReport.verdict(allCells(), parity(frames = tilted))
+        assertEquals(ok.failures.joinToString(), "PASS", ok.word)
+        assertTrue(ok.info.any { it.contains("tilted-text sharpness ratio 0.6100") })
+        val blurry = DiagnosticsReport.verdict(allCells(), parity(sharp = goodSharp(sharp = 0.61)))
+        assertEquals("FAIL", blurry.word)
+        assertTrue(blurry.failures[0], blurry.failures[0].startsWith("axis-aligned frame 1 sharpness ratio (720p)"))
+    }
+
+    @Test
+    fun theSharpnessPairHasThreeEndings() {
+        // GLES refuses 720p: the gate only informs.
+        val refused = DiagnosticsReport.SharpResult(null, "PROBE_SIZE: the video encoder does not support 720x1280", true, emptyList())
+        val v1 = DiagnosticsReport.verdict(allCells(), parity(sharp = refused))
+        assertEquals(v1.failures.joinToString(), "PASS", v1.word)
+        assertTrue(v1.info.any { it.startsWith("sharpness gate not run") })
+        // The Canvas 720p reference failed: GLES was not judged.
+        val noCanvas = DiagnosticsReport.SharpResult("timed out", null, false, emptyList())
+        val v2 = DiagnosticsReport.verdict(allCells(), parity(sharp = noCanvas))
+        assertEquals("INCONCLUSIVE", v2.word)
+        assertTrue(v2.inconclusive, v2.inconclusive!!.contains("720p reference export failed"))
+        // GLES failed at 720p for a reason that is not the size: that is GLES's failure.
+        val broken = DiagnosticsReport.SharpResult(null, "INIT: eglCreateContext failed", false, emptyList())
+        val v3 = DiagnosticsReport.verdict(allCells(), parity(sharp = broken))
+        assertEquals("FAIL", v3.word)
+        assertTrue(v3.failures[0], v3.failures[0].contains("axis-aligned fixture at 720p: INIT: eglCreateContext failed"))
+        // No sharpness pair at all is a missing measurement, not a pass.
+        assertEquals("FAIL", DiagnosticsReport.verdict(allCells(), parity(sharp = null)).word)
+    }
+
+    @Test
+    fun theSummaryShowsTheAxisAlignedFramesAndTheNewThreshold() {
+        val text = DiagnosticsReport.summary(report(allCells(), parity()))
+        assertTrue(text, text.contains("Axis-aligned text at 720p (this is what gates sharpness)"))
+        assertTrue(text, text.contains("sharpness ratio (axis-aligned text at 720p) >= 0.90"))
+        assertTrue(text, text.contains("tilted-text sharpness"))
     }
 
     @Test

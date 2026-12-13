@@ -59,6 +59,12 @@ object ExportBackendPlan {
         /** The capability probe (encoder and EGL config) before anything is created. */
         PROBE,
 
+        /**
+         * The probe found an H.264 encoder but it cannot take this one size. That says nothing about other sizes,
+         * so it never becomes a verdict for the whole device (P0.1a).
+         */
+        PROBE_SIZE,
+
         /** Creating the encoder, the EGL context and surfaces, the shaders. */
         INIT,
 
@@ -101,22 +107,42 @@ object ExportBackendPlan {
      */
     fun onGlesFailure(setting: String?, stage: Stage, reason: String): FailureDecision {
         val early = stage != Stage.LATER
+        // A size miss is this export's problem only: Canvas (or Retry with Canvas) for it, the verdict untouched.
+        val sizeOnly = stage == Stage.PROBE_SIZE
+        val blameGles = early && !sizeOnly
         return when (RendererSetting.normalize(setting)) {
             RendererSetting.CANVAS -> FailureDecision(false, false, false, "")
             RendererSetting.GLES -> FailureDecision(
                 runCanvasInstead = false,
-                recordIneligible = early,
+                recordIneligible = blameGles,
                 offerRetryWithCanvas = true,
-                message = "GLES export failed: $reason"
+                message = if (sizeOnly) "GLES export failed: $reason. This size only: the GLES check for this phone is unchanged."
+                else "GLES export failed: $reason"
             )
             else -> FailureDecision(
                 runCanvasInstead = true,
-                recordIneligible = early,
+                recordIneligible = blameGles,
                 offerRetryWithCanvas = false,
-                message = if (early) "GLES failed: $reason; exported with Canvas."
-                else "GLES failed part-way: $reason; exported with Canvas instead."
+                message = when {
+                    sizeOnly -> "GLES cannot export this size ($reason); exported with Canvas this time."
+                    early -> "GLES failed: $reason; exported with Canvas."
+                    else -> "GLES failed part-way: $reason; exported with Canvas instead."
+                }
             )
         }
+    }
+
+    /** What the capability probe found for one project's sizes: [problem] null means the encoder accepts them. */
+    data class ProbeResult(val problem: String?, val sizeMiss: Boolean)
+
+    /**
+     * The "Size probe" line under Re-run GLES check (P0.1b). It is information: it never changes the stored verdict,
+     * which comes from the 360p quick check alone, so it no longer depends on which project is open.
+     */
+    fun sizeProbeLine(label: String, p: ProbeResult): String = when {
+        p.problem == null -> "Size probe ($label): the video encoder accepts this size."
+        p.sizeMiss -> "Size probe ($label): ${p.problem}. GLES exports at this size use Canvas; this does not change the GLES check below."
+        else -> "Size probe ($label): ${p.problem}. The GLES check below decides the verdict."
     }
 
     /** A reason when the probe found GLES export impossible here; null when it can proceed (or the probe could not tell). */
@@ -157,6 +183,20 @@ object EncoderPlan {
     /** A reason when the encoder cannot take this size at all; null when it can, or did not say. */
     fun sizeProblem(width: Int, height: Int, supported: Boolean?): String? =
         if (supported == false) "the video encoder does not support ${width}x$height" else null
+
+    /**
+     * One encoder's line for the "no encoder" and "does not support WxH" errors (P0.1d): its name, surface input, the
+     * width and height ranges it reports, and `isSizeSupported` for WxH and for HxW. Facts only; no fallback is guessed.
+     */
+    fun describeEncoder(
+        name: String, surfaceInput: Boolean?, widths: IntRange?, heights: IntRange?,
+        width: Int, height: Int, widthByHeight: Boolean?, heightByWidth: Boolean?
+    ): String {
+        fun yn(b: Boolean?) = when (b) { true -> "yes"; false -> "no"; null -> "unknown" }
+        fun range(r: IntRange?) = if (r == null) "unknown" else "${r.first}..${r.last}"
+        return "$name surface input ${yn(surfaceInput)}, widths ${range(widths)}, heights ${range(heights)}, " +
+            "${width}x$height ${yn(widthByHeight)}, ${height}x$width ${yn(heightByWidth)}"
+    }
 
     /** Highest bitrate accepted from the settings, in Mbit/s (keeps `bps` inside an Int). */
     const val MAX_MBPS = 200

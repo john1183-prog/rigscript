@@ -185,6 +185,9 @@ object DiagnosticsFixtures {
     /** The visual script ends at 2.0 s, so the export is 3.0 s long (no audio in the visual fixture). */
     const val VISUAL_SCRIPT_END_SEC = 2.0
 
+    /** The export size of the axis-aligned sharpness frames; see [GlesAcceptance.SHARPNESS_GATE_RESOLUTION]. */
+    const val SHARP_RESOLUTION = GlesAcceptance.SHARPNESS_GATE_RESOLUTION
+
     /** The text colour of the visual fixture (0xFFFFD500, yellow), which no other part of the frame uses. */
     const val VISUAL_TEXT_COLOR = 4294956288L
 
@@ -196,7 +199,7 @@ object DiagnosticsFixtures {
      * Mountains are the diagonal filled polygons the edge fringe (R3) is about; the text is the text-raster case
      * (R2, R5); the caption exercises the wrapped box.
      */
-    fun visualScriptJson(): String =
+    fun visualScriptJson(rotationDeg: Double = 12.0): String =
         "{\"version\":\"1.0\",\"events\":[" +
             "{\"timeSec\":0.0,\"pose\":\"explain\",\"duration\":0.3,\"sceneShape\":\"mountains\"," +
             "\"sceneAtmosphere\":\"none\",\"skyColor\":4286204714,\"groundColor\":4281228858,\"horizonY\":0.68," +
@@ -206,16 +209,19 @@ object DiagnosticsFixtures {
             "]," +
             "\"overlayLayers\":[" +
             "{\"id\":\"diag_text\",\"type\":\"text\",\"text\":\"PARITY\",\"x\":0.5,\"y\":0.2,\"fontSize\":0.09," +
-            "\"color\":$VISUAL_TEXT_COLOR,\"rotationDeg\":12.0,\"scale\":1.3,\"startSec\":0.0,\"endSec\":3.0," +
+            "\"color\":$VISUAL_TEXT_COLOR,\"rotationDeg\":$rotationDeg,\"scale\":1.3,\"startSec\":0.0,\"endSec\":3.0," +
             "\"enterStyle\":\"none\",\"exitStyle\":\"none\"}" +
             "]}"
+
+    /** The same frame with the text axis-aligned (not tilted): what the sharpness gate measures at 720p (P0.1c). */
+    fun axisVisualScriptJson(): String = visualScriptJson(rotationDeg = 0.0)
 
     // ------------------------------------------------------------------------------------------------ projects
 
     /** Names of the settings the self-test varies: only the renderer. 360p, 30 fps, a low bitrate, audio embedded. */
-    private fun exportSettings(renderer: String): ExportSettings = ExportSettings(
+    private fun exportSettings(renderer: String, resolution: String = "360p"): ExportSettings = ExportSettings(
         aspectRatio = "9:16",
-        resolution = "360p",
+        resolution = resolution,
         fps = 30,
         bitrateMbps = 2,
         embedAudio = true,
@@ -253,11 +259,11 @@ object DiagnosticsFixtures {
     }
 
     /** The project of the parity frames: no audio, the visual script, the given renderer. */
-    fun visualProject(script: AnimScript, renderer: String): ProjectDef = ProjectDef(
-        id = "diag_visual_$renderer",
-        projectName = "diag_visual_${renderer.lowercase()}",
+    fun visualProject(script: AnimScript, renderer: String, resolution: String = "360p", name: String = "visual"): ProjectDef = ProjectDef(
+        id = "diag_${name}_$renderer",
+        projectName = "diag_${name}_${renderer.lowercase()}",
         script = script,
-        exportSettings = exportSettings(renderer),
+        exportSettings = exportSettings(renderer, resolution),
         lastModifiedMs = 0L
     )
 }

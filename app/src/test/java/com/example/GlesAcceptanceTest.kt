@@ -33,13 +33,17 @@ class GlesAcceptanceTest {
         sfxOutside = 0.0
     )
 
-    private fun good(frames: List<FrameMetrics> = List(4) { frame() }) = CheckMetrics(
+    private fun good(
+        frames: List<FrameMetrics> = List(4) { frame() },
+        sharp: List<FrameMetrics> = List(4) { frame() }
+    ) = CheckMetrics(
         glesFailure = null,
         mixOnGles = audio(GlesAcceptance.ALL_SOURCES),
         sfxOnlyOnGles = audio(setOf(Source.SFX)),
         canvasDurationSec = 6.0,
         glesDurationSec = 6.02,
-        frames = frames
+        frames = frames,
+        sharpFrames = sharp
     )
 
     private fun framesWith(index: Int, f: FrameMetrics) = List(4) { if (it == index) f else frame() }
@@ -71,10 +75,39 @@ class GlesAcceptanceTest {
         assertFalse(passes(frame(offset = 0.7501)))
         assertTrue(passes(frame(diff = GlesAcceptance.MAX_MEAN_ABS_DIFF)))
         assertFalse(passes(frame(diff = 6.0001)))
-        assertTrue(passes(frame(sharp = GlesAcceptance.MIN_LAPLACIAN_RATIO)))
-        assertFalse(passes(frame(sharp = 0.8999)))
         assertTrue(passes(frame(aa = GlesAcceptance.MIN_EDGE_AA_RATIO)))
         assertFalse(passes(frame(aa = 0.8499)))
+        // Sharpness gates on the axis-aligned frames only, and inclusively.
+        fun sharpPasses(f: FrameMetrics) = GlesAcceptance.evaluate(good(sharp = List(4) { i -> if (i == 1) f else frame() })).pass
+        assertTrue(sharpPasses(frame(sharp = GlesAcceptance.MIN_LAPLACIAN_RATIO)))
+        assertFalse(sharpPasses(frame(sharp = 0.8999)))
+    }
+
+    @Test
+    fun tiltedTextSharpnessAt360pIsInformationOnly() {
+        // The device pass of 11 Dec 2026 measured 0.61 on tilted text at 360p; that must not block GLES.
+        val e = GlesAcceptance.evaluate(good(frames = List(4) { frame(sharp = 0.61) }))
+        assertTrue(e.failures.joinToString(), e.pass)
+        assertEquals(4, e.info.size)
+        assertTrue(e.info[0], e.info[0].contains("tilted-text sharpness ratio 0.6100 at 360p (information"))
+    }
+
+    @Test
+    fun axisAlignedTextAt720pGatesSharpnessAndNamesTheFrame() {
+        val e = GlesAcceptance.evaluate(good(sharp = List(4) { if (it == 2) frame(sharp = 0.61) else frame() }))
+        assertFalse(e.pass)
+        assertEquals(1, e.failures.size)
+        assertTrue(e.failures[0], e.failures[0].startsWith("axis-aligned frame 3 sharpness ratio (720p) 0.6100 < 0.9000"))
+    }
+
+    @Test
+    fun missingAxisAlignedFramesFailUnlessTheSizeWasRefused() {
+        val none = GlesAcceptance.evaluate(good(sharp = emptyList()))
+        assertFalse(none.pass)
+        assertTrue(none.failures[0], none.failures[0].contains("only 0 of 4 axis-aligned frames at 720p"))
+        val refused = GlesAcceptance.evaluate(good(sharp = emptyList()).copy(sharpSkipped = "GLES cannot export 720p here (x)"))
+        assertTrue(refused.failures.joinToString(), refused.pass)
+        assertTrue(refused.info.any { it.startsWith("sharpness gate not run: GLES cannot export 720p") })
     }
 
     @Test
@@ -90,21 +123,24 @@ class GlesAcceptanceTest {
 
     @Test
     fun everyFrameIsCheckedNotJustTheFirst() {
-        val frames = listOf(frame(), frame(), frame(sharp = 0.5), frame(aa = 0.5))
+        val frames = listOf(frame(), frame(), frame(offset = 1.5), frame(aa = 0.5))
         val e = GlesAcceptance.evaluate(good(frames))
         assertEquals(2, e.failures.size)
-        assertTrue(e.failures[0].startsWith("frame 3 sharpness"))
+        assertTrue(e.failures[0].startsWith("frame 3 offset"))
         assertTrue(e.failures[1].startsWith("frame 4 anti-aliasing"))
     }
 
     @Test
     fun aNumberThatCouldNotBeMeasuredNeverPasses() {
         val nan = Double.NaN
-        for (bad in listOf(frame(offset = nan), frame(diff = nan), frame(sharp = nan), frame(aa = nan))) {
+        for (bad in listOf(frame(offset = nan), frame(diff = nan), frame(aa = nan))) {
             val e = GlesAcceptance.evaluate(good(framesWith(0, bad)))
             assertFalse(e.pass)
             assertTrue(e.failures.joinToString(), e.failures.all { it.contains("not measurable") })
         }
+        val sharpNaN = GlesAcceptance.evaluate(good(sharp = framesWith(0, frame(sharp = nan))))
+        assertFalse(sharpNaN.pass)
+        assertTrue(sharpNaN.failures.joinToString(), sharpNaN.failures.all { it.contains("not measurable") })
     }
 
     @Test

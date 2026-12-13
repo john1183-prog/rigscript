@@ -342,15 +342,15 @@ object GlesExporter {
      * for them, else the reason (one line). Creates nothing. This is what "Re-run GLES check" runs until WP1.6 adds
      * the full on-device check.
      */
-    fun probe(settings: ExportSettings): String? = try {
+    fun probe(settings: ExportSettings): ExportBackendPlan.ProbeResult = try {
         val fps = settings.fps.coerceAtLeast(1)
         val aspects = if (settings.dualAspectExport) listOf("9:16", "16:9") else listOf(settings.aspectRatio)
         for (aspect in aspects) planTarget(settings, aspect, fps)
-        null
+        ExportBackendPlan.ProbeResult(null, false)
     } catch (e: GlesExportException) {
-        e.reason
+        ExportBackendPlan.ProbeResult(e.reason, e.stage == ExportBackendPlan.Stage.PROBE_SIZE)
     } catch (e: Throwable) {
-        ExportAudioPlan.reasonOf(e)
+        ExportBackendPlan.ProbeResult(ExportAudioPlan.reasonOf(e), false)
     }
 
     /** Runs [block]; anything it throws (except cancellation) becomes a [GlesExportException] for [stage]. */
@@ -368,8 +368,16 @@ object GlesExporter {
         else "found: " + encoders.joinToString("; ") { info ->
             val caps = info.getCapabilitiesForType(MIME)
             val surface = caps.colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            val size = runCatching { caps.videoCapabilities?.isSizeSupported(w, h) }.getOrNull()
-            "${info.name} surface input ${if (surface) "yes" else "no"}, ${w}x$h ${when (size) { true -> "yes"; false -> "no"; null -> "unknown" }}"
+            val video = caps.videoCapabilities
+            EncoderPlan.describeEncoder(
+                name = info.name,
+                surfaceInput = surface,
+                widths = runCatching { video?.supportedWidths?.let { it.lower..it.upper } }.getOrNull(),
+                heights = runCatching { video?.supportedHeights?.let { it.lower..it.upper } }.getOrNull(),
+                width = w, height = h,
+                widthByHeight = runCatching { video?.isSizeSupported(w, h) }.getOrNull(),
+                heightByWidth = runCatching { video?.isSizeSupported(h, w) }.getOrNull()
+            )
         }
     }.getOrDefault("could not list the encoders")
 
@@ -429,7 +437,7 @@ object GlesExporter {
         val w = aligned.size.width
         val h = aligned.size.height
         EncoderPlan.sizeProblem(w, h, runCatching { video?.isSizeSupported(w, h) }.getOrNull())
-            ?.let { throw GlesExportException(ExportBackendPlan.Stage.PROBE, it) }
+            ?.let { throw GlesExportException(ExportBackendPlan.Stage.PROBE_SIZE, "$it (${describeAvcEncoders(codecList, w, h)})") }
 
         val range = runCatching { video?.bitrateRange }.getOrNull()
         val bitrate = EncoderPlan.bitrate(settings.bitrateMbps, range?.lower, range?.upper)

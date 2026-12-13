@@ -382,7 +382,9 @@ class DiagnosticsDspTest {
                 sfxOnlyOnGles = cleanAudio(setOf(GlesAcceptance.Source.SFX)),
                 canvasDurationSec = 6.0,
                 glesDurationSec = 6.0,
-                frames = frames
+                frames = frames,
+                // The same scene stands in for the axis-aligned 720p frames, where sharpness is gated (P0.1c).
+                sharpFrames = frames
             )
         )
     }

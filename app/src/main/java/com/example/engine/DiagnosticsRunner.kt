@@ -93,7 +93,7 @@ object DiagnosticsRunner {
         "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.FINGERPRINT}"
 
     /** One finished export, or why there is none. */
-    class Exported(val path: String?, val error: String?, val elapsedMs: Long, val warnings: List<String>)
+    class Exported(val path: String?, val error: String?, val elapsedMs: Long, val warnings: List<String>, val sizeMiss: Boolean = false)
 
     /** Exports [project] on [backend] into [dir]. Never throws except for cancellation. */
     suspend fun exportFile(
@@ -128,7 +128,7 @@ object DiagnosticsRunner {
             throw e
         } catch (e: GlesExporter.GlesExportException) {
             Log.w(TAG, "GLES export failed at ${e.stage}: ${e.reason}", e)
-            Exported(null, "${e.stage}: ${e.reason}", since(), emptyList())
+            Exported(null, "${e.stage}: ${e.reason}", since(), emptyList(), sizeMiss = e.stage == ExportBackendPlan.Stage.PROBE_SIZE)
         } catch (e: Throwable) {
             Log.w(TAG, "Export failed on $backend", e)
             Exported(null, e.message ?: e.javaClass.simpleName, since(), emptyList())
@@ -172,20 +172,25 @@ object DiagnosticsRunner {
         val glesDurationSec: Double
     )
 
-    /** Exports the visual fixture on Canvas, then on GLES (skipped when Canvas failed: there is nothing to compare to). */
-    suspend fun exportVisualPair(context: Context, dir: File): VisualPair {
-        val script = decode(DiagnosticsFixtures.visualScriptJson())
+    /**
+     * Exports the visual fixture on Canvas, then on GLES (skipped when Canvas failed: there is nothing to compare to).
+     * [sharp] false: tilted text at 360p. True: the same frame with axis-aligned text at 720p, for the sharpness gate.
+     */
+    suspend fun exportVisualPair(context: Context, dir: File, sharp: Boolean = false): VisualPair {
+        val script = decode(if (sharp) DiagnosticsFixtures.axisVisualScriptJson() else DiagnosticsFixtures.visualScriptJson())
         val keyframes = compile(script)
-        val canvas = exportFile(context, DiagnosticsFixtures.visualProject(script, "CANVAS"), keyframes, Backend.CANVAS, dir)
+        val resolution = if (sharp) DiagnosticsFixtures.SHARP_RESOLUTION else "360p"
+        val name = if (sharp) "sharp" else "visual"
+        val canvas = exportFile(context, DiagnosticsFixtures.visualProject(script, "CANVAS", resolution, name), keyframes, Backend.CANVAS, dir)
         if (canvas.path == null) return VisualPair(canvas, null, Double.NaN, Double.NaN)
-        val gles = exportFile(context, DiagnosticsFixtures.visualProject(script, "GLES"), keyframes, Backend.GLES, dir)
+        val gles = exportFile(context, DiagnosticsFixtures.visualProject(script, "GLES", resolution, name), keyframes, Backend.GLES, dir)
         val canvasSec = withContext(Dispatchers.Default) { DiagnosticsMedia.containerDurationSec(canvas.path) }
         val glesSec = gles.path?.let { p -> withContext(Dispatchers.Default) { DiagnosticsMedia.containerDurationSec(p) } } ?: Double.NaN
         return VisualPair(canvas, gles, canvasSec, glesSec)
     }
 
     /** Compares the frames of a [VisualPair]; [pngDir] non-null also writes one side-by-side PNG per frame. */
-    suspend fun compareVisualPair(pair: VisualPair, pngDir: File?): ParityResult {
+    suspend fun compareVisualPair(pair: VisualPair, pngDir: File?, sharp: Boolean = false): ParityResult {
         val canvasPath = pair.canvas.path
         val glesPath = pair.gles?.path
         if (canvasPath == null || glesPath == null) {
@@ -195,8 +200,8 @@ object DiagnosticsRunner {
         return withContext(Dispatchers.Default) {
             currentCoroutineContext().ensureActive()
             val metrics = DiagnosticsMedia.compareVisual(canvasPath, glesPath, times)
-            val pngNames = if (pngDir != null) savePairPngs(canvasPath, glesPath, times, pngDir) else List(times.size) { null }
-            val frames = times.indices.map { FrameEntry(times[it], metrics[it], pngNames[it]) }
+            val pngNames = if (pngDir != null) savePairPngs(canvasPath, glesPath, times, pngDir, if (sharp) "diag_sharp" else "diag_parity") else List(times.size) { null }
+            val frames = times.indices.map { FrameEntry(times[it], metrics[it], pngNames[it], gatesSharpness = sharp) }
             ParityResult(null, null, pair.canvasDurationSec, pair.glesDurationSec, frames)
         }
     }
@@ -204,12 +209,12 @@ object DiagnosticsRunner {
     // ------------------------------------------------------------------------------------------------ PNGs
 
     /** Canvas on the left, GLES on the right, one PNG per sampled time. Returns the file names (null where none). */
-    private fun savePairPngs(canvasPath: String, glesPath: String, times: List<Double>, dir: File): List<String?> {
+    private fun savePairPngs(canvasPath: String, glesPath: String, times: List<Double>, dir: File, prefix: String): List<String?> {
         dir.mkdirs()
         val canvasFrames = DiagnosticsMedia.extractFrames(canvasPath, times)
         val glesFrames = DiagnosticsMedia.extractFrames(glesPath, times)
         return times.indices.map { i ->
-            val name = "diag_parity_${i + 1}_${(times[i] * 10).toInt()}.png"
+            val name = "${prefix}_${i + 1}_${(times[i] * 10).toInt()}.png"
             if (saveSideBySide(canvasFrames[i], glesFrames[i], File(dir, name))) name else null
         }
     }
@@ -230,6 +235,16 @@ object DiagnosticsRunner {
             Log.w(TAG, "PNG not written: ${e.message}")
             false
         }
+    }
+
+    /**
+     * The sharpness frames (P0.1c): the axis-aligned fixture at [DiagnosticsFixtures.SHARP_RESOLUTION] on Canvas and on
+     * GLES. A GLES size miss is recorded as such (the gate then only informs); any other failure is carried in the result.
+     */
+    suspend fun measureSharpness(context: Context, dir: File, pngDir: File?): DiagnosticsReport.SharpResult {
+        val pair = exportVisualPair(context, dir, sharp = true)
+        val r = compareVisualPair(pair, pngDir, sharp = true)
+        return DiagnosticsReport.SharpResult(r.canvasError, r.glesError, pair.gles?.sizeMiss == true, r.frames)
     }
 
     // ------------------------------------------------------------------------------------------------ report files
@@ -281,7 +296,11 @@ object DiagnosticsRunner {
             onLine("Parity frames: exporting the visual fixture on Canvas and GLES")
             val pair = exportVisualPair(app, dir)
             onLine("Parity frames: comparing")
-            val parity = compareVisualPair(pair, reportDir(app))
+            val tilted = compareVisualPair(pair, reportDir(app))
+            val parity = if (tilted.canvasError == null && tilted.glesError == null) {
+                onLine("Sharpness frames: axis-aligned text at ${DiagnosticsFixtures.SHARP_RESOLUTION}, Canvas then GLES")
+                tilted.withSharp(measureSharpness(app, dir, reportDir(app)))
+            } else tilted
             val where = writeReport(app, report(parity, complete = true))
             if (where == null) notes += "The report files could not be written; the summary below is all there is."
             return Outcome(DiagnosticsReport.summary(report(parity, complete = true)), where)
@@ -357,7 +376,11 @@ object DiagnosticsRunner {
                     "GLES was not judged and the stored verdict is unchanged.")
             }
             onLine("Comparing frames")
-            val parity = compareVisualPair(pair, null)
+            val tilted = compareVisualPair(pair, null)
+            val parity = if (tilted.canvasError == null && tilted.glesError == null) {
+                onLine("Sharpness frames: axis-aligned text at ${DiagnosticsFixtures.SHARP_RESOLUTION}")
+                tilted.withSharp(measureSharpness(app, dir, null))
+            } else tilted
 
             val cells = ArrayList<AudioCell>()
             if (parity.glesError == null) {
@@ -376,7 +399,8 @@ object DiagnosticsRunner {
                 "GLES check PASSED in ${seconds()} s. Auto now uses GLES on this phone."
             } else {
                 "GLES check FAILED in ${seconds()} s: ${evaluation.summary()}. Auto keeps using Canvas.\n" +
-                    evaluation.failures.joinToString("\n") { "- $it" }
+                    evaluation.failures.joinToString("\n") { "- $it" } +
+                    evaluation.info.joinToString("") { "\n(info) $it" }
             }
             Log.i(TAG, text)
             return QuickOutcome(state, text)

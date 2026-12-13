@@ -105,9 +105,53 @@ class ExportBackendPlanTest {
             val d = ExportBackendPlan.onGlesFailure("GLES", stage, "shader compile failed")
             assertFalse("stage $stage", d.runCanvasInstead)
             assertTrue("stage $stage", d.offerRetryWithCanvas)
-            assertEquals("stage $stage", stage != Stage.LATER, d.recordIneligible)
-            assertEquals("GLES export failed: shader compile failed", d.message)
+            assertEquals("stage $stage", stage != Stage.LATER && stage != Stage.PROBE_SIZE, d.recordIneligible)
+            if (stage == Stage.PROBE_SIZE) assertTrue(d.message.startsWith("GLES export failed: shader compile failed."))
+            else assertEquals("GLES export failed: shader compile failed", d.message)
         }
+    }
+
+    @Test
+    fun aSizeMissIsNeverADeviceVerdict() {
+        val reason = "the video encoder does not support 1088x1920 (found: c2.x.avc.encoder surface input yes)"
+        val auto = ExportBackendPlan.onGlesFailure("AUTO", Stage.PROBE_SIZE, reason)
+        assertTrue(auto.runCanvasInstead)
+        assertFalse(auto.recordIneligible)
+        assertFalse(auto.offerRetryWithCanvas)
+        assertTrue(auto.message, auto.message.startsWith("GLES cannot export this size ("))
+        assertTrue(auto.message, auto.message.contains("exported with Canvas this time"))
+        val forced = ExportBackendPlan.onGlesFailure("GLES", Stage.PROBE_SIZE, reason)
+        assertFalse(forced.runCanvasInstead)
+        assertFalse(forced.recordIneligible)
+        assertTrue(forced.offerRetryWithCanvas)
+        assertTrue(forced.message, forced.message.contains("the GLES check for this phone is unchanged"))
+        // Any other early failure still blames GLES (unchanged).
+        assertTrue(ExportBackendPlan.onGlesFailure("AUTO", Stage.PROBE, "no H.264 encoder with surface input").recordIneligible)
+    }
+
+    @Test
+    fun theSizeProbeLineIsInformationInAllThreeCases() {
+        val ok = ExportBackendPlan.sizeProbeLine("1080p 9:16", ExportBackendPlan.ProbeResult(null, false))
+        assertEquals("Size probe (1080p 9:16): the video encoder accepts this size.", ok)
+        val miss = ExportBackendPlan.sizeProbeLine("1080p 9:16", ExportBackendPlan.ProbeResult("the video encoder does not support 1088x1920 (x)", true))
+        assertTrue(miss, miss.startsWith("Size probe (1080p 9:16): the video encoder does not support 1088x1920"))
+        assertTrue(miss, miss.contains("use Canvas") && miss.contains("does not change the GLES check"))
+        val other = ExportBackendPlan.sizeProbeLine("720p 9:16", ExportBackendPlan.ProbeResult("no H.264 encoder with surface input", false))
+        assertTrue(other, other.contains("The GLES check below decides the verdict."))
+    }
+
+    @Test
+    fun anEncoderIsDescribedWithRangesAndBothOrientations() {
+        val text = EncoderPlan.describeEncoder(
+            name = "c2.test.avc.encoder", surfaceInput = true, widths = 64..4096, heights = 64..2160,
+            width = 1088, height = 1920, widthByHeight = false, heightByWidth = true
+        )
+        assertEquals(
+            "c2.test.avc.encoder surface input yes, widths 64..4096, heights 64..2160, 1088x1920 no, 1920x1088 yes",
+            text
+        )
+        val unknown = EncoderPlan.describeEncoder("e", null, null, null, 720, 1280, null, null)
+        assertEquals("e surface input unknown, widths unknown, heights unknown, 720x1280 unknown, 1280x720 unknown", unknown)
     }
 
     @Test

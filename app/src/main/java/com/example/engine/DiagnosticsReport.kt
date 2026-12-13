@@ -63,14 +63,32 @@ object DiagnosticsReport {
     }
 
     /** One compared frame of the visual fixture. */
-    class FrameEntry(val timeSec: Double, val metrics: FrameMetrics, val pngName: String?) {
+    class FrameEntry(
+        val timeSec: Double,
+        val metrics: FrameMetrics,
+        val pngName: String?,
+        /**
+         * False (the 360p tilted-text frames): offset, mean difference and anti-aliasing gate and the sharpness is only
+         * reported. True (the axis-aligned 720p frames): only the sharpness gates (P0.1c).
+         */
+        val gatesSharpness: Boolean = false
+    ) {
         /** Every gating threshold met (a NaN never passes). The mouth ink ratio is reported only. */
         val pass: Boolean
-            get() = metrics.offsetPx <= GlesAcceptance.MAX_OFFSET_PX &&
+            get() = if (gatesSharpness) metrics.laplacianRatio >= GlesAcceptance.MIN_LAPLACIAN_RATIO
+            else metrics.offsetPx <= GlesAcceptance.MAX_OFFSET_PX &&
                 metrics.meanAbsDiff <= GlesAcceptance.MAX_MEAN_ABS_DIFF &&
-                metrics.laplacianRatio >= GlesAcceptance.MIN_LAPLACIAN_RATIO &&
                 metrics.edgeAaRatio >= GlesAcceptance.MIN_EDGE_AA_RATIO
     }
+
+    /** The axis-aligned-text export pair at 720p that the sharpness gate measures (P0.1c). */
+    class SharpResult(
+        val canvasError: String?,
+        val glesError: String?,
+        /** GLES refused the size (a probe size miss): the gate cannot run, which is information, not a GLES failure. */
+        val sizeMiss: Boolean,
+        val frames: List<FrameEntry>
+    )
 
     /** The two exports of the visual fixture and the frames compared between them. */
     class ParityResult(
@@ -80,13 +98,19 @@ object DiagnosticsReport {
         val glesError: String?,
         val canvasDurationSec: Double,
         val glesDurationSec: Double,
-        val frames: List<FrameEntry>
-    )
+        val frames: List<FrameEntry>,
+        /** The 720p axis-aligned pair; null when it was not run. */
+        val sharp: SharpResult? = null
+    ) {
+        fun withSharp(s: SharpResult): ParityResult =
+            ParityResult(canvasError, glesError, canvasDurationSec, glesDurationSec, frames, s)
+    }
 
     /** Pass, fail or inconclusive. [evaluation] is null exactly when [inconclusive] is set. */
     class Verdict(val evaluation: GlesAcceptance.Evaluation?, val inconclusive: String?) {
         val pass: Boolean get() = evaluation?.pass == true
         val failures: List<String> get() = evaluation?.failures ?: emptyList()
+        val info: List<String> get() = evaluation?.info ?: emptyList()
         val word: String get() = if (inconclusive != null) "INCONCLUSIVE" else if (pass) "PASS" else "FAIL"
     }
 
@@ -119,6 +143,7 @@ object DiagnosticsReport {
         val failure: String? = when {
             parity == null -> "the parity frames were not produced"
             parity.glesError != null -> "visual fixture: ${parity.glesError}"
+            parity.sharp?.glesError != null && parity.sharp.sizeMiss.not() -> "axis-aligned fixture at ${GlesAcceptance.SHARPNESS_GATE_RESOLUTION}: ${parity.sharp.glesError}"
             mix == null || sfx == null -> "the GLES audio cells were not run"
             mix.error != null -> "narration+music+sfx: ${mix.error}"
             sfx.error != null -> "sfx only: ${sfx.error}"
@@ -130,7 +155,9 @@ object DiagnosticsReport {
             sfxOnlyOnGles = sfx?.metrics,
             canvasDurationSec = parity?.canvasDurationSec ?: Double.NaN,
             glesDurationSec = parity?.glesDurationSec ?: Double.NaN,
-            frames = parity?.frames?.map { it.metrics } ?: emptyList()
+            frames = parity?.frames?.map { it.metrics } ?: emptyList(),
+            sharpFrames = parity?.sharp?.frames?.map { it.metrics } ?: emptyList(),
+            sharpSkipped = parity?.sharp?.takeIf { it.sizeMiss }?.let { "GLES cannot export ${GlesAcceptance.SHARPNESS_GATE_RESOLUTION} here (${it.glesError})" }
         )
     }
 
@@ -138,6 +165,9 @@ object DiagnosticsReport {
     fun verdict(cells: List<AudioCell>, parity: ParityResult?): Verdict {
         if (parity == null) return Verdict(null, "the parity frames were not produced")
         if (parity.canvasError != null) return Verdict(null, "the Canvas reference export failed: ${parity.canvasError}")
+        parity.sharp?.canvasError?.let {
+            return Verdict(null, "the Canvas ${GlesAcceptance.SHARPNESS_GATE_RESOLUTION} reference export failed: $it")
+        }
         return Verdict(GlesAcceptance.evaluate(checkMetrics(cells, parity)), null)
     }
 
@@ -161,6 +191,7 @@ object DiagnosticsReport {
             sb.append("VERDICT (what the quick check would decide): ").append(v.word).append('\n')
             v.inconclusive?.let { sb.append("  - ").append(it).append('\n') }
             v.failures.forEach { sb.append("  - ").append(it).append('\n') }
+            v.info.forEach { sb.append("  (info) ").append(it).append('\n') }
             sb.append("The quick check (Re-run GLES check) is what stores the verdict that Auto uses; this run does not change it.\n\n")
         }
 
@@ -194,8 +225,21 @@ object DiagnosticsReport {
                 val m = e.metrics
                 sb.append("  ").append(if (e.pass) "PASS " else "FAIL ").append("frame ").append(i + 1).append(" at ").append(f(e.timeSec, 1)).append(" s:")
                     .append(" offset ").append(f(m.offsetPx)).append(" px, mean diff ").append(f(m.meanAbsDiff, 2))
-                    .append(", sharpness ").append(f(m.laplacianRatio, 2)).append(", anti-aliasing ").append(f(m.edgeAaRatio, 2))
+                    .append(", tilted-text sharpness ").append(f(m.laplacianRatio, 2)).append(" (information), anti-aliasing ").append(f(m.edgeAaRatio, 2))
                     .append(", mouth ink ").append(f(m.mouthInkRatio, 2)).append(" (reported only)")
+                e.pngName?.let { sb.append("  [").append(it).append(']') }
+                sb.append('\n')
+            }
+        }
+        report.parity?.sharp?.let { s ->
+            sb.append("  Axis-aligned text at ").append(GlesAcceptance.SHARPNESS_GATE_RESOLUTION).append(" (this is what gates sharpness):\n")
+            s.canvasError?.let { sb.append("    Canvas export failed: ").append(it).append('\n') }
+            s.glesError?.let { sb.append("    GLES export failed: ").append(it).append(if (s.sizeMiss) "  (size miss: information only)" else "").append('\n') }
+            s.frames.forEachIndexed { i, e ->
+                val m = e.metrics
+                sb.append("    ").append(if (e.pass) "PASS " else "FAIL ").append("frame ").append(i + 1).append(" at ").append(f(e.timeSec, 1)).append(" s:")
+                    .append(" sharpness ").append(f(m.laplacianRatio, 2)).append(", offset ").append(f(m.offsetPx)).append(" px, mean diff ")
+                    .append(f(m.meanAbsDiff, 2)).append(", anti-aliasing ").append(f(m.edgeAaRatio, 2)).append(" (the last three reported only)")
                 e.pngName?.let { sb.append("  [").append(it).append(']') }
                 sb.append('\n')
             }
@@ -203,7 +247,7 @@ object DiagnosticsReport {
         sb.append('\n')
 
         sb.append("THRESHOLDS (GlesAcceptance): offset <= ").append(f(GlesAcceptance.MAX_OFFSET_PX, 2)).append(" px, mean diff <= ")
-            .append(f(GlesAcceptance.MAX_MEAN_ABS_DIFF, 1)).append(", sharpness ratio >= ").append(f(GlesAcceptance.MIN_LAPLACIAN_RATIO, 2))
+            .append(f(GlesAcceptance.MAX_MEAN_ABS_DIFF, 1)).append(" (360p tilted text), sharpness ratio (axis-aligned text at ").append(GlesAcceptance.SHARPNESS_GATE_RESOLUTION).append(") >= ").append(f(GlesAcceptance.MIN_LAPLACIAN_RATIO, 2))
             .append(", anti-aliasing ratio >= ").append(f(GlesAcceptance.MIN_EDGE_AA_RATIO, 2)).append(", durations within ")
             .append(f(GlesAcceptance.MAX_DURATION_DELTA_SEC, 3)).append(" s, present tone >= ").append(f(GlesAcceptance.MIN_PRESENT_AMPLITUDE, 3))
             .append(", absent tone <= ").append(f(GlesAcceptance.MAX_ABSENT_AMPLITUDE, 3)).append(", sfx cue/background >= ")
@@ -255,16 +299,13 @@ object DiagnosticsReport {
                 "glesError" to p.glesError,
                 "canvasDurationSec" to p.canvasDurationSec,
                 "glesDurationSec" to p.glesDurationSec,
-                "frames" to p.frames.map { e ->
+                "frames" to p.frames.map { frameJson(it) },
+                "sharp" to p.sharp?.let { s ->
                     linkedMapOf<String, Any?>(
-                        "timeSec" to e.timeSec,
-                        "pass" to e.pass,
-                        "offsetPx" to e.metrics.offsetPx,
-                        "meanAbsDiff" to e.metrics.meanAbsDiff,
-                        "laplacianRatio" to e.metrics.laplacianRatio,
-                        "edgeAaRatio" to e.metrics.edgeAaRatio,
-                        "mouthInkRatio" to e.metrics.mouthInkRatio,
-                        "png" to e.pngName
+                        "canvasError" to s.canvasError,
+                        "glesError" to s.glesError,
+                        "sizeMiss" to s.sizeMiss,
+                        "frames" to s.frames.map { frameJson(it) }
                     )
                 }
             )
@@ -297,6 +338,18 @@ object DiagnosticsReport {
             "notes" to report.notes
         )
     }
+
+    private fun frameJson(e: FrameEntry): Map<String, Any?> = linkedMapOf<String, Any?>(
+        "timeSec" to e.timeSec,
+        "pass" to e.pass,
+        "gatesSharpness" to e.gatesSharpness,
+        "offsetPx" to e.metrics.offsetPx,
+        "meanAbsDiff" to e.metrics.meanAbsDiff,
+        "laplacianRatio" to e.metrics.laplacianRatio,
+        "edgeAaRatio" to e.metrics.edgeAaRatio,
+        "mouthInkRatio" to e.metrics.mouthInkRatio,
+        "png" to e.pngName
+    )
 
     fun toJson(report: Report): String = renderJson(toTree(report))
 

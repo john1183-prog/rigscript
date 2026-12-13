@@ -172,16 +172,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val settings = _activeProject.value?.exportSettings ?: ExportSettings()
         viewModelScope.launch {
             glesStore.reset()
-            val problem = withContext(Dispatchers.Default) { GlesExporter.probe(settings) }
-            if (problem != null) {
-                glesStore.record(GlesState.Ineligible(problem))
-                _glesCheckNote.value = "GLES is not possible on this device: $problem. Auto uses Canvas."
-                _glesState.value = glesStore.state()
-            } else {
-                _glesState.value = glesStore.state()
-                _glesCheckNote.value = "Running the GLES check (about half a minute)..."
-                runGlesCheck(getApplication<Application>())
-            }
+            // P0.1b: the size probe is information on its own line and never stored; the verdict always comes from
+            // the 360p quick check, so it does not depend on which project is open.
+            val probe = withContext(Dispatchers.Default) { GlesExporter.probe(settings) }
+            val label = "${settings.resolution} ${if (settings.dualAspectExport) "9:16 and 16:9" else settings.aspectRatio}"
+            val sizeLine = ExportBackendPlan.sizeProbeLine(label, probe)
+            _glesState.value = glesStore.state()
+            _glesCheckNote.value = sizeLine + "\nRunning the GLES check (about half a minute)..."
+            runGlesCheck(getApplication<Application>(), sizeLine)
         }
     }
 
@@ -270,12 +268,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * choose GLES. Shares the diagnostics lock, so it never runs together with a self-test, and a real export is refused
      * while it runs. Its result also goes to the note under "Re-run GLES check".
      */
-    fun runGlesCheck(context: Context) {
+    fun runGlesCheck(context: Context, sizeLine: String? = null) {
         val app = getApplication<Application>()
         launchDiagnostics(context, "GLES check", maxMinutes = 5) { onLine ->
             val result = DiagnosticsRunner.runQuickCheck(app, glesStore, onLine)
             _glesState.value = glesStore.state()
-            _glesCheckNote.value = result.summary
+            _glesCheckNote.value = if (sizeLine == null) result.summary else sizeLine + "\n" + result.summary
             DiagnosticsRunner.Outcome(result.summary, null)
         }
     }

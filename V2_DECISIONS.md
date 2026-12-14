@@ -3288,6 +3288,13 @@ approved by the person before implementing:**
   - Test: `CaptionBreaksTest` (pure, a fake measurer with rounded advances): same lines and text size at heights 360, 720, 1088 and 1920 and at 360x640, 720x1280 and 1088x1920, truncation at the same place, and a check that breaking per size does disagree for that measurer.
   - NOT device-tested: the StaticLayout glue and the real breaks (checklist step 67). The text size, box and position formulas are unchanged; only where the lines break can move.
 
+- **P0.5 — Repair prompt that a fresh chat can answer (Tier B). One golden line changes (I1').**
+
+  - (a) `ScriptValidator.undefinedMarkerHint`: the hint for `marker "x" is not defined` names the nearest defined marker with its time ("Did you mean @wave, 3.0 s?", `NearestName.closest`: case-insensitive edit distance within max(2, half the name), ties by distance then name); with none close it lists up to six defined markers by time; with no markers it names the missing one. The warning message is unchanged.
+  - (b) The unknown-pose warning keeps its old text and appends, per unknown id, where it is used (`events[i]` and its time, five at most) and the nearest built-in id or "no close built-in id". Golden `07_edge_cases.txt` line 4 is the only golden line that moved, by exactly that appended text. Known limit: `i` counts the events kept after marker drops, so it can differ from the position in the JSON after a dropped event; the time is given for that reason.
+  - (c) `ValidationReport.toRepairPrompt(scriptText, maxScriptBytes = 20 KB)` appends a fenced JSON block; over the limit (UTF-8 bytes) a one-line note says it was left out; `toRepairPrompt()` is unchanged. The editor's "Copy repair prompt" now includes the script and a small "no script" button copies the prompt alone (minimal UI; a redesign will replace it).
+  - Tests: `RepairHintsTest` (markers {"wave":3.0} with "@wavee"; pose "waveee"; the limit and the note; the matcher). NOT device-tested (checklist step 68).
+
 ## AI drives the pipeline — the app doesn't second-guess it
 
 Camera motion, scene colors/shapes, and captions are all purely

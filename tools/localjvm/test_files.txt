@@ -42,6 +42,7 @@ OverlayBehaviorTest.kt
 OnsetDetectorTest.kt
 ScriptMarkersTest.kt
 ScriptValidatorRulesTest.kt
+RepairHintsTest.kt
 BandAnalyzerTest.kt
 AudioReactTest.kt
 OverlayTransitionTest.kt

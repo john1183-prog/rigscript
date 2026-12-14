@@ -10,6 +10,7 @@ engine/OverlayResolver.kt
 engine/EasingMath.kt
 engine/StickFigureRig.kt
 engine/Expression.kt
+engine/NearestName.kt
 engine/ScriptValidator.kt
 engine/FigureOverrides.kt
 engine/Scene.kt

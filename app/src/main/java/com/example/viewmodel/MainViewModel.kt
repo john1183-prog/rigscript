@@ -75,8 +75,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val scriptWarnings: StateFlow<List<String>> = _scriptWarnings.asStateFlow()
 
     /** WP3.5: the paste-ready repair prompt for the AI that wrote the script (warnings plus optional suggestions); empty when there is nothing to report. Read when the Copy repair prompt button is tapped, so it is not a flow. */
-    @Volatile private var repairPrompt: String = ""
-    fun repairPromptText(): String = repairPrompt
+    @Volatile private var repairReport: ValidationReport? = null
+
+    /** P0.5c: [includeScript] puts the script text under the prompt (up to 20 KB), so a fresh chat can answer it. */
+    fun repairPromptText(includeScript: Boolean = true): String =
+        repairReport?.toRepairPrompt(if (includeScript) _scriptText.value else null) ?: ""
+
+    private fun setRepair(report: ValidationReport?) { repairReport = report }
 
     // ── Pose library ──────────────────────────────────────────────────────────
 
@@ -430,7 +435,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _activeProject.value?.let { it.audioFilePath != null },
                 _activeProject.value?.let { it.backgroundMusic.musicFilePath != null },
                 _activeProject.value?.transcript ?: "")
-            repairPrompt = report.toRepairPrompt()
+            setRepair(report)
             _scriptWarnings.value = report.warnings.map { it.message }
             // E3: Debounce the updateActive call — previously it fired immediately
             // on every keystroke, triggering a timeline recompile and a playhead
@@ -444,7 +449,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.onFailure {
             _scriptError.value = it.message?.take(120)
             _scriptWarnings.value = emptyList()
-            repairPrompt = ""
+            setRepair(null)
         }
         scheduleSave()
     }
@@ -460,7 +465,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun dismissScriptWarnings() {
         _scriptWarnings.value = emptyList()
-        repairPrompt = ""
+        setRepair(null)
     }
 
     // ── WP4.5: review sheet ───────────────────────────────────────────────────
@@ -532,7 +537,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _activeProject.value?.let { it.audioFilePath != null },
             _activeProject.value?.let { it.backgroundMusic.musicFilePath != null },
             _activeProject.value?.transcript ?: "")
-        repairPrompt = report.toRepairPrompt()
+        setRepair(report)
         _scriptWarnings.value = report.warnings.map { it.message }
         saveActiveProject()
     }
@@ -620,7 +625,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _activeProject.value?.let { it.audioFilePath != null },
                     _activeProject.value?.let { it.backgroundMusic.musicFilePath != null },
                     _activeProject.value?.transcript ?: "")
-                repairPrompt = report.toRepairPrompt()
+                setRepair(report)
                 val warnings = report.warnings.map { it.message }
                 _scriptWarnings.value = warnings
                 saveActiveProject()

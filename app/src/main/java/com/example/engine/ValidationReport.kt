@@ -26,7 +26,26 @@ data class ValidationReport(val findings: List<Finding>) {
      * JSON only:" and a numbered list, each with its "Fix:" sentence; the INFO findings follow as optional suggestions. With only
      * INFO findings the opening says the JSON is valid. Empty when there is nothing to report.
      */
-    fun toRepairPrompt(): String {
+    fun toRepairPrompt(): String = problemsText()
+
+    /**
+     * P0.5c: the same prompt with the script itself under it, so a fresh chat can answer it. Included when [scriptText] is not
+     * blank and at most [maxScriptBytes] (UTF-8) long, 20 KB by default; otherwise a one-line note says it was left out. Empty
+     * when there is nothing to report.
+     */
+    fun toRepairPrompt(scriptText: String?, maxScriptBytes: Int = DEFAULT_MAX_SCRIPT_BYTES): String {
+        val base = problemsText()
+        if (base.isEmpty() || scriptText.isNullOrBlank()) return base
+        val bytes = scriptText.toByteArray(Charsets.UTF_8).size
+        return if (bytes <= maxScriptBytes) {
+            base + "\n\nHere is the JSON to correct:\n```json\n" + scriptText.trim() + "\n```"
+        } else {
+            base + "\n\n(The script is ${(bytes + 1023) / 1024} KB, over the ${maxScriptBytes / 1024} KB limit for sending it along, " +
+                "so it is not included. Paste it into this chat yourself.)"
+        }
+    }
+
+    private fun problemsText(): String {
         if (findings.isEmpty()) return ""
         val sb = StringBuilder()
         val w = warnings
@@ -43,6 +62,11 @@ data class ValidationReport(val findings: List<Finding>) {
             appendList(sb, n)
         }
         return sb.toString().trimEnd()
+    }
+
+    companion object {
+        /** The script goes into the repair prompt up to this size (20 KB). */
+        const val DEFAULT_MAX_SCRIPT_BYTES = 20 * 1024
     }
 
     private fun appendList(sb: StringBuilder, list: List<Finding>) {

@@ -1,7 +1,7 @@
 golden 1 fixture=07_edge_cases
 input events=11 layers=15 blinks=3 total=12.5000
 warnings 28
-warn Unknown pose id(s) — those events keep their other fields but HOLD the current pose: moonwalk
+warn Unknown pose id(s) — those events keep their other fields but HOLD the current pose: moonwalk ("moonwalk" at events[1] (1.00 s), no close built-in id)
 warn Unknown ease value(s), treated as linear: wobble
 warn Unknown sceneShape value(s), treated as none: castle
 warn Unknown sceneAtmosphere value(s), treated as none: meteors

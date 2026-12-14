@@ -182,7 +182,7 @@ object ScriptValidator {
         transcript: String = ""
     ): ValidationReport {
         val findings = ArrayList<Finding>()
-        for (m in script.markerWarnings) findings += Finding("marker", Severity.WARNING, m, markerHint(m))
+        for (m in script.markerWarnings) findings += Finding("marker", Severity.WARNING, m, markerHint(m, script.markers))
         for (m in legacyMessages(script, soundEffectIds)) findings += classify(m)
         if (script.events.isNotEmpty() || script.overlayLayers.isNotEmpty()) findings += ScriptRules.findings(script)
         findings += ScriptRules.audioReactNotes(script, hasNarration, hasMusic)
@@ -190,8 +190,43 @@ object ScriptValidator {
         return ValidationReport(findings)
     }
 
-    private fun markerHint(message: String): String = when {
-        message.contains("is not defined") -> "Add that marker to \"markers\", or write the time as a number of seconds."
+    private val UNDEFINED_MARKER = Regex("marker \"([^\"]*)\" is not defined")
+
+    private fun secondsText(t: Float): String {
+        val s = String.format(java.util.Locale.ROOT, "%.2f", t).trimEnd('0')
+        return if (s.endsWith('.')) s + "0" else s
+    }
+
+    /**
+     * P0.5a: the hint for a reference to an undefined marker names the nearest defined one with its time ("Did you mean
+     * @wave, 3.0 s?"), or lists the defined markers when none is close, so a fresh chat can fix it without guessing.
+     */
+    private fun undefinedMarkerHint(message: String, markers: Map<String, Float>): String {
+        val name = UNDEFINED_MARKER.find(message)?.groupValues?.get(1)
+        if (name.isNullOrEmpty()) return "Add that marker to \"markers\", or write the time as a number of seconds."
+        val add = "add \"$name\" to \"markers\""
+        if (markers.isEmpty()) return "Add \"$name\" to \"markers\", or write the time as a number of seconds."
+        val near = NearestName.closest(name, markers.keys)
+        if (near != null) {
+            return "Did you mean @$near, ${secondsText(markers.getValue(near))} s? Write \"@$near\", or $add, or write the time as a number of seconds."
+        }
+        val defined = markers.entries.sortedWith(compareBy({ it.value }, { it.key })).take(6)
+            .joinToString(", ") { "@${it.key} (${secondsText(it.value)} s)" }
+        return "The defined markers are $defined. Use one of them, or $add, or write the time as a number of seconds."
+    }
+
+    /** P0.5b: where each unknown pose id is used (event index and time) and the nearest built-in id. */
+    private fun poseDetails(script: AnimScript, unknown: List<String>, poseIds: Set<String>): String =
+        " (" + unknown.joinToString("; ") { id ->
+            val at = script.events.withIndex().filter { it.value.pose == id }
+                .map { "events[${it.index}] (${String.format(java.util.Locale.ROOT, "%.2f", it.value.timeSec)} s)" }
+            val where = at.take(5).joinToString(", ") + if (at.size > 5) " and ${at.size - 5} more" else ""
+            val near = NearestName.closest(id, poseIds)
+            "\"$id\" at $where, " + (near?.let { "nearest built-in id \"$it\"" } ?: "no close built-in id")
+        } + ")"
+
+    private fun markerHint(message: String, markers: Map<String, Float>): String = when {
+        message.contains("is not defined") -> undefinedMarkerHint(message, markers)
         message.contains("neither a number nor") -> "Write the time as a number of seconds, or as \"@name\" with an optional + or - offset."
         message.startsWith("Marker ") || message.startsWith("markers ") -> "Give every marker a name of letters, digits and _ and a number of seconds of 0 or more."
         else -> "Write every time as a number of seconds, or as \"@name\" with an optional + or - offset."
@@ -212,7 +247,7 @@ object ScriptValidator {
 
         unknownValues(script.events.mapNotNull { it.pose }.filter { it.isNotBlank() }, poseIds)
             .takeIf { it.isNotEmpty() }
-            ?.let { warnings += "Unknown pose id(s) — those events keep their other fields but HOLD the current pose: ${it.joinToString()}" }
+            ?.let { warnings += "Unknown pose id(s) — those events keep their other fields but HOLD the current pose: ${it.joinToString()}" + poseDetails(script, it, poseIds) }
 
         warnings += validateIntentVerbs(script)
 

@@ -415,12 +415,23 @@ fun ScriptEditorScreen(
                         TextButton(
                             onClick = {
                                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("RigScript repair prompt", vm.repairPromptText()))
-                                vm.notify("Repair prompt copied to clipboard")
+                                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("RigScript repair prompt", vm.repairPromptText(includeScript = true)))
+                                vm.notify("Repair prompt copied, with the script")
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
                             Text("Copy repair prompt", fontSize = 11.sp, color = Color(0xFFE0A030))
+                        }
+                        // P0.5c: the button above carries the script (up to 20 KB); this one is the prompt alone.
+                        TextButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("RigScript repair prompt", vm.repairPromptText(includeScript = false)))
+                                vm.notify("Repair prompt copied (without the script)")
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) {
+                            Text("no script", fontSize = 10.sp, color = Color(0xFFE0A030))
                         }
                         TextButton(
                             onClick = { vm.dismissScriptWarnings() },

@@ -3280,6 +3280,14 @@ approved by the person before implementing:**
   - `ExportResult` gained `renderer`, `encoder`, `width`, `height`, `fps` (all defaulted); `GlesExporter` fills them from its plan, `VideoExporter` from the encoder it created.
   - NOT device-tested: the attachments, the share sheet, and the log written by a real export (checklist step 66).
 
+- **P0.3 — Caption line breaks decided once (Tier A). LOOK CHANGE (I1'): a caption can break at a different word than before; John tests on the device.**
+
+  - Evidence: one caption wrapped "styles," / "two particle streams" in the Canvas 1088x1920 export and "styles, two" / "particle streams" in the GLES 720x1280 one.
+  - Cause, by reading the code (NOT measured on the phone): `RigRenderer.drawCaption` and `GlesFrameRenderer.ensureCaptionTexture` ran the same `StaticLayout` code with the same `TextPaint` flags, so the renderer cannot be the cause at one size. The size is: the width limit scales with the canvas width, the text size with its height, glyph advances are rounded per size (not linear), and Canvas exports a requested 1080 as 1088 wide (+0.74 percent).
+  - Decision: `CaptionFit.plan` fits and breaks the caption once on a reference canvas 1920 high (`REFERENCE_HEIGHT`), its aspect snapped to 9:16, 16:9, 1:1 or 4:5 when within 2 percent (`referenceWidth`: 1088x1920, 1080x1920, 720x1280 and 360x640 all give 1080). The shrink steps, the line limit and the ellipsis are decided there too. `CaptionLayouts` (Android) draws those lines at the real size, text size scaled by the height, with hard line breaks and a width of at least the widest line, so nothing wraps again; both renderers call it, and plans are cached.
+  - Test: `CaptionBreaksTest` (pure, a fake measurer with rounded advances): same lines and text size at heights 360, 720, 1088 and 1920 and at 360x640, 720x1280 and 1088x1920, truncation at the same place, and a check that breaking per size does disagree for that measurer.
+  - NOT device-tested: the StaticLayout glue and the real breaks (checklist step 67). The text size, box and position formulas are unchanged; only where the lines break can move.
+
 ## AI drives the pipeline — the app doesn't second-guess it
 
 Camera motion, scene colors/shapes, and captions are all purely

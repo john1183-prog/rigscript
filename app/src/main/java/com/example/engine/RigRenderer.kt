@@ -569,33 +569,15 @@ class RigRenderer {
         val padding = h * appearance.captionPaddingFraction
         val bottomMargin = h * appearance.captionBottomMarginFraction
         val boxBottom = h - bottomMargin
-        // R11 (WP1.4): the height limit and the shrink-then-truncate loop are CaptionFit's, shared with the GLES
-        // renderer; the whole box may use at most captionMaxHeightFraction of the canvas height.
-        val maxLayoutHeight = CaptionFit.maxLayoutHeight(h, boxBottom, padding, appearance.captionMaxHeightFraction)
-
-        fun buildLayout(size: Float, maxLines: Int): StaticLayout {
-            captionTextPaint.textSize = size
-            val builder = StaticLayout.Builder
-                .obtain(text, 0, text.length, captionTextPaint, maxWidth)
-                .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                .setLineSpacing(0f, 1.1f)
-            if (maxLines > 0) {
-                builder.setMaxLines(maxLines)
-                builder.setEllipsize(TextUtils.TruncateAt.END)
-                builder.setEllipsizedWidth(maxWidth)
-            }
-            return builder.build()
-        }
-
-        val layout = CaptionFit.fit(
-            initialTextSize    = h * appearance.captionTextSizeFraction,
-            minTextSize        = (h * 0.01f).coerceAtLeast(1f),
-            maxLayoutHeight    = maxLayoutHeight,
-            configuredMaxLines = appearance.captionMaxLines,
-            build              = { size, lines -> buildLayout(size, lines) },
-            heightOf           = { it.height },
-            linesOf            = { it.lineCount }
-        ).layout
+        // R11 (WP1.4) and P0.3: the height limit, the shrink-then-truncate loop and now the LINE BREAKS are decided once
+        // at the reference size (CaptionFit.plan, shared with the GLES renderer) and drawn at this size, so the same
+        // caption breaks the same way at every export size and on both renderers.
+        val plan = CaptionLayouts.plan(
+            text, captionTextPaint, w, h,
+            appearance.captionTextSizeFraction, appearance.captionMaxWidthFraction, appearance.captionBottomMarginFraction,
+            appearance.captionPaddingFraction, appearance.captionMaxHeightFraction, appearance.captionMaxLines
+        )
+        val layout = CaptionLayouts.layout(plan, captionTextPaint, h, maxWidth)
 
         val boxLeft = (w - maxWidth) / 2f - padding
         val boxRight = boxLeft + maxWidth + padding * 2f
@@ -603,7 +585,7 @@ class RigRenderer {
 
         canvas.drawRoundRect(boxLeft, boxTop, boxRight, boxBottom, padding, padding, captionBgPaint)
         canvas.save()
-        canvas.translate((w - maxWidth) / 2f, boxTop + padding)
+        canvas.translate((w - layout.width) / 2f, boxTop + padding)
         layout.draw(canvas)
         canvas.restore()
     }

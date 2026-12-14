@@ -1197,33 +1197,14 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
         val padding      = canvasH * frame.captionPaddingFraction
         val bottomMargin = canvasH * frame.captionBottomMarginFraction
         val boxBottom = canvasH - bottomMargin
-        // R11 (WP1.4): the same CaptionFit as RigRenderer.drawCaption, so both renderers shrink, truncate and cap the
-        // box height identically.
-        val maxLayoutHeight = CaptionFit.maxLayoutHeight(canvasH, boxBottom, padding, frame.captionMaxHeightFraction)
-
-        fun buildLayout(size: Float, maxLines: Int): StaticLayout {
-            captionTextPaint.textSize = size
-            val builder = StaticLayout.Builder
-                .obtain(text, 0, text.length, captionTextPaint, maxWidth)
-                .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                .setLineSpacing(0f, 1.1f)
-            if (maxLines > 0) {
-                builder.setMaxLines(maxLines)
-                builder.setEllipsize(TextUtils.TruncateAt.END)
-                builder.setEllipsizedWidth(maxWidth)
-            }
-            return builder.build()
-        }
-
-        val layout = CaptionFit.fit(
-            initialTextSize    = canvasH * frame.captionTextSizeFraction,
-            minTextSize        = (canvasH * 0.01f).coerceAtLeast(1f),
-            maxLayoutHeight    = maxLayoutHeight,
-            configuredMaxLines = frame.captionMaxLines,
-            build              = { size, lines -> buildLayout(size, lines) },
-            heightOf           = { it.height },
-            linesOf            = { it.lineCount }
-        ).layout
+        // R11 (WP1.4) and P0.3: the same CaptionLayouts plan as RigRenderer.drawCaption, so both renderers shrink,
+        // truncate, cap the box height and BREAK THE LINES identically (decided once at the reference size).
+        val plan = CaptionLayouts.plan(
+            text, captionTextPaint, canvasW, canvasH,
+            frame.captionTextSizeFraction, frame.captionMaxWidthFraction, frame.captionBottomMarginFraction,
+            frame.captionPaddingFraction, frame.captionMaxHeightFraction, frame.captionMaxLines
+        )
+        val layout = CaptionLayouts.layout(plan, captionTextPaint, canvasH, maxWidth)
 
         val boxLeft   = (canvasW - maxWidth) / 2f - padding
         val boxRight  = boxLeft + maxWidth + padding * 2f
@@ -1246,7 +1227,7 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
         bmpCanvas.drawRoundRect(boxLeft - qLeft, boxTop - qTop, boxRight - qLeft, boxBottom - qTop, padding, padding, captionBgPaint)
         bmpCanvas.save()
         // Text is anchored so on-screen layout position exactly matches RigRenderer.drawCaption ((canvasW - maxWidth) / 2f):
-        bmpCanvas.translate((canvasW - maxWidth) / 2f - qLeft, boxTop + padding - qTop)
+        bmpCanvas.translate((canvasW - layout.width) / 2f - qLeft, boxTop + padding - qTop)
         layout.draw(bmpCanvas)
         bmpCanvas.restore()
 

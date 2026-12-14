@@ -19,6 +19,7 @@ TrailGeometryTest.kt
 OverlayParityRulesTest.kt
 TextLayoutMathTest.kt
 CaptionFitTest.kt
+CaptionBreaksTest.kt
 TextRasterScaleTest.kt
 PolygonFringeTest.kt
 DiagnosticsDspTest.kt

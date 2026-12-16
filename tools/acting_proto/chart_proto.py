@@ -17,6 +17,7 @@ g_i = ease(clamp((t - i * stagger) / duration)); bars grow from the baseline y +
 ride above the bar tops (fading in with g_i), so a value label is a STATIC string (no per-frame text churn).
 """
 import math
+import os
 import sys
 
 QUANT_HZ = 15.0
@@ -99,6 +100,7 @@ def plot():
         ax[2].text(cx - W / 2 + slot * (i + 0.5), base - h - 0.04, str(v), ha="center", va="center", alpha=g)
     ax[2].plot([cx - W / 2, cx + W / 2], [base, base], "k", lw=1)
     ax[2].set_xlim(0, 1); ax[2].set_ylim(1, 0); ax[2].set_aspect(0.56); ax[2].set_title("chart layout at t = 0.75 (y down)")
+    os.makedirs("tools/acting_proto/out", exist_ok=True)
     fig.tight_layout(); fig.savefig("tools/acting_proto/out/36_chart.png", dpi=80)
 
 

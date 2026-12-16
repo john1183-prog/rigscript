@@ -13,12 +13,11 @@ An offline Android app (Kotlin, Jetpack Compose, minSdk 26) that turns an AI-wri
 | What | Where |
 |---|---|
 | Rules and how a work session starts | `CLAUDE.md`, `GEMINI.md`, `IMPLEMENTATION_LOG.md` |
-| Every design decision | `V2_DECISIONS.md` |
-| What shipped in V2 | `RELEASE_NOTES_V2.md` |
+| V2 history (decisions, release notes) | in git only: `git show v2-final:V2_DECISIONS.md`, `git show v2-final:RELEASE_NOTES_V2.md`; entries written after that tag: `git show pre-v3-diet:V2_DECISIONS.md` |
 | What to test on a phone | `TEST_CHECKLIST.md` |
 | The AI prompt and its notes | `app/src/main/assets/prompt/`, `PROMPT_CONSIDERATIONS.md` (the prompt block must equal `system_prompt.txt` byte for byte) |
 | A script that uses every V2 field | `docs/samples/v2_showcase.json` |
-| The campaign rules | `docs/CAMPAIGN_BRIEF.md` (read a section with `python3 tools/brief.py list`) |
+| The V3 plan and rules | `docs/V3_BRIEF.md` (read a section with `python3 tools/brief.py list`) |
 
 ## Building and checking
 
@@ -30,4 +29,4 @@ There is no Android SDK in the working sandbox: GitHub Actions is the compiler. 
 
 ## Rules that never bend
 
-Old scripts render the same. New fields are optional with legacy defaults. Preview and export match. Nothing is called device-verified until the owner says so.
+Old scripts and stored projects still load without a crash (a look change needs a stated reason). New fields are optional with defaults. Preview and export match. Nothing is called device-verified until the owner says so.

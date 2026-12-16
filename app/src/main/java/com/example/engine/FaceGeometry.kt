@@ -157,12 +157,56 @@ object FaceGeometry {
         openness: Float, expression: Int, headScaleMultiplier: Float,
         appearance: AppearanceSettings
     ): FaceEyes {
-        val baseFrac = when (expression) {
-            Expression.WIDE, Expression.HAPPY -> 0.20f
-            Expression.SQUINT -> 0.11f
-            else -> 0.15f
+        return eyesCore(hx, hy, nx, ny, r, openness, legacyEyeRadiusFrac(expression), 1f, 0f, 0f, headScaleMultiplier, appearance)
+    }
+
+    /** The eye's x radius as a fraction of the head radius for a legacy [expression]. */
+    fun legacyEyeRadiusFrac(expression: Int): Float = when (expression) {
+        Expression.WIDE, Expression.HAPPY -> 0.20f
+        Expression.SQUINT -> 0.11f
+        else -> 0.15f
+    }
+
+    /** P0.4: the gap kept between the open eye's lower edge and the mouth's upper edge, as a fraction of the head radius. */
+    const val MOUTH_EYE_GAP = 0.07f
+
+    /** P0.4: a mouth that had to move down never reaches below this (fraction of the head radius; the head circle is 1.0). */
+    const val MOUTH_CHIN = 0.80f
+
+    private const val MOUTH_MIN_HALF_HEIGHT = 0.025f
+
+    /**
+     * P0.4: keeps the mouth's top edge a set gap ([MOUTH_EYE_GAP] x r) below the eyes in every expression. A HAPPY or WIDE
+     * face with an open speech mouth merged mouth and eyes (showcase, 34.0 s). Measured along the neck axis (so it holds for
+     * a tilted head): the eye line is the lower edge of the OPEN eye ([eyeRadiusFrac], the appearance's vertical offset and
+     * aspect), never the blink, the gaze or the take overshoot, so the mouth does not bob. When the gap already holds [g] is
+     * returned unchanged (the same object, so every such case stays bit-equal to the legacy mouth). Otherwise the mouth moves
+     * down along the axis; if its bottom would pass [MOUTH_CHIN] x r it is shortened instead (never below a small floor), so
+     * it stays inside the head. Width and rotation never change. Call it only when the eyes are drawn.
+     * Python prototype and sheets: `tools/acting_proto/face_proto.py --mouth-gap`.
+     */
+    fun mouthClearOfEyes(
+        g: FaceOval, hx: Float, hy: Float, nx: Float, ny: Float, r: Float,
+        eyeRadiusFrac: Float, headScaleMultiplier: Float, appearance: AppearanceSettings
+    ): FaceOval {
+        val ax = nx - hx
+        val ay = ny - hy
+        val dist = kotlin.math.sqrt(ax * ax + ay * ay)
+        if (dist < 0.0001f || !(r > 0f)) return g
+        val ux = ax / dist
+        val uy = ay / dist
+        val mouthS = (g.cx - hx) * ux + (g.cy - hy) * uy
+        val eyeBottomS = appearance.eyeVerticalOffsetNormalized * headScaleMultiplier * dist + eyeRadiusFrac * r * appearance.eyeAspectRatio
+        val limit = eyeBottomS + MOUTH_EYE_GAP * r
+        if (mouthS - g.halfHeight >= limit) return g
+        var hh = g.halfHeight
+        var s = limit + hh
+        if (s + hh > MOUTH_CHIN * r) {
+            hh = maxOf((MOUTH_CHIN * r - limit) / 2f, minOf(hh, MOUTH_MIN_HALF_HEIGHT * r))
+            s = limit + hh
         }
-        return eyesCore(hx, hy, nx, ny, r, openness, baseFrac, 1f, 0f, 0f, headScaleMultiplier, appearance)
+        val d = s - mouthS
+        return FaceOval(g.cx + ux * d, g.cy + uy * d, g.halfWidth, hh, g.rotationDeg)
     }
 
     /** The eyes for a [ResolvedFace] (acting path): its size, height multiplier, blink and gaze. With [ResolvedFace.setLegacy] it equals [eyes] bit for bit. */

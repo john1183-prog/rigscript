@@ -382,6 +382,68 @@ class FaceGeometryTest {
         near("rot dx", 0.0, e2.left.cx - e3.left.cx); near("rot dy", 2.0, e2.left.cy - e3.left.cy)
     }
 
+    // -- P0.4: the mouth keeps a gap below the eyes ----------------------------------------------------------
+
+    private fun axisS(g: FaceOval, h: FloatArray): Double {
+        val ax = (h[2] - h[0]).toDouble(); val ay = (h[3] - h[1]).toDouble(); val d = Math.sqrt(ax * ax + ay * ay)
+        return ((g.cx - h[0]) * ax + (g.cy - h[1]) * ay) / d
+    }
+
+    @Test
+    fun theMouthGapHoldsInEveryExpressionAndLegacyCasesThatAlreadyHoldAreBitEqual() {
+        var moved = 0; var kept = 0
+        for (a in appearances) for (h in heads.filter { it[0] != it[2] || it[1] != it[3] }) for (e in expressions) for (s in shapes) for (o in opennesses)
+            for (sc in scales) for (r in radii.filter { it > 0f }) {
+                val g = FaceGeometry.mouth(h[0], h[1], h[2], h[3], r, s, o, e, sc)
+                val c = FaceGeometry.mouthClearOfEyes(g, h[0], h[1], h[2], h[3], r, FaceGeometry.legacyEyeRadiusFrac(e), sc, a)
+                val dist = Math.hypot((h[2] - h[0]).toDouble(), (h[3] - h[1]).toDouble())
+                val eyeBottom = a.eyeVerticalOffsetNormalized * sc * dist + FaceGeometry.legacyEyeRadiusFrac(e) * r * a.eyeAspectRatio
+                val limit = eyeBottom + FaceGeometry.MOUTH_EYE_GAP * r
+                val top = axisS(c, h) - c.halfHeight
+                assertTrue("top ${top} limit $limit e=$e s=$s o=$o", top >= limit - 1e-3 * Math.max(1.0, dist))
+                if (axisS(g, h) - g.halfHeight >= limit) { assertTrue("kept", c === g); kept++ } else {
+                    moved++
+                    assertTrue("the top edge never moves up", axisS(c, h) - c.halfHeight >= axisS(g, h) - g.halfHeight - 1e-3)
+                    assertTrue("never grows", c.halfHeight <= g.halfHeight)
+                    same("width", c.halfWidth, g.halfWidth); same("rotation", c.rotationDeg, g.rotationDeg)
+                }
+            }
+        assertTrue("moved $moved kept $kept", moved > 1000 && kept > 1000)
+    }
+
+    @Test
+    fun aHappyWideOpenMouthIsPushedBelowTheEyesAndStaysInTheHead() {
+        // r = 20, neck 1.6 x head: the anchor distance is 1.6 * (0.05 / 0.048) * r = 33.333 px (see face_proto.py).
+        val d = 20f * 1.6f * 0.05f / 0.048f
+        val g = FaceGeometry.mouth(100f, 50f, 100f, 50f + d, 20f, MouthShape.WIDE, 1f, Expression.HAPPY, 1f)
+        near("legacy centre", 50.0 + 0.24 * d - 0.06 * 20, g.cy, 1e-3)   // 6.8 below the head centre
+        val c = FaceGeometry.mouthClearOfEyes(g, 100f, 50f, 100f, 50f + d, 20f, 0.20f, 1f, AppearanceSettings())
+        // eye bottom -0.03 d + 0.20 r 1.2 = 3.8, limit 5.2; top would be 5.2 + 5.6 -> bottom 16.4 > 16, so the height shrinks to 5.4.
+        near("centre", 50.0 + 10.6, c.cy, 1e-3); near("half height", 5.4, c.halfHeight, 1e-3)
+        near("x", 100.0, c.cx); near("width", g.halfWidth.toDouble(), c.halfWidth)
+        near("top", 50.0 + 5.2, c.cy - c.halfHeight, 1e-3); near("bottom", 50.0 + 16.0, c.cy + c.halfHeight, 1e-3)
+    }
+
+    @Test
+    fun theMouthRuleFollowsATiltedHeadAndIgnoresADegenerateBone() {
+        // Turn the whole upright case by 30 degrees about the head centre: the result must be the same oval turned.
+        val d = 33.3333f
+        val ap = AppearanceSettings()
+        val up = FaceGeometry.mouth(0f, 0f, 0f, d, 20f, MouthShape.WIDE, 1f, Expression.HAPPY, 1f)
+        val upC = FaceGeometry.mouthClearOfEyes(up, 0f, 0f, 0f, d, 20f, 0.20f, 1f, ap)
+        val a = Math.toRadians(30.0); val ca = Math.cos(a).toFloat(); val sa = Math.sin(a).toFloat()
+        fun rx(x: Float, y: Float) = x * ca - y * sa
+        fun ry(x: Float, y: Float) = x * sa + y * ca
+        val turned = FaceOval(rx(up.cx, up.cy), ry(up.cx, up.cy), up.halfWidth, up.halfHeight, up.rotationDeg + 30f)
+        val tilt = FaceGeometry.mouthClearOfEyes(turned, 0f, 0f, rx(0f, d), ry(0f, d), 20f, 0.20f, 1f, ap)
+        near("cx", rx(upC.cx, upC.cy).toDouble(), tilt.cx, 1e-3); near("cy", ry(upC.cx, upC.cy).toDouble(), tilt.cy, 1e-3)
+        near("hh", upC.halfHeight.toDouble(), tilt.halfHeight, 1e-3); near("hw", upC.halfWidth.toDouble(), tilt.halfWidth, 1e-3)
+        same("rotation", tilt.rotationDeg, turned.rotationDeg)
+        val zero = FaceOval(5f, 6f, 7f, 8f, 9f)
+        assertTrue(FaceGeometry.mouthClearOfEyes(zero, 3f, 3f, 3f, 3f, 20f, 0.15f, 1f, ap) === zero)
+        assertTrue(FaceGeometry.mouthClearOfEyes(zero, 0f, 0f, 0f, 30f, 0f, 0.15f, 1f, ap) === zero)
+    }
+
     @Test
     fun heightMultiplierScalesOnlyTheEyeHeight() {
         val a = AppearanceSettings()

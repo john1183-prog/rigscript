@@ -359,7 +359,7 @@ class RigRenderer {
                 val r = bone.headNormalizedRadius * scale * headScaleMultiplier
                 canvas.drawCircle(endX, endY, r, headPaint)
                 if (appearance.showMouth) {
-                    drawMouth(canvas, endX, endY, startX, startY, r, mouthShape, mouthOpenness, expression, headScaleMultiplier, face)
+                    drawMouth(canvas, endX, endY, startX, startY, r, mouthShape, mouthOpenness, expression, headScaleMultiplier, face, appearance)
                 }
                 if (appearance.showEyes) {
                     drawEyes(canvas, endX, endY, startX, startY, r, eyeOpenness, expression, headScaleMultiplier, appearance, face)
@@ -1019,15 +1019,20 @@ class RigRenderer {
         mouthShape: Int, mouthOpenness: Float,
         expression: Int,
         headScaleMultiplier: Float,
-        face: ResolvedFace? = null
+        face: ResolvedFace? = null,
+        appearance: AppearanceSettings? = null
     ) {
         // Geometry now lives in FaceGeometry.mouth (FaceGeometry.kt, WP2.3) —
         // shared with the GLES export path (Phase 3, V2_DECISIONS.md) so
         // there's exactly one implementation of this math, not two. See that
         // function's doc comment for the headScaleMultiplier-on-the-anchor
         // reasoning that used to live here.
-        val g = if (face != null) FaceGeometry.mouth(hx, hy, nx, ny, r, mouthShape, mouthOpenness, face, headScaleMultiplier)
-                else FaceGeometry.mouth(hx, hy, nx, ny, r, mouthShape, mouthOpenness, expression, headScaleMultiplier)
+        val g0 = if (face != null) FaceGeometry.mouth(hx, hy, nx, ny, r, mouthShape, mouthOpenness, face, headScaleMultiplier)
+                 else FaceGeometry.mouth(hx, hy, nx, ny, r, mouthShape, mouthOpenness, expression, headScaleMultiplier)
+        // P0.4: the same gap below the eyes as the GLES command list (only when the eyes are drawn).
+        val g = if (appearance != null && appearance.showEyes) FaceGeometry.mouthClearOfEyes(
+            g0, hx, hy, nx, ny, r, face?.eyeRadiusFrac ?: FaceGeometry.legacyEyeRadiusFrac(expression), headScaleMultiplier, appearance
+        ) else g0
         if (g.rotationDeg != 0f) canvas.save()
         if (g.rotationDeg != 0f) canvas.rotate(g.rotationDeg, g.cx, g.cy)
         canvas.drawOval(g.cx - g.halfWidth, g.cy - g.halfHeight, g.cx + g.halfWidth, g.cy + g.halfHeight, mouthPaint)

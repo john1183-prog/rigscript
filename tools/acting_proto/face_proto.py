@@ -6,6 +6,7 @@ Pure functions of (expression timeline, seed, t): no state, so seek == sequentia
 mouth) so the plots show what the renderers would draw; it validates MOTION SHAPE only, not app pixels.
 Run:  python3 face_proto.py            (writes PNGs to ./out, prints the numeric checks)
       python3 face_proto.py --emit-reference   (rows that `FaceMotionTest` pins the Kotlin port to)
+      python3 face_proto.py --mouth-gap        (P0.4: the mouth-below-the-eyes rule: numeric report and before/after sheets)
 """
 import math, os, sys
 import matplotlib
@@ -376,9 +377,113 @@ def emit_reference():
                       ",".join("%.9f" % f[k] for k in ("eyeRad", "mouthW", "mouthB", "browH", "browL", "heightMul", "openness", "gazeX", "gazeY", "tilt"))))
 
 
+# ---- P0.4: the mouth keeps a set gap below the eyes -----------------------------------------------------------------
+# Head-local units: r = 1, y DOWN along the neck axis, head centre 0. The anchor distance |neck - head| * headScale is
+# D_PER_R * neckLengthMultiplier head radii (bone 0.05 x neck multiplier over radius 0.048 x head scale, the head scale
+# cancels). FaceGeometry.mouthClear is the Kotlin port; change both together.
+D_PER_R = 0.05 / 0.048
+EYE_VOFF_DEFAULT = -0.03      # AppearanceSettings.eyeVerticalOffsetNormalized
+EYE_ASPECT_DEFAULT = 1.2      # AppearanceSettings.eyeAspectRatio
+NECK_DEFAULT = 1.6            # AppearanceSettings.neckLengthMultiplier
+MOUTH_GAP = 0.07              # of r: set gap between the open eye's bottom edge and the mouth's top edge
+MOUTH_CHIN = 0.80             # of r: the mouth's bottom edge never goes below this (the head circle is 1.0)
+MOUTH_MIN_HH = 0.025          # of r: a squeezed mouth keeps at least this half height (or its own, if smaller)
+LEGACY_MOUTH = {"WIDE": (0.44, 0.28), "MID": (0.42, 0.14), "NARROW": (0.32, 0.10), "CLOSED": (0.44, 0.05)}
+
+
+def eye_bottom(expr, neck=NECK_DEFAULT, voff=EYE_VOFF_DEFAULT, aspect=EYE_ASPECT_DEFAULT):
+    """Where the OPEN eye's lower edge is (not the blink, not the gaze, not the take overshoot: the mouth must not bob)."""
+    return voff * D_PER_R * neck + EYE_RAD[expr] * aspect
+
+
+def mouth_legacy(expr, shape, open_, neck=NECK_DEFAULT):
+    """(centre, half height, half width) of the legacy mouth oval."""
+    wf, hf = LEGACY_MOUTH[shape]
+    return 0.24 * D_PER_R * neck + MOUTH_B[expr], hf * (0.5 + 0.5 * open_), wf * MOUTH_W[expr]
+
+
+def mouth_acted(expr, open_, round_, width, neck=NECK_DEFAULT):
+    wf = (0.32 + (0.46 - 0.32) * width) * (1 - 0.12 * round_)
+    hf = (0.025 + (0.28 - 0.025) * open_) * (1 + 0.25 * round_)
+    return 0.24 * D_PER_R * neck + MOUTH_B[expr], hf, wf * MOUTH_W[expr]
+
+
+def mouth_clear(expr, cy, hh, neck=NECK_DEFAULT, **kw):
+    """The rule. Returns (cy, hh). Unchanged (the same numbers) when the gap already holds."""
+    limit = eye_bottom(expr, neck, **kw) + MOUTH_GAP
+    if cy - hh >= limit:
+        return cy, hh
+    cy2 = limit + hh
+    if cy2 + hh > MOUTH_CHIN:                 # no room below: shrink the height, keep the top where the rule puts it
+        hh = max((MOUTH_CHIN - limit) / 2.0, min(hh, MOUTH_MIN_HH))
+        cy2 = limit + hh
+    return cy2, hh
+
+
+def mouth_gap_report():
+    rows, worst_before, worst_after, changed = 0, 9.0, 9.0, 0
+    lines = []
+    for neck in (1.0, 1.6, 2.2):
+        for e in range(6):
+            cases = [mouth_legacy(e, sh, o, neck) for sh in LEGACY_MOUTH for o in (0.0, 0.5, 1.0)]
+            cases += [mouth_acted(e, o, rd, w, neck) for o in (0.0, 0.5, 1.0) for rd in (0.0, 1.0) for w in (0.0, 1.0)]
+            for cy, hh, hw in cases:
+                gap0 = cy - hh - eye_bottom(e, neck)
+                cy2, hh2 = mouth_clear(e, cy, hh, neck)
+                gap1 = cy2 - hh2 - eye_bottom(e, neck)
+                rows += 1
+                changed += (cy2, hh2) != (cy, hh)
+                worst_before = min(worst_before, gap0)
+                worst_after = min(worst_after, gap1)
+                assert (cy2, hh2) == (cy, hh) or cy2 + hh2 <= MOUTH_CHIN + 1e-9, (neck, e, cy, hh)
+                assert gap1 >= MOUTH_GAP - 1e-9, (neck, e, gap1)
+    lines.append("cases %d, changed %d, worst gap before %.3f r, after %.3f r (required %.2f r)"
+                 % (rows, changed, worst_before, worst_after, MOUTH_GAP))
+    return lines
+
+
+def mouth_gap_sheet(path, rule):
+    """All six expressions, mouth closed / half / wide open (legacy WIDE class) and the loud round acted vowel."""
+    cell, R = 150, 46
+    cols = [("closed", ("CLOSED", 0.0)), ("mid .5", ("MID", 0.5)), ("WIDE open", ("WIDE", 1.0)), ("acted round", None)]
+    img = Image.new("RGB", (cell * len(cols), (cell + 16) * 6 + 24), (245, 240, 230))
+    d = ImageDraw.Draw(img)
+    d.text((6, 4), "mouth gap: %s (r=46 px, neck x1.6, defaults)" % ("AFTER the rule" if rule else "BEFORE (legacy)"), fill=(0, 0, 0))
+    for e in range(6):
+        for j, (name, spec) in enumerate(cols):
+            cx, cy0 = j * cell + cell / 2, 24 + e * (cell + 16) + cell / 2
+            d.ellipse([cx - R, cy0 - R, cx + R, cy0 + R], outline=(40, 40, 40), width=3)
+            ey = cy0 + EYE_VOFF_DEFAULT * D_PER_R * NECK_DEFAULT * R
+            rx = EYE_RAD[e] * R
+            ry = rx * EYE_ASPECT_DEFAULT
+            for sx in (-1, 1):
+                x0 = cx + sx * 0.34 * R
+                d.ellipse([x0 - rx, ey - ry, x0 + rx, ey + ry], fill=(20, 20, 20))
+            if spec:
+                cy, hh, hw = mouth_legacy(e, spec[0], spec[1])
+            else:
+                cy, hh, hw = mouth_acted(e, 1.0, 1.0, 1.0)
+            if rule:
+                cy, hh = mouth_clear(e, cy, hh)
+            my = cy0 + cy * R
+            d.ellipse([cx - hw * R, my - hh * R, cx + hw * R, my + hh * R], fill=(160, 40, 40))
+            d.text((j * cell + 4, cy0 + R + 2 + (0 if j else 0)), "%s %s" % (NAMES[e], name), fill=(0, 0, 0))
+    img.save(path)
+
+
+def mouth_gap_main():
+    for line in mouth_gap_report():
+        print(line)
+    mouth_gap_sheet(os.path.join(OUT, "face_mouth_gap_before.png"), False)
+    mouth_gap_sheet(os.path.join(OUT, "face_mouth_gap_after.png"), True)
+    print("wrote face_mouth_gap_before.png and face_mouth_gap_after.png")
+
+
 if __name__ == "__main__":
     if "--emit-reference" in sys.argv:
         emit_reference()
+    elif "--mouth-gap" in sys.argv:
+        mouth_gap_main()
     else:
         checks()
         plots()

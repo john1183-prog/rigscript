@@ -477,13 +477,18 @@ data class GlesFigureFrame(
                     // and before the next bone, preserving the same z-order guarantee
                     // this class's own doc comment calls out.
                     if (appearance.showMouth) {
-                        val g = if (face != null) FaceGeometry.mouth(
+                        val g0 = if (face != null) FaceGeometry.mouth(
                             endX, endY, startX, startY, r,
                             mouthShape, mouthOpenness, face, headScaleMultiplier
                         ) else FaceGeometry.mouth(
                             endX, endY, startX, startY, r,
                             mouthShape, mouthOpenness, expression, headScaleMultiplier
                         )
+                        // P0.4: the same gap below the eyes as RigRenderer.drawMouth (only when the eyes are drawn).
+                        val g = if (appearance.showEyes) FaceGeometry.mouthClearOfEyes(
+                            g0, endX, endY, startX, startY, r,
+                            face?.eyeRadiusFrac ?: FaceGeometry.legacyEyeRadiusFrac(expression), headScaleMultiplier, appearance
+                        ) else g0
                         commands += DrawCommand.Oval(g.cx, g.cy, g.halfWidth, g.halfHeight, mouthColor, g.rotationDeg)
                     }
                     if (appearance.showEyes) {

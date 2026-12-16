@@ -5,9 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.pow
 
-/** WP1.4 / R2 and R5: the scale a GLES text bitmap is rasterized at. */
+/** WP1.4 / R2 and R5, P0.7: the scale a GLES text bitmap is rasterized at. */
 class TextRasterScaleTest {
 
     @Test
@@ -17,13 +16,20 @@ class TextRasterScaleTest {
     }
 
     @Test
-    fun theScaleIsTheNearestQuarterOctave() {
-        assertEquals(2f, TextRasterScale.rasterScale(2f), 1e-6f)
-        assertEquals(4f, TextRasterScale.rasterScale(4f), 1e-6f)
-        assertEquals(0.5f, TextRasterScale.rasterScale(0.5f), 1e-6f)
-        assertEquals(2.0.pow(0.25).toFloat(), TextRasterScale.rasterScale(1.15f), 1e-6f)     // 1.15 rounds to one step up (1.189)
-        assertEquals(2.0.pow(0.5).toFloat(), TextRasterScale.rasterScale(1.5f), 1e-6f)       // log2 1.5 * 4 = 2.34 -> 2 steps
-        assertEquals(1f, TextRasterScale.rasterScale(1.05f), 0f)                              // within half a step of 1
+    fun theScaleIsTheOnScreenScaleItself() {
+        // P0.7: 1.3 used to become 1.414 (a quarter octave), so text at rest was resampled by about 8 percent.
+        for (v in listOf(0.5f, 0.7f, 1f, 1.05f, 1.15f, 1.3f, 1.5f, 1.625f, 2f, 3.2f, 4f)) {
+            assertEquals("scale $v", v, TextRasterScale.rasterScale(v), 0f)
+        }
+    }
+
+    @Test
+    fun textAtRestIsAlwaysOneToOne() {
+        var s = 0.25f
+        while (s <= 4f) {
+            assertTrue("scale $s", TextRasterScale.isOneToOne(s, TextRasterScale.rasterScale(s)))
+            s *= 1.0037f
+        }
     }
 
     @Test
@@ -38,29 +44,6 @@ class TextRasterScaleTest {
         for (bad in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
             assertEquals("scale $bad", 1f, TextRasterScale.rasterScale(bad), 0f)
         }
-    }
-
-    @Test
-    fun theBitmapIsAlwaysWithinAboutNinePercentOfTheScreenSize() {
-        var s = 0.25f
-        while (s <= 4f) {
-            val ratio = s / TextRasterScale.rasterScale(s)
-            assertTrue("scale $s ratio $ratio", ratio in 0.916f..1.091f)
-            s *= 1.003f
-        }
-    }
-
-    @Test
-    fun aZoomAnimationNeedsOnlyAFewBitmaps() {
-        val seen = HashSet<Float>()
-        var s = 1f
-        while (s <= 2.5f) { seen.add(TextRasterScale.rasterScale(s)); s += 0.001f }
-        assertTrue("distinct scales ${seen.size}", seen.size <= 6)
-        // The whole supported range: at most 4 octaves x 4 steps + 1.
-        val all = HashSet<Float>()
-        s = 0.25f
-        while (s <= 4f) { all.add(TextRasterScale.rasterScale(s)); s += 0.001f }
-        assertTrue("distinct scales over the whole range ${all.size}", all.size <= 17)
     }
 
     @Test

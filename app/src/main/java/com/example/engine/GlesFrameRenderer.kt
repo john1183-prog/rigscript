@@ -1369,7 +1369,7 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
         // For unrotated text whose bitmap lands pixel for pixel on the screen (the on-screen scale equals the scale
         // it was rasterized at; always true at scale 1, as before), snap the quad origin to integer screen
         // coordinates to preserve the 1:1 texel-to-pixel mapping without bilinear blur. Rotated quads, and ones
-        // within a step of the raster scale rather than on it, use exact floats.
+        // whose scale is outside the raster range or whose bitmap fell back to 1x, use exact floats.
         if (draw.rotationDeg == 0f && TextRasterScale.isOneToOne(draw.scale, tex.rasterScale)) {
             val rx0 = kotlin.math.round(x0)
             val ry0 = kotlin.math.round(y0)
@@ -1537,9 +1537,10 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
      * gradient text overlay's opacity ever looks subtly off on-device.
      */
     private fun ensureOverlayTextTexture(draw: GlesFigureFrame.OverlayTextDraw, canvasW: Int, canvasH: Int): OverlayTextTexture {
-        // R2/R5 (WP1.4): rasterize at the on-screen scale (the layer's scale times the camera zoom), rounded to a
-        // step, so zoomed, scaled and rotated text is not a 1x bitmap stretched by the GPU. The LAYOUT is still the
-        // unscaled one (same wrapping as Canvas, which scales the finished layout); only the drawing is scaled.
+        // R2/R5 (WP1.4, P0.7): rasterize at the exact on-screen scale (the layer's scale times the camera zoom), so
+        // zoomed, scaled and rotated text is not a 1x bitmap stretched by the GPU and text at rest lands one texel per
+        // pixel. The LAYOUT is still the unscaled one (same wrapping as Canvas, which scales the finished layout); only
+        // the drawing is scaled.
         val requestedRasterScale = TextRasterScale.rasterScale(draw.scale)
         val key = "${draw.text}|${draw.fontSizeFraction}|${draw.bold}|${draw.align}|${draw.colorArgb}|" +
             "${draw.gradientColorArgb}|${draw.glow}|${draw.glowColorArgb}|${draw.glowRadiusFraction}|$canvasW|$canvasH|" +

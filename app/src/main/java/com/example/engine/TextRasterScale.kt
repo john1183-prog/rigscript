@@ -1,23 +1,20 @@
 package com.example.engine
 
 import kotlin.math.abs
-import kotlin.math.log2
-import kotlin.math.pow
-import kotlin.math.roundToInt
 
 /**
- * At what scale a GLES text bitmap is rasterized (WP1.4 / R2 and R5). Pure: no Android types.
+ * At what scale a GLES text bitmap is rasterized (WP1.4 / R2 and R5, changed by P0.7). Pure: no Android types.
  *
- * Until now every text overlay was rasterized once at its unscaled size and the GPU resampled that bitmap whenever
- * the camera zoom, the layer's own scale or a rotation made the on-screen size differ, which made zoomed, scaled and
- * rotated text visibly softer than Canvas (which re-renders the glyphs at the final size). Now the already-wrapped
- * layout is drawn into the bitmap under a canvas scale equal to the on-screen scale rounded to a step, so the bitmap
- * is within a few percent of 1:1 with the screen. Rounding to steps (4 per octave) keeps the number of bitmaps per
- * text small while a zoom animation runs; unscaled text (scale 1) rasterizes exactly as before.
+ * The already-wrapped layout is drawn into the bitmap under a canvas scale equal to the on-screen scale (the layer's
+ * scale times the camera zoom), so Skia draws the glyphs at the final size, as Canvas does, and an upright quad can be
+ * snapped to whole pixels and sampled one texel per pixel. WP1.4 rounded that scale to a quarter octave to keep the
+ * number of bitmaps small during a zoom; that left text at rest (scale 1.3 became 1.414) resampled by about 8 percent
+ * with bilinear filtering, which the device pass of 11 Dec 2026 measured as a sharpness ratio of 0.51 to 0.62 against
+ * Canvas, against 0.99 for captions (always scale 1). Now the scale is exact; the price is one bitmap per distinct scale
+ * while a zoom or a scale animation runs, which is the work Canvas does every frame anyway.
  */
 object TextRasterScale {
 
-    const val STEPS_PER_OCTAVE = 4
     const val MIN_SCALE = 0.25f
     const val MAX_SCALE = 4f
 
@@ -28,15 +25,12 @@ object TextRasterScale {
     const val MAX_PIXELS = 8_388_608L
 
     /**
-     * The scale to rasterize at for text shown at [effectiveScale] (the layer's scale times the camera zoom):
-     * `2^(k / 4)` for the nearest whole k, kept within [[MIN_SCALE], [MAX_SCALE]]. Exactly 1 for an effective scale
-     * of 1; 1 for anything that is not a positive number.
+     * The scale to rasterize at for text shown at [effectiveScale]: the same number, kept within [[MIN_SCALE],
+     * [MAX_SCALE]]; 1 for anything that is not a positive finite number.
      */
     fun rasterScale(effectiveScale: Float): Float {
         if (!effectiveScale.isFinite() || effectiveScale <= 0f) return 1f
-        val clamped = effectiveScale.coerceIn(MIN_SCALE, MAX_SCALE)
-        val steps = (log2(clamped) * STEPS_PER_OCTAVE).roundToInt()
-        return 2.0.pow(steps.toDouble() / STEPS_PER_OCTAVE).toFloat()
+        return effectiveScale.coerceIn(MIN_SCALE, MAX_SCALE)
     }
 
     /** Whether a bitmap of this size may be made at all. */

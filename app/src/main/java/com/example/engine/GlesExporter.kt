@@ -51,6 +51,9 @@ object GlesExporter {
     private const val TAG = "GlesExporter"
     private const val MIME = MediaFormat.MIMETYPE_VIDEO_AVC
 
+    /** Results of the encoder trials of this process (P0.1d); see [trialSize]. */
+    private val trialCache = EncoderPlan.TrialCache()
+
     /** One poll of the encoder's output while waiting for the end of the stream. */
     private const val DEQUEUE_TIMEOUT_US = 10_000L
 
@@ -342,8 +345,9 @@ object GlesExporter {
 
     /**
      * Runs only the PROBE stage for [settings]'s sizes and fps: `null` when an H.264 encoder that takes a surface exists
-     * for them, else the reason (one line). Creates nothing. This is what "Re-run GLES check" runs until WP1.6 adds
-     * the full on-device check.
+     * for them, else the reason (one line). This is what "Re-run GLES check" runs until WP1.6 adds
+     * the full on-device check. Since P0.1d the size is a real trial (an encoder is created, configured, started and
+     * stopped once per size and fps, then remembered in memory).
      */
     fun probe(settings: ExportSettings): ExportBackendPlan.ProbeResult = try {
         val fps = settings.fps.coerceAtLeast(1)
@@ -363,6 +367,35 @@ object GlesExporter {
         if (e is CancellationException || e is GlesExportException) throw e
         throw GlesExportException(stage, ExportAudioPlan.reasonOf(e), e)
     }
+
+    /**
+     * A real trial of one size (P0.1d): create the encoder by name, configure it with [format] (surface input), create the
+     * input surface, start, stop, release. Only a thrown exception is a miss, like the Canvas path, which never asks
+     * `isSizeSupported` (the MTK encoders report heights up to 1440, so 1088x1920 reads as unsupported, yet it encodes).
+     * Cached per codec, size and fps; a transient codec error is not cached.
+     */
+    private fun trialSize(codecName: String, w: Int, h: Int, fps: Int, format: MediaFormat): EncoderPlan.Trial =
+        trialCache.getOrRun(EncoderPlan.TrialKey(codecName, w, h, fps)) {
+            var codec: MediaCodec? = null
+            var surface: Surface? = null
+            try {
+                codec = MediaCodec.createByCodecName(codecName)
+                codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                surface = codec.createInputSurface()
+                codec.start()
+                codec.stop()
+                Log.d(TAG, "trial $codecName ${w}x$h at $fps fps: started")
+                EncoderPlan.Trial(null) to true
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                val transient = e is MediaCodec.CodecException && e.isTransient
+                Log.d(TAG, "trial $codecName ${w}x$h at $fps fps: ${ExportAudioPlan.reasonOf(e)}")
+                EncoderPlan.Trial(ExportAudioPlan.reasonOf(e)) to !transient
+            } finally {
+                runCatching { surface?.release() }
+                runCatching { codec?.release() }
+            }
+        }
 
     /** What this phone lists for H.264 encoding, for the message when GLES is refused: name, surface input yes/no, the size yes/no. */
     private fun describeAvcEncoders(list: MediaCodecList, w: Int, h: Int): String = runCatching {
@@ -439,27 +472,35 @@ object GlesExporter {
         val aligned = EncoderPlan.alignedSize(requestedW, requestedH, video?.widthAlignment ?: 1, video?.heightAlignment ?: 1)
         val w = aligned.size.width
         val h = aligned.size.height
-        EncoderPlan.sizeProblem(w, h, runCatching { video?.isSizeSupported(w, h) }.getOrNull())
-            ?.let { throw GlesExportException(ExportBackendPlan.Stage.PROBE_SIZE, "$it (${describeAvcEncoders(codecList, w, h)})") }
 
         val range = runCatching { video?.bitrateRange }.getOrNull()
         val bitrate = EncoderPlan.bitrate(settings.bitrateMbps, range?.lower, range?.upper)
-        val mediaFormat = format(w, h, bitrate.bps)
 
         // VBR when the encoder supports it, exactly like the Canvas path.
         val supportsVbr = runCatching {
             caps?.encoderCapabilities?.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
         }.getOrNull() ?: false
-        if (supportsVbr) {
-            mediaFormat.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+        fun targetFormat(fw: Int, fh: Int): MediaFormat = format(fw, fh, bitrate.bps).also {
+            if (supportsVbr) it.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+        }
+        val mediaFormat = targetFormat(w, h)
+
+        // The size is a real trial, not the encoder's list (P0.1d). A miss also tries the swapped size, for the message only.
+        val name = codecName!!
+        val trial = trialSize(name, w, h, fps, mediaFormat)
+        if (!trial.passed) {
+            val other = trialSize(name, h, w, fps, targetFormat(h, w))
+            EncoderPlan.trialProblem(w, h, trial, other)
+                ?.let { throw GlesExportException(ExportBackendPlan.Stage.PROBE_SIZE, "$it (${describeAvcEncoders(codecList, w, h)})") }
         }
 
         val notes = listOfNotNull(
             lookupNote,
+            EncoderPlan.trialNote(w, h, runCatching { video?.isSizeSupported(w, h) }.getOrNull()),
             EncoderPlan.sizeNote(EncoderPlan.Size(requestedW, requestedH), aligned.size),
             EncoderPlan.bitrateNote(bitrate)
         )
-        return TargetPlan(aspect, w, h, codecName!!, mediaFormat, notes)
+        return TargetPlan(aspect, w, h, name, mediaFormat, notes)
     }
 
     /** Adds both tracks and starts the muxer once the encoder has reported its output format. */

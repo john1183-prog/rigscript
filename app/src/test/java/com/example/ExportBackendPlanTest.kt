@@ -155,6 +155,43 @@ class ExportBackendPlanTest {
     }
 
     @Test
+    fun aTrialIsTheOnlyJudgeOfASize() {
+        val passed = EncoderPlan.Trial(null)
+        assertNull(EncoderPlan.trialProblem(1088, 1920, passed, null))
+        val failed = EncoderPlan.Trial("IllegalArgumentException: bad size")
+        val miss = EncoderPlan.trialProblem(1088, 1920, failed, EncoderPlan.Trial("x"))!!
+        assertEquals("the video encoder does not support 1088x1920 (a trial encoder failed: IllegalArgumentException: bad size)", miss)
+        val landscape = EncoderPlan.trialProblem(1088, 1920, failed, passed)!!
+        assertTrue(landscape, landscape.startsWith("the video encoder does not support 1088x1920"))
+        assertTrue(landscape, landscape.contains("1920x1088 starts fine"))
+        // A size the list refuses but a trial accepts is used, and the evidence says so.
+        assertNull(EncoderPlan.trialNote(1088, 1920, true))
+        assertNull(EncoderPlan.trialNote(1088, 1920, null))
+        assertTrue(EncoderPlan.trialNote(1088, 1920, false)!!.contains("1088x1920 as unsupported"))
+    }
+
+    @Test
+    fun trialsAreRememberedPerCodecSizeAndFps() {
+        val cache = EncoderPlan.TrialCache()
+        var runs = 0
+        fun run(key: EncoderPlan.TrialKey, trial: EncoderPlan.Trial, cacheable: Boolean = true) =
+            cache.getOrRun(key) { runs++; trial to cacheable }
+        val a = EncoderPlan.TrialKey("enc", 1088, 1920, 30)
+        assertTrue(run(a, EncoderPlan.Trial(null)).passed)
+        assertTrue(run(a, EncoderPlan.Trial("never run")).passed)
+        assertEquals(1, runs)
+        run(EncoderPlan.TrialKey("enc", 1088, 1920, 60), EncoderPlan.Trial(null))
+        run(EncoderPlan.TrialKey("enc", 1920, 1088, 30), EncoderPlan.Trial("no"))
+        assertEquals(3, runs)
+        // A transient failure is returned but not kept, so the next call tries again.
+        val t = EncoderPlan.TrialKey("enc", 720, 1280, 30)
+        assertFalse(run(t, EncoderPlan.Trial("busy"), cacheable = false).passed)
+        assertTrue(run(t, EncoderPlan.Trial(null)).passed)
+        assertEquals(5, runs)
+        assertEquals(4, cache.size())
+    }
+
+    @Test
     fun aCanvasExportIsNotAffectedByGlesFailures() {
         for (stage in Stage.values()) {
             val d = ExportBackendPlan.onGlesFailure("CANVAS", stage, "anything")

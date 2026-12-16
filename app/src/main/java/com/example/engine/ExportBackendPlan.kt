@@ -184,6 +184,51 @@ object EncoderPlan {
     fun sizeProblem(width: Int, height: Int, supported: Boolean?): String? =
         if (supported == false) "the video encoder does not support ${width}x$height" else null
 
+    /** One encoder trial at one size (P0.1d): [failure] is null when the encoder started, else the exception's one-line reason. */
+    data class Trial(val failure: String?) {
+        val passed: Boolean get() = failure == null
+    }
+
+    data class TrialKey(val codec: String, val width: Int, val height: Int, val fps: Int)
+
+    /**
+     * In-memory results of encoder trials, one per codec, size and fps, so the probe, the self-test and the export do not
+     * each create an encoder for the same size. Never written to disk. [run] is called outside the lock; a result the
+     * caller marks as not cacheable (a transient codec error) is returned but not kept.
+     */
+    class TrialCache {
+        private val results = HashMap<TrialKey, Trial>()
+
+        @Synchronized fun get(key: TrialKey): Trial? = results[key]
+
+        @Synchronized fun size(): Int = results.size
+
+        @Synchronized fun clear() = results.clear()
+
+        fun getOrRun(key: TrialKey, run: () -> Pair<Trial, Boolean>): Trial {
+            get(key)?.let { return it }
+            val (trial, cacheable) = run()
+            if (cacheable) synchronized(this) { results[key] = trial }
+            return trial
+        }
+    }
+
+    /**
+     * The reason when a trial encoder could not start at [width] x [height]; null when it did. Only a thrown exception is a
+     * size miss (what the Canvas path does: it never asks `isSizeSupported`). [other] is the trial at the swapped size:
+     * when that one starts, the text says so, because the phone could encode landscape and rotate it, which GLES export
+     * does not do (decision of P0.1d).
+     */
+    fun trialProblem(width: Int, height: Int, trial: Trial, other: Trial?): String? {
+        if (trial.passed) return null
+        val swapped = if (other?.passed == true) "; ${height}x$width starts fine, but GLES export does not encode that and rotate it" else ""
+        return "the video encoder does not support ${width}x$height (a trial encoder failed: ${trial.failure}$swapped)"
+    }
+
+    /** Evidence line for an encoder that lists a size as unsupported yet started a trial at it. */
+    fun trialNote(width: Int, height: Int, reportedSupported: Boolean?): String? =
+        if (reportedSupported == false) "The encoder lists ${width}x$height as unsupported, but a trial encoder at that size started, so GLES uses it." else null
+
     /**
      * One encoder's line for the "no encoder" and "does not support WxH" errors (P0.1d): its name, surface input, the
      * width and height ranges it reports, and `isSizeSupported` for WxH and for HxW. Facts only; no fallback is guessed.

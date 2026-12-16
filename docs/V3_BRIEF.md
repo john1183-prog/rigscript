@@ -153,7 +153,7 @@ Written first, red until built.
 - **G8 (JVM):** launch safety (I12): no Room change, every new field has a default, no crash on legacy data.
 - **G9 (CI, device):** budgets in `tools/budgets.json` (cold start, p95 frame time, PSS, export multiple, APK size). Placeholders until L0.2 measures: one appearance change applies in at most 1 ms and one script field on 10,000 layers in at most 20 ms in the JVM.
 - **G10 (JVM, device):** `rigcheck.py stress` at 447, 2,000 and 10,000 layers decodes in tests and imports on John’s device without a crash.
-- **G11 (John):** a V3 section in `TEST_CHECKLIST.md`, numbered from 65, each step with its `rigcheck.py` command and expected result.
+- **G11 (John):** a V3 section in `TEST_CHECKLIST.md`, numbered from 73 (steps 65 to 72 are the P0 checks; corrected in L0.1), each step with its `rigcheck.py` command and expected result.
 - **G12 (CI):** after L4.3 the APK contains no audio files (an assets scan fails the build), every former built-in sound has a preset recipe, and clips already imported into projects still play.
 - **G13 (JVM):** synth determinism (the same recipe renders the same samples, bit-exact), a null test between preview and export renders, and a render-speed budget (placeholder: 20 times real time for a typical cue, until L4.1 measures it).
 - **G14 (JVM, device):** media: a placement at time t looks the same however playback arrived there (I2), a missing source degrades to a placeholder plus a warning, and memory stays inside the budget with 50 images placed (placeholder until measured).

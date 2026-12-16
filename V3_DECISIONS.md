@@ -1,0 +1,39 @@
+# V3 DECISIONS
+
+Dated entries: decision, reason, rejected alternatives, evidence. At most 12 lines an entry, newest last. V2 decisions are in git only: `git show v2-final:V2_DECISIONS.md`; the P0 entries written after that tag: `git show pre-v3-diet:V2_DECISIONS.md`. The plan is `docs/V3_BRIEF.md` (its section 3 holds the verified facts the plan stands on).
+
+## LOOK CHANGES protocol (I1')
+
+A look change is any change to what a stored project or script draws or sounds like (frames, timing, audio), apart from a feature the script itself switches on. It is allowed only when a work package says so, or an optimization needs it. Never silently, never as a side effect.
+1. Before touching code, render the affected frames of the unchanged build and keep them as the BEFORE sheet: engine frames with `sh tools/contact/run.sh <script> --times a,b,c`, device exports with `python3 tools/rigcheck.py sheet FILE --step N`. Name the sheet (path or CI artifact) in the entry.
+2. After the change render the same sheet again.
+3. Same commit: regenerate the goldens (full local suite, diff `golden-actual` against `app/src/test/resources/golden/`, copy only the intended difference). The commit message names the reason.
+4. Add an entry under LOOK CHANGES below: what moved, why, the numbers (mean absolute difference, or golden lines changed), both sheets, what stays the same.
+5. Old stored JSON must still decode without a crash (I4, I12): `LegacyJsonTest` and `FixtureParseTest` stay green.
+
+## LOOK CHANGES (log)
+
+None yet.
+
+## Decisions
+
+### P0 summary (V2 tree, sessions 22 and 23; details: `git show pre-v3-diet:V2_DECISIONS.md`)
+- Finished: P0.1 084f11a, P0.1d 9dabac5 (the GLES size probe is a real encoder trial), P0.2 a849712 (export log and evidence), P0.3 ba210de (one set of caption line breaks for Canvas and GLES), P0.4 9b11500 (the mouth keeps a set gap below the eyes), P0.5 bdb7138 (repair prompt hints), P0.6 f367407 (rigcheck pair filter), P0.7 7f7dadf (GLES overlay text at its exact raster scale), P0.8 727e985 (the repair prompt lists a repeated rule once), docs e58435c.
+- Device-tested and passed (John): P0.2 to P0.5. NOT device-tested: P0.1d, P0.7, P0.4, P0.8 (checklist steps 69 to 72, with 65 to 68 unchanged). CI at e58435c: run 49775593016, 621 tests green.
+
+### Device facts of 11 Dec 2026 (TECNO KL5, Android 14): where the L0.2 budgets start
+- Canvas export, 1080p 9:16, project "First" (3:42): about 15 minutes, roughly 4x real time, phone warm.
+- GLES at 1080p 9:16 is refused by the encoder ("does not support 1088x1920"). GLES at 720p took a few minutes and matched Canvas within 0.9/255 mean difference.
+- GLES self-test: audio 14/14; parity frames pass offset (0.09 px vs 0.75 allowed), mean difference (0.77 vs 6.0) and anti-aliasing (1.08 to 1.18 vs 0.85); only sharpness fails (0.61 vs 0.90, tilted text at 360p).
+- By design, leave: a rect particle burst drawing round dots. John prefers Acting Normal over Off.
+
+### 16 Dec 2026, L0.0: repo diet
+- Removed with `git rm`: `V2_DECISIONS.md`, `HANDOFF_NEW_SESSION.md`, `RELEASE_NOTES_V2.md`, `docs/archive/`, `docs/CAMPAIGN_BRIEF.md`, `tools/acting_proto/out/` (41 paths, 5188 lines). Reason: every session re-read history it never needs; it stays in git.
+- Added tag `pre-v3-diet` (e58435c) because the P0 entries were written after `v2-final`; copying them into this file instead was rejected as duplication. Code comments and docs that cite the removed files mean `git show v2-final:<path>`.
+- `tools/acting_proto/out/` is git-ignored now and `chart_proto.py` creates its folder like the other scripts; checked by running `chart_proto.py` and `mood_proto.py`. The plots are regenerable, so keeping them tracked only added 3 MB.
+- Evidence: CI run 49848136859 green (621 tests); local suite 578 before and after. No code changed.
+
+### 16 Dec 2026, L0.1: bootstrap
+- `tools/brief.py` looks up single items (`L1.4`, `C4`, `G9`, `J2`, `O1`) as well as sections and phases; I-rules stay in section 2a (`brief.py core`).
+- `rigcheck.py selftest` runs as the last CI step, `continue-on-error`, installing ffmpeg first if the runner lacks it: informational, it can never turn a run red. Rejected: running it before the build (delays every result).
+- The brief's G11 note said V3 checklist steps start at 65; they start at 73 (65 to 72 are the P0 checks). Section 9 of `TEST_CHECKLIST.md` is the one growing V3 list; the device pass happens once, after the whole roadmap.

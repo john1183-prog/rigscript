@@ -194,6 +194,10 @@ Almost everything is in one file: `app/src/main/java/com/example/engine/acting/A
 5. For steps 19 to 26: for each, "better", "same" or "worse" than Off, and anything that looked wrong (a jump, a wobble, a pop after the walk, a mouth that looks wrong). If a mood or the eye drift is too small to see, say which.
 6. Anything that crashed: the time, what you tapped, a screenshot of the crash dialog.
 
+## 9. V3 steps (numbered from 73; one growing list, one device pass at the very end of the roadmap)
+
+Every V3 commit says "device: NOT TESTED". A step is added here only for what a unit test, a golden, a CI run or `rigcheck.py` cannot show: what to tap or paste, the `rigcheck.py` command that checks the result, and what is expected. The in-app Self-test stays the only device gate. No steps yet: L0.2 adds the first (the perf group of the Self-test, `rigcheck.py perf` and `budget`).
+
 ## Not yet device-tested (the honest list)
 
 From Phase 0 and WP1.1 to WP1.3: `ExportAudio`, `AudioMixer`, `VideoExporter`, the export panel, `SoundEffectPlayer`, `GlesExporter` (portrait, landscape, dual aspect, cancel during a GLES export, a 3+ minute export), `GlesFrameRenderer` with several surfaces, trails on GLES, `ExportRouter` (the Auto fallback message, a forced GLES error with Retry with Canvas), the Renderer selector and Re-run GLES check. From WP1.4: GLES text rasterized at its on-screen scale, the polygon edge fringe, overlay text wrapping near the edges, the capped caption box; the overlay rules R7 R8 R9 are unit-tested but their drawing is not. From WP1.6: everything in section 1: the fixtures through the real exporters, `DiagnosticsMedia` (audio decoding, frame extraction), the PNGs, the report files, the quick check and its background scheduling, the crash marker, the Self-test screen.

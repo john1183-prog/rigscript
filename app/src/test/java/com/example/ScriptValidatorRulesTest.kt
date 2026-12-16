@@ -165,6 +165,26 @@ class ScriptValidatorRulesTest {
     }
 
     @Test
+    fun theRepairPromptListsRepeatedRulesOnceWithEveryId() {
+        val ids = listOf("a", "b", "c", "d", "e", "f", "g")
+        val layers = ids.mapIndexed { i, id -> shape(id, x = 0.2f + 0.1f * i, y = 0.5f) }
+        val r = report(script(layers = layers))
+        assertEquals(7, r.findings.count { it.rule == "overlay-over-figure" })            // the editor still lists one line per layer
+        assertEquals(7, r.warnings.count { it.message.contains("may overlap the figure") })
+        val p = r.toRepairPrompt()
+        assertEquals(p, 1, Regex("may overlap the figure").findAll(p).count())
+        assertEquals(p, 1, Regex("Fix: Move the layer away from the figure").findAll(p).count())
+        assertTrue(p, p.contains("Overlay layers " + ids.joinToString { "'$it'" } + " may overlap the figure"))
+        assertTrue(p, p.startsWith("Your JSON had these problems; return the full corrected JSON only:\n1. Overlay layers"))
+        // pairs merge too, and a single finding keeps its own message
+        val three = report(script(layers = listOf(shape("p"), shape("q"), shape("r")).map { it.copy(x = 0.95f, y = 0.95f) })).toRepairPrompt()
+        assertEquals(three, 1, Regex("overlap in both time and position").findAll(three).count())
+        assertTrue(three, three.contains("'p' and 'q'; 'p' and 'r'; 'q' and 'r'"))
+        val one = report(script(layers = listOf(shape("only", x = 0.5f, y = 0.5f)))).toRepairPrompt()
+        assertTrue(one, one.contains("Overlay layer 'only' may overlap the figure during its active window"))
+    }
+
+    @Test
     fun validateIsTheWarningsOfTheReport() {
         val s = script(listOf(ev(0f, pose = "nope"), ev(70f)), listOf(text("edge", 0f, 5f, x = 0.04f)))
         assertEquals(report(s).warnings.map { it.message }, ScriptValidator.validate(s, emptySet()))

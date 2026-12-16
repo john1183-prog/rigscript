@@ -70,9 +70,60 @@ data class ValidationReport(val findings: List<Finding>) {
     }
 
     private fun appendList(sb: StringBuilder, list: List<Finding>) {
-        for ((i, f) in list.withIndex()) {
-            sb.append(i + 1).append(". ").append(f.message).append('\n')
-            sb.append("   Fix: ").append(f.repairHint).append('\n')
+        for ((i, item) in groupedItems(list).withIndex()) {
+            sb.append(i + 1).append(". ").append(item.first).append('\n')
+            sb.append("   Fix: ").append(item.second).append('\n')
         }
     }
+
+    /**
+     * P0.8: findings that share a rule and a fix sentence and say the same thing about different layers, events or pairs (seven
+     * layers "may overlap the figure") become ONE item that lists the ids, placed where the first of them was. Only the rules in
+     * [GROUPABLE] merge, and only when every message of the group has the usual shape; anything else is listed as before. The
+     * editor's warning list is not grouped (it shows one line per layer, where the reader needs to find each).
+     */
+    private fun groupedItems(list: List<Finding>): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        val done = HashSet<Int>()
+        for ((i, f) in list.withIndex()) {
+            if (i in done) continue
+            val g = GROUPABLE[f.rule]
+            if (g != null) {
+                val idx = list.indices.filter { j -> j !in done && list[j].rule == f.rule && list[j].repairHint == f.repairHint }
+                val parts = idx.map { j -> g.pattern.find(list[j].message)?.groupValues?.drop(1) }
+                if (idx.size > 1 && parts.all { it != null }) {
+                    done.addAll(idx)
+                    out += g.merge(parts.map { it!! }) to f.repairHint
+                    continue
+                }
+            }
+            done.add(i)
+            out += f.message to f.repairHint
+        }
+        return out
+    }
+
+    private class Groupable(val pattern: Regex, val merge: (List<List<String>>) -> String)
+
+    private fun quoted(ids: List<String>) = ids.joinToString { "'$it'" }
+
+    private val GROUPABLE: Map<String, Groupable> = mapOf(
+        "overlay-over-figure" to Groupable(Regex("^Overlay layer '(.*)' may overlap the figure")) { p ->
+            "Overlay layers ${quoted(p.map { it[0] })} may overlap the figure during their active windows (approximate check)."
+        },
+        "figure-off-screen" to Groupable(Regex("^Event at (.+)s: figureX")) { p ->
+            "Events at ${p.joinToString { it[0] + "s" }}: figureX/figureY/figureScale combination will likely crop the figure off-screen (approximate check, not exact)."
+        },
+        "parent-cycle" to Groupable(Regex("^Overlay layer '(.*)' has a parentLayer cycle")) { p ->
+            "Overlay layers ${quoted(p.map { it[0] })} have a parentLayer cycle (directly or through a chain), treated as unparented to avoid an infinite loop."
+        },
+        "overlay-collision" to Groupable(Regex("^Overlay layers '(.*?)' and '(.*?)' overlap in both time and position")) { p ->
+            "These overlay layer pairs overlap in both time and position, so they may visually collide on screen: " +
+                p.joinToString("; ") { "'${it[0]}' and '${it[1]}'" } + "."
+        },
+        "text-box-overlap" to Groupable(Regex("^Text layers '(.*?)' and '(.*?)' overlap by about (\\d+)% of the smaller box")) { p ->
+            "These text layer pairs overlap while both are visible (approximate check): " +
+                p.joinToString("; ") { "'${it[0]}' and '${it[1]}' (about ${it[2]}%)" } + "."
+        }
+    )
 }

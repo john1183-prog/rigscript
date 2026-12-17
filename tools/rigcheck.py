@@ -1049,6 +1049,7 @@ STEPS = [
     ("64", "AUTO", "big script (the file is made for you; crash or no crash is yours)", "stress --layers 447 --out big.json"),
     # V3 (the counts below stay the V2 map of 1-64): step 73 is in TEST_CHECKLIST.md section 9.
     ("73", "AUTO", "perf group of the self-test: the numbers, then against the budgets", "perf perf_report.json; budget perf_report.json --baseline BASE.json"),
+    ("74", "MANUAL", "staging build installs, opens, and the self-test passes on it", "the self-test text; diag diagnostics_report.json; perf perf_report.json"),
 ]
 
 

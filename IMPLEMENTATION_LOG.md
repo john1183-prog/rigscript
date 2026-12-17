@@ -13,21 +13,22 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 
 ### 1. STATE
 - SESSION 24 (16 Dec 2026, a chat; token in the environment only). John tests on the device only when the whole roadmap is done (V3, then a hand-drawn look phase, then a lighter, faster, more intuitive pass): every commit says "device: NOT TESTED", one growing list lives in `TEST_CHECKLIST.md` (steps 65 to 72 exist, V3 steps start at 73), and the in-app Self-test stays current as the only device gate.
-- Tags: `pre-v2-baseline`, `v2-p0` to `v2-p4`, `v2-final`, `pre-v3-diet` (e58435c, the last commit that still has the V2 documents). Only branch: `main`.
+- Tags: `pre-v2-baseline`, `v2-p0` to `v2-p4`, `v2-final`, `pre-v3-diet` (e58435c, the last commit that still has the V2 documents), `v3-baseline` (79eb219, L0.3: the perf-budget reference). Only branch: `main`.
 - Last verified CI before this session's work: e58435c, run 49775593016, success, 621 tests, 0 failed, 19 Kotlin warnings. Local suite `tools/localjvm/run.sh`: 578.
 - P0 (V2 tree, sessions 22 and 23, finished): P0.1 084f11a, P0.1d 9dabac5 (the GLES size probe is a real encoder trial), P0.2 a849712 (export log and evidence), P0.3 ba210de (one set of caption line breaks), P0.4 9b11500 (the mouth keeps a set gap below the eyes), P0.5 bdb7138 (repair prompt hints), P0.6 f367407 (rigcheck pair fix), P0.7 7f7dadf (GLES overlay text at its exact scale), P0.8 727e985 (the repair prompt lists a repeated rule once), docs e58435c. John's device checks of P0.2 to P0.5 passed; P0.1d, P0.7, P0.4 and P0.8 are NOT device-tested (checklist steps 69 to 72, with 65 to 68 unchanged).
 - DEVICE FACTS (TECNO KL5, Android 14; they seed the L0.2 budgets and go into `V3_DECISIONS.md` once L0.1 creates it): Canvas, 1080p 9:16, a 3:42 project: 15 min to export (about 4x real time), phone warm. GLES at 1080p 9:16 is refused ("the video encoder does not support 1088x1920"). GLES at 720p took a few minutes and matched Canvas within 0.9/255 mean difference. GLES self-test: audio 14/14; parity frames pass offset (0.09 px vs 0.75), mean diff (0.77 vs 6.0), anti-aliasing (1.08 to 1.18 vs 0.85); only sharpness failed (0.61 vs 0.90, tilted text at 360p). A rect particle burst drawing round dots is by design; John prefers Acting Normal: leave both.
+- `.github/workflows/staging.yml` builds the release-like APK in parallel with `build.yml` (check run "Staging build": `ci_poll.py <sha> 300 --check "Staging build"`; artifact `app-staging`, 2.1 MB at 79eb219). The main run never waits for it and is never red because of it.
 - The emulator job `.github/workflows/device-smoke.yml` (`ExportSmokeTest`) posts a check run "Device smoke" 10 to 20 minutes after a push that touches export code (`ci_poll.py <sha> 900 --check "Device smoke"`); it is informational (`continue-on-error`).
 
 ### 2. DONE in V3
 - L0.0 repo diet (session 24, dcbe1ff, CI run 49848136859 green, 621 tests): removed `V2_DECISIONS.md`, `HANDOFF_NEW_SESSION.md`, `RELEASE_NOTES_V2.md`, `docs/archive/`, `docs/CAMPAIGN_BRIEF.md` and `tools/acting_proto/out/` with `git rm` (the plots regenerate from `tools/acting_proto/*_proto.py`; `out/` is now git-ignored and `chart_proto.py` creates it like the other scripts); this log rewritten; `tools/brief.py` and `tools/orient.sh` read the V3 brief (L0.1 adds work-package lookups); README and CLAUDE.md pointers; no code changed; local suite 578 before and after. Code comments that cite the removed files mean `git show v2-final:<path>`.
 - L0.1 bootstrap (session 24, 0f84ce6, CI run 49910643923 green; the informational selftest step passed in 20 s): `V3_DECISIONS.md` (LOOK CHANGES protocol, P0 summary, device facts), `tools/brief.py` item lookup (`L1.4`, `C4`, `G9`, `J2`, `O1`), V3 pointers in `CLAUDE.md` (24 lines), `rigcheck.py selftest` as an informational last CI step, the brief's G11 note corrected (V3 steps start at 73), `TEST_CHECKLIST.md` section 9.
 - L0.2 baseline (session 24, faf6083, CI run 49991571406 green, 629 tests, local suite 586, rigcheck selftest 29 of 29; device: NOT TESTED): `PerfReport` (pure, `PerfReportTest` 8) + `PerfRunner` (glue) + `StartupClock`; the Self-test ends with the performance group (`perf_report.json`, `perf_summary.txt`, attached by Share summary); `rigcheck.py perf` and `budget` (`--baseline`, `--init`); `tools/budgets.json` (comfort zones are my proposals; baselines and targets null until a real report); checklist step 73. CI already prints the APK size.
+- L0.3 staging build (session 24, 79eb219 = tag `v3-baseline`, main CI run 49992206956 green 629 tests, staging run 49992207054 green, 2.1 MB; device: NOT TESTED): `buildTypes.staging` (R8, resource shrinking, not debuggable, debug signing config by reference, `.staging` id and `-staging` version suffix, label placeholder), `app/proguard-rules.pro` (serialization, Room, no obfuscation), `staging.yml` + `staging_report.py`; checklist step 74.
 
 ### 3. NEXT (in order)
-1. L0.3 Staging build (R8 and resource shrinking on, not debuggable, reusing the existing debug signing config without editing it; keep rules for serialization and Room; CI builds and uploads it beside the debug APK). When green, tag that commit `v3-baseline` (the like-for-like reference for the perf budgets, see `V3_DECISIONS.md` L0.2).
-2. Phase L1 (document core, pure Kotlin): L1.1 model, L1.2 patch engine, L1.3 DocStore, L1.4 registry, L1.5 wire the view model. Gates are in brief section 6.
-3. LOOK AHEAD, build nothing: after V3 comes a hand-drawn look phase, then a lighter, faster, more intuitive pass including the UI. Keep the registry (C4) the only source of controls, and let strokes reach both renderers as resolved geometry through shared pure functions (I3), so a hand-drawn stroker is later a style layer.
+1. Phase L1 (document core, pure Kotlin): L1.1 model, L1.2 patch engine, L1.3 DocStore, L1.4 registry, L1.5 wire the view model. Gates are in brief section 6.
+2. LOOK AHEAD, build nothing: after V3 comes a hand-drawn look phase, then a lighter, faster, more intuitive pass including the UI. Keep the registry (C4) the only source of controls, and let strokes reach both renderers as resolved geometry through shared pure functions (I3), so a hand-drawn stroker is later a style layer.
 
 ### 4. OPEN QUESTIONS (none blocks; defaults stand until John answers)
 - Make the amplitude-smoothing step frame-rate independent? Default: leave; reconsider only if L3.2 needs it, as a logged LOOK CHANGE (I1').
@@ -70,8 +71,8 @@ commit as john1183-prog. Work autonomously; ask only when absolutely necessary,
 batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is this message.
-HANDOFF (the repo at HEAD is authoritative): L0.0 to L0.2 are done (repo diet,
-bootstrap, baseline; read CI of HEAD first). NEXT: L0.3 and Phase L1 of the brief. John tests on
+HANDOFF (the repo at HEAD is authoritative): L0.0 to L0.3 are done (repo diet,
+bootstrap, baseline, staging build; read CI of HEAD first). NEXT: Phase L1 of the brief. John tests on
 the device only when the whole roadmap is done (V3, then the hand-drawn look
 phase, then the lighter, faster, more intuitive pass): mark every commit
 "device: NOT TESTED", keep one growing list in TEST_CHECKLIST.md (steps 65 to

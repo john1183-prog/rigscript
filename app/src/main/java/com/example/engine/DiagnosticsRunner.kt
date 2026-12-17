@@ -80,16 +80,16 @@ object DiagnosticsRunner {
     private fun compile(script: AnimScript): List<BakedKeyframe> =
         TimelineCompiler.compile(script) { StickFigureRig.BUILT_IN_POSE_INDEX[it] }
 
-    private fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date())
+    internal fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date())
 
-    private fun appInfo(context: Context): String = runCatching {
+    internal fun appInfo(context: Context): String = runCatching {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         @Suppress("DEPRECATION")
         val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
         "${info.versionName} (code $code)"
     }.getOrDefault("unknown")
 
-    private fun deviceInfo(): String =
+    internal fun deviceInfo(): String =
         "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.FINGERPRINT}"
 
     /** One finished export, or why there is none. */
@@ -303,9 +303,28 @@ object DiagnosticsRunner {
             } else tilted
             val where = writeReport(app, report(parity, complete = true))
             if (where == null) notes += "The report files could not be written; the summary below is all there is."
-            return Outcome(DiagnosticsReport.summary(report(parity, complete = true)), where)
+            val perf = perfGroup(app, dir, onLine)
+            val verdictSummary = DiagnosticsReport.summary(report(parity, complete = true))
+            return Outcome(if (perf == null) verdictSummary else verdictSummary + "\n" + perf, where)
         } finally {
             withContext(kotlinx.coroutines.NonCancellable) { runCatching { dir.deleteRecursively() } }
+        }
+    }
+
+    /**
+     * L0.2: the performance group runs last, after the verdict report is on disk. It never changes the verdict and
+     * never throws (cancellation excepted); its summary is appended to the one on the screen and in the share text.
+     */
+    private suspend fun perfGroup(app: Context, dir: File, onLine: (String) -> Unit): String? {
+        currentCoroutineContext().ensureActive()
+        onLine("Performance group: preview frames, memory, export speed")
+        return try {
+            PerfRunner.run(app, dir, onLine).summary
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Log.w(TAG, "Performance group failed", e)
+            "PERFORMANCE GROUP did not run: ${e.message ?: e.javaClass.simpleName}\n"
         }
     }
 

@@ -70,7 +70,8 @@ fun SelfTestScreen(vm: MainViewModel, onBack: () -> Unit) {
             Text("Stored GLES verdict for this build: $glesState", style = MaterialTheme.typography.bodySmall)
             Text(
                 "The self-test exports short test clips on Canvas and on GLES (seven audio combinations each, plus a " +
-                    "picture comparison), measures them and writes a report. It takes a minute or two. Keep the app open.",
+                    "picture comparison), measures them, then times the preview, the memory and the export speed, and writes the reports. " +
+                    "It takes several minutes. Keep the app open.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )

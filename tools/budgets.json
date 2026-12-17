@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "about": "Budgets for the Self-test performance group (perf_report.json). Read by tools/rigcheck.py budget. Keys match PerfReport.METRICS (a unit test pins that).",
+  "rule": "target = baseline improved by 20 percent, unless the baseline is already inside `comfortable` (then target = comfortable: stay inside it). A number inside `comfortable` passes without a gain. baseline and target stay null until `rigcheck.py budget perf_report.json --init` fills them from the first real report. comfortable values are proposals (L0.2); change them here.",
+  "baselineBuild": "The L0.2 commit (tag v3-baseline): the first build that has the performance group. Run its Self-test once on the phone, keep that perf_report.json as BASE.json, and compare the final build with --baseline BASE.json.",
+  "history": [
+    {"date": "2026-12-11", "device": "TECNO KL5, Android 14", "note": "Different fixture, not comparable: Canvas export of a 3:42 project at 1080p 9:16 took about 15 minutes (0.25x real time, phone warm); GLES at 1080p 9:16 refused by the encoder; GLES at 720p took a few minutes."},
+    {"date": "2026-12-16", "device": "CI", "note": "Debug APK 17.6 MB (run 49848136859)."}
+  ],
+  "metrics": {
+    "coldStartToFirstFrameMs": {"unit": "ms", "lowerIsBetter": true, "comfortable": 1500, "baseline": null, "target": null},
+    "previewFrameMsP50": {"unit": "ms", "lowerIsBetter": true, "comfortable": 8, "baseline": null, "target": null},
+    "previewFrameMsP95": {"unit": "ms", "lowerIsBetter": true, "comfortable": 16, "baseline": null, "target": null},
+    "pssAfterLoadMb": {"unit": "MB", "lowerIsBetter": true, "comfortable": 250, "baseline": null, "target": null},
+    "pssAfterPreviewMb": {"unit": "MB", "lowerIsBetter": true, "comfortable": 300, "baseline": null, "target": null},
+    "exportCanvasXRealtime": {"unit": "x", "lowerIsBetter": false, "comfortable": 1.0, "baseline": null, "target": null},
+    "exportGlesXRealtime": {"unit": "x", "lowerIsBetter": false, "comfortable": 1.0, "baseline": null, "target": null},
+    "apkMb": {"unit": "MB", "lowerIsBetter": true, "comfortable": 10, "baseline": null, "target": null}
+  }
+}

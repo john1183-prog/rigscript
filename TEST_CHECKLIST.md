@@ -16,7 +16,7 @@ Words used: **Canvas** is the old export path, **GLES** is the GPU path, **Auto*
 The Self-test screen is in **debug builds only**: Settings (from the home screen), section Diagnostics, button "GLES self-test".
 
 5. Tap **GLES smoke test (3 s)**. **Expect:** a line of progress, then "GLES smoke test OK: 3.00 s ..." **If it says FAILED:** copy the text; this alone is enough to know GLES is unusable here.
-6. Tap **Run full self-test** and keep the app open (about 1 to 3 minutes; the screen stays on its progress line). **Expect:** a text report with a VERDICT line and 14 audio lines (7 source combinations on Canvas and on GLES) and 4 parity frames. **Capture:** tap **Share summary** and send it to the chat; also the files below.
+6. Tap **Run full self-test** and keep the app open (several minutes since L0.2, which adds the performance group at the end; the screen stays on its progress line). **Expect:** a text report with a VERDICT line and 14 audio lines (7 source combinations on Canvas and on GLES) and 4 parity frames. **Capture:** tap **Share summary** and send it to the chat; also the files below.
 7. Fill in this table from the report (PASS or FAIL, and the line under it if FAIL):
 
 | Cell | PASS / FAIL | If FAIL, the failing line |
@@ -196,7 +196,8 @@ Almost everything is in one file: `app/src/main/java/com/example/engine/acting/A
 
 ## 9. V3 steps (numbered from 73; one growing list, one device pass at the very end of the roadmap)
 
-Every V3 commit says "device: NOT TESTED". A step is added here only for what a unit test, a golden, a CI run or `rigcheck.py` cannot show: what to tap or paste, the `rigcheck.py` command that checks the result, and what is expected. The in-app Self-test stays the only device gate. No steps yet: L0.2 adds the first (the perf group of the Self-test, `rigcheck.py perf` and `budget`).
+Every V3 commit says "device: NOT TESTED". A step is added here only for what a unit test, a golden, a CI run or `rigcheck.py` cannot show: what to tap or paste, the `rigcheck.py` command that checks the result, and what is expected. The in-app Self-test stays the only device gate. 
+73. **Performance group (L0.2).** Force-stop the app and open it (for a true cold-start number), then run step 6 again: the Self-test now ends with the performance group and writes `perf_report.json` and `perf_summary.txt` beside `diagnostics_report.json` (Share summary attaches both). **Expect:** 8 numbers; on the phone `python3 rigcheck.py perf perf_report.json` prints them ("8 of 8 numbers measured"; a GLES export number may say "not measured" with a note if the encoder refuses 720p: send that note). **Do this twice in the whole roadmap:** once on the baseline build (the APK of tag `v3-baseline`, the L0.2 commit; keep its `perf_report.json` as `BASE.json`) and once on the final build; then `python3 rigcheck.py budget perf_report.json --baseline BASE.json` (every number must be 20 percent better or inside its comfort zone in `tools/budgets.json`). Also look at the Self-test screen: the verdict part must read as before, with the performance summary under it.
 
 ## Not yet device-tested (the honest list)
 

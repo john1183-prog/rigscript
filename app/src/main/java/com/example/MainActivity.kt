@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
                 MainNavGraph(vm)
             }
         }
+        StartupClock.watchFirstFrame(window.decorView)
     }
 
     override fun onStop() {

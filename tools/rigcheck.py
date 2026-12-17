@@ -14,6 +14,8 @@ Check the tool: python3 rigcheck.py selftest          (about 20 s, makes its own
   srt FILE.srt                step 62: is the exported SRT well formed (and does it match the script)
   stress --layers N           writes a valid big script (step 64, and the limit hunt); --patch-ops N writes a big patch
   gap [--repo DIR]            next phase: which settings the AI cannot reach through JSON, which have no control, hard limits
+  perf REPORT.json            V3 step 73: the Self-test's performance group (perf_report.json) as a table
+  budget REPORT.json          the same numbers against tools/budgets.json, or --baseline BASE.json (a 20 percent gain, or comfortable)
 
 Exit code 0 = nothing failed, 1 = something failed, 2 = bad usage or a missing tool.
 """
@@ -711,6 +713,99 @@ def cmd_diag(a):
     return 0 if v.get("result") == "PASS" and not bad else 1
 
 
+# ----------------------------------------------------------------------------- performance group (L0.2, V3 step 73)
+def load_perf(path):
+    d = json.loads(Path(path).read_text(encoding="utf-8"))
+    if d.get("kind") != "perf" or not isinstance(d.get("metrics"), dict):
+        raise ValueError("%s is not a perf_report.json (no \"kind\": \"perf\" and metrics)" % path)
+    return d
+
+
+def cmd_perf(a):
+    try:
+        d = load_perf(a.report)
+    except (OSError, ValueError) as e:
+        print("FAIL " + str(e))
+        return 1
+    m, units = d["metrics"], d.get("units") or {}
+    print("device: %s   app: %s" % (d.get("device"), d.get("app")))
+    print("started %s, fixture %s" % (d.get("startedAt"), d.get("fixture")))
+    got = 0
+    for k, v in m.items():
+        if v is None:
+            print("  %-28s not measured" % k)
+        else:
+            got += 1
+            print("  %-28s %10.2f %s" % (k, v, units.get(k, "")))
+    lo, hi = flt(m.get("pssAfterLoadMb")), flt(m.get("pssAfterPreviewMb"))
+    if lo is not None and hi is not None:
+        print("  %-28s %+10.1f MB" % ("memory growth in preview", hi - lo))
+    det = d.get("details") or {}
+    if det.get("previewFramesDrawn") is not None:
+        print("preview: %s frames drawn (%.0f s of video) in %s s at %s" % (det.get("previewFramesDrawn"), flt(det.get("previewSecondsSimulated"), 0), det.get("previewWallSec"), det.get("previewSize")))
+    for n in d.get("notes") or []:
+        print("note: " + str(n)[:220])
+    print("%d of %d numbers measured" % (got, len(m)))
+    return 0
+
+
+def _comfortable(spec, v):
+    c = flt(spec.get("comfortable"))
+    return c is not None and (v <= c if spec.get("lowerIsBetter", True) else v >= c)
+
+
+def cmd_budget(a):
+    try:
+        cur = load_perf(a.report)["metrics"]
+        base = load_perf(a.baseline)["metrics"] if a.baseline else None
+        bpath = Path(a.budgets) if a.budgets else Path(__file__).with_name("budgets.json")
+        budgets = json.loads(bpath.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print("FAIL " + str(e))
+        return 1
+    specs = budgets.get("metrics") or {}
+    if a.init:
+        for k, spec in specs.items():
+            v = flt(cur.get(k))
+            if v is None:
+                print("skip  %-26s not measured, left as it was" % k)
+                continue
+            lower = spec.get("lowerIsBetter", True)
+            spec["baseline"] = v
+            spec["target"] = spec.get("comfortable") if _comfortable(spec, v) else round(v * 0.8 if lower else v * 1.2, 2)
+            print("init  %-26s baseline %.2f  target %s %s" % (k, v, spec["target"], spec.get("unit", "")))
+        bpath.write_text(json.dumps(budgets, indent=2) + "\n", encoding="utf-8")
+        print("wrote " + str(bpath))
+        return 0
+    fails = checked = 0
+    for k, spec in specs.items():
+        v, lower, unit = flt(cur.get(k)), spec.get("lowerIsBetter", True), spec.get("unit", "")
+        if v is None:
+            print("skip  %-26s not measured" % k)
+            continue
+        comfy = _comfortable(spec, v)
+        if base is not None:
+            b = flt(base.get(k))
+            if b is None or b == 0:
+                print("skip  %-26s no baseline number" % k)
+                continue
+            gain = ((b - v) if lower else (v - b)) / abs(b) * 100.0
+            ok = comfy or gain >= a.min_gain
+            what = "%.2f %s (baseline %.2f, %+.1f%% %s)" % (v, unit, b, gain, "better" if gain >= 0 else "worse") + ("  comfortable" if comfy else "")
+        else:
+            t = flt(spec.get("target"))
+            if t is None and not comfy:
+                print("note  %-26s %.2f %s, no target yet (run --init on the first report)" % (k, v, unit))
+                continue
+            ok = comfy or (v <= t if lower else v >= t)
+            what = "%.2f %s (target %s)" % (v, unit, spec.get("target")) + ("  comfortable" if comfy else "")
+        checked += 1
+        fails += 0 if ok else 1
+        print("%s  %-26s %s" % ("PASS" if ok else "FAIL", k, what))
+    print("SUMMARY: %d numbers checked, %d failed%s" % (checked, fails, "" if checked else " (nothing to compare yet: run --init on a first report)"))
+    return 1 if fails else 0
+
+
 # ----------------------------------------------------------------------------- stress scripts (step 64 and the limit hunt)
 POSES = ["stand_straight", "explain", "point_right", "think", "wave", "walk_a", "walk_b"]
 _argb = lambda r, g, b: (0xFF << 24) | (r << 16) | (g << 8) | b
@@ -952,6 +1047,8 @@ STEPS = [
     ("62", "AUTO", "SRT file", "srt FILE.srt --script SCRIPT.json"),
     ("63", "SHEET", "hands and feet", "sheet FILE --step 63 --from T --to T"),
     ("64", "AUTO", "big script (the file is made for you; crash or no crash is yours)", "stress --layers 447 --out big.json"),
+    # V3 (the counts below stay the V2 map of 1-64): step 73 is in TEST_CHECKLIST.md section 9.
+    ("73", "AUTO", "perf group of the self-test: the numbers, then against the budgets", "perf perf_report.json; budget perf_report.json --baseline BASE.json"),
 ]
 
 
@@ -1064,6 +1161,36 @@ def cmd_selftest(a):
         (td / "d2.json").write_text(json.dumps(rep), encoding="utf-8")
         rc, out = run("diag", str(td / "d2.json"))
         check("diag: a failing cell is named and fails the run", rc == 1 and "FAIL GLES" in out and "music was silent" in out, out[-300:])
+        bud = json.loads(Path(__file__).with_name("budgets.json").read_text(encoding="utf-8"))["metrics"]
+        keys = list(bud)
+        slow = dict(zip(keys, (3000, 20, 40, 400, 500, 0.3, 0.5, 17)))
+        good = {k: (v * 0.7 if bud[k]["lowerIsBetter"] else v * 1.5) for k, v in slow.items()}
+        worse = {k: (v * 1.1 if bud[k]["lowerIsBetter"] else v * 0.9) for k, v in slow.items()}
+        calm = dict(zip(keys, (1000, 5, 10, 200, 250, 2.0, 2.0, 8)))
+
+        def perf_file(name, vals):
+            doc = {"schema": 1, "kind": "perf", "fixture": "perf_v1", "startedAt": "now", "app": "x", "device": "test", "metrics": vals,
+                   "units": {k: bud[k]["unit"] for k in keys}, "details": {"previewFramesDrawn": 4320, "previewSecondsSimulated": 180, "previewWallSec": 40, "previewSize": "540x960"}, "notes": ["a note"]}
+            (td / name).write_text(json.dumps(doc), encoding="utf-8")
+            return str(td / name)
+        rc, out = run("perf", perf_file("p_slow.json", dict(slow, exportGlesXRealtime=None)))
+        check("perf: every metric is printed and an unmeasured one is named", rc == 0 and all(k in out for k in keys) and "not measured" in out and "7 of 8 numbers measured" in out and "memory growth" in out, out[-300:])
+        (td / "bad.json").write_text("{}", encoding="utf-8")
+        rc, out = run("perf", str(td / "bad.json"))
+        check("perf: a file that is not a perf report fails", rc == 1 and "not a perf_report.json" in out, out[-200:])
+        shutil.copy(Path(__file__).with_name("budgets.json"), td / "b.json")
+        rc, out = run("budget", perf_file("p_slow2.json", slow), "--budgets", str(td / "b.json"), "--init")
+        nb = json.loads((td / "b.json").read_text(encoding="utf-8"))["metrics"]
+        check("budget --init: baseline is the report, target 20 percent better (a comfortable number: the comfort edge)",
+              rc == 0 and nb["pssAfterLoadMb"]["baseline"] == 400 and nb["pssAfterLoadMb"]["target"] == 320.0 and nb["exportCanvasXRealtime"]["target"] == 0.36, out[-300:])
+        rc, out = run("budget", perf_file("p_good.json", good), "--baseline", perf_file("p_base.json", slow))
+        check("budget: a 30 percent gain on every number passes against the baseline", rc == 0 and "0 failed" in out and "FAIL" not in out, out[-400:])
+        rc, out = run("budget", perf_file("p_worse.json", worse), "--baseline", perf_file("p_base2.json", slow))
+        check("budget: a regression fails and is named", rc == 1 and "FAIL  pssAfterLoadMb" in out and "worse" in out, out[-400:])
+        rc, out = run("budget", perf_file("p_calm.json", calm), "--baseline", perf_file("p_base3.json", calm))
+        check("budget: numbers inside the comfort zone pass without a gain", rc == 0 and "0 failed" in out, out[-300:])
+        rc, out = run("budget", perf_file("p_slow3.json", slow), "--budgets", str(td / "b.json"))
+        check("budget: against the targets of an initialised file the baseline itself misses them", rc == 1 and "FAIL" in out, out[-300:])
         src = td / "packsrc"
         src.mkdir()
         for k, nm in enumerate((ok, g1, g2)):
@@ -1108,6 +1235,16 @@ def main(argv=None):
     p = sub.add_parser("diag")
     p.add_argument("report")
     p.set_defaults(fn=cmd_diag)
+    p = sub.add_parser("perf")
+    p.add_argument("report")
+    p.set_defaults(fn=cmd_perf)
+    p = sub.add_parser("budget")
+    p.add_argument("report")
+    p.add_argument("--baseline", help="an earlier perf_report.json: every number must be at least --min-gain percent better, or comfortable")
+    p.add_argument("--budgets", help="default: budgets.json beside this tool")
+    p.add_argument("--min-gain", type=float, default=20.0)
+    p.add_argument("--init", action="store_true", help="write baseline and target into the budgets file from this report")
+    p.set_defaults(fn=cmd_budget)
     p = sub.add_parser("exports")
     p.add_argument("paths", nargs="*")
     add_expect(p)

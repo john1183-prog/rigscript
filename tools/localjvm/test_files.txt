@@ -56,3 +56,4 @@ ReviewSheetPlanTest.kt
 SrtWriterTest.kt
 LimbEndsTest.kt
 EditorLimitsTest.kt
+PerfReportTest.kt

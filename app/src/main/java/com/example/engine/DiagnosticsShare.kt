@@ -72,6 +72,10 @@ object DiagnosticsShare {
             val s = File(src, name)
             if (s.isFile) out += s.copyTo(File(dst, name), overwrite = true)
         }
+        for (name in listOf(PerfReport.FILE_JSON, PerfReport.FILE_TEXT)) {
+            val s = File(src, name)
+            if (s.isFile) out += s.copyTo(File(dst, name), overwrite = true)
+        }
         val log = ExportLogFile.file(context)
         if (log.isFile) out += log.copyTo(File(dst, ExportLog.FILE_NAME), overwrite = true)
         return out

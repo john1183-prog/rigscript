@@ -12,7 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
-- SESSION 24 (16 Dec 2026, a chat; token in the environment only). John tests on the device only when the whole roadmap is done (V3, then a hand-drawn look phase, then a lighter, faster, more intuitive pass): every commit says "device: NOT TESTED", one growing list lives in `TEST_CHECKLIST.md` (steps 65 to 72 exist, V3 steps start at 73), and the in-app Self-test stays current as the only device gate.
+- SESSION 24 (16 Dec 2026, a chat; token in the environment only). John tests on the device only when the whole roadmap is done (V3, then a hand-drawn look phase, then a lighter, faster, more intuitive pass): every commit says "device: NOT TESTED", one growing list lives in `TEST_CHECKLIST.md` (65 to 72 are the P0 checks, 73 and 74 are V3 so far: the next new step is 75), and the in-app Self-test stays current as the only device gate.
 - Tags: `pre-v2-baseline`, `v2-p0` to `v2-p4`, `v2-final`, `pre-v3-diet` (e58435c, the last commit that still has the V2 documents), `v3-baseline` (79eb219, L0.3: the perf-budget reference). Only branch: `main`.
 - Last verified CI: 4c5141e (L0.3 docs), main run 49992828943 success, 629 tests, 0 failed; staging run green, app-staging.apk 2.1 MB (debug 17.6 MB). Local suite `tools/localjvm/run.sh`: 586. Session 24 began at e58435c (run 49775593016, 621 tests) and stopped at the end of Phase L0, a clean boundary after a long session.
 - P0 (V2 tree, sessions 22 and 23, finished): P0.1 084f11a, P0.1d 9dabac5 (the GLES size probe is a real encoder trial), P0.2 a849712 (export log and evidence), P0.3 ba210de (one set of caption line breaks), P0.4 9b11500 (the mouth keeps a set gap below the eyes), P0.5 bdb7138 (repair prompt hints), P0.6 f367407 (rigcheck pair fix), P0.7 7f7dadf (GLES overlay text at its exact scale), P0.8 727e985 (the repair prompt lists a repeated rule once), docs e58435c. John's device checks of P0.2 to P0.5 passed; P0.1d, P0.7, P0.4 and P0.8 are NOT device-tested (checklist steps 69 to 72, with 65 to 68 unchanged).
@@ -75,12 +75,13 @@ batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is this message.
 HANDOFF (the repo at HEAD is authoritative): L0.0 to L0.3 are done (repo diet,
-bootstrap, baseline, staging build; read CI of HEAD first). NEXT: Phase L1 of the brief. John tests on
-the device only when the whole roadmap is done (V3, then the hand-drawn look
-phase, then the lighter, faster, more intuitive pass): mark every commit
-"device: NOT TESTED", keep one growing list in TEST_CHECKLIST.md (steps 65 to
-72 exist; V3 steps start at 73), keep the self-test current as the only device
-gate. Device facts (TECNO KL5, Android 14) are in RESUME HERE and seed L0.2.
+bootstrap, baseline, staging build; tag v3-baseline = 79eb219; read CI of HEAD
+first). NEXT: Phase L1 of the brief. John tests on the device only when the
+whole roadmap is done (V3, then the hand-drawn look phase, then the lighter,
+faster, more intuitive pass): mark every commit "device: NOT TESTED", keep one
+growing list in TEST_CHECKLIST.md (steps 65 to 74 exist; the next new step is
+75), keep the self-test current as the only device gate. Device facts (TECNO
+KL5, Android 14) are in RESUME HERE and V3_DECISIONS.md.
 LOOK AHEAD, build nothing: a hand-drawn look phase, then a lighter, faster,
 more intuitive pass; keep the registry (C4) and resolved-geometry (I3) seams.
 ```

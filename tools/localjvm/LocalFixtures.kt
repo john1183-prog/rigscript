@@ -36,4 +36,11 @@ object Fixtures {
     }
 
     fun legacyJson(name: String): String = text("fixtures/legacy_json/$name.json")
+
+    /** The document codec (V3 L1.1): here the reflective twin; the app's tests get the kotlinx one. */
+    fun docCodec(): com.example.engine.doc.DocCodec = localjvm.LocalDocCodec
+
+    /** A stored project as text to a [com.example.data.ProjectDef] (a project captured before the V3 campaign). */
+    fun projectDef(text: String): com.example.data.ProjectDef =
+        LocalJson.decode(com.example.data.ProjectDef::class, LocalJson.parse(text))
 }

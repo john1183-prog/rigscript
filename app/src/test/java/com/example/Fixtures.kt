@@ -3,6 +3,7 @@ package com.example
 import com.example.data.AnimScript
 import com.example.data.AppJson
 import com.example.data.ScriptText
+import kotlinx.serialization.decodeFromString
 
 /**
  * Loads the committed test resources (WP0.3). Scripts go through the app's real parser,
@@ -46,4 +47,10 @@ object Fixtures {
 
     /** JSON captured from the baseline app (commit eb6b0b3) before any V2 field existed. */
     fun legacyJson(name: String): String = text("fixtures/legacy_json/$name.json")
+
+    /** The document codec (V3 L1.1): the app's own kotlinx-based one (the local harness has a reflective twin). */
+    fun docCodec(): com.example.engine.doc.DocCodec = com.example.data.KotlinxDocCodec
+
+    /** A stored project as text to a [com.example.data.ProjectDef] (a project captured before the V3 campaign). */
+    fun projectDef(text: String): com.example.data.ProjectDef = AppJson.storage.decodeFromString<com.example.data.ProjectDef>(text)
 }

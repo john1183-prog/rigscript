@@ -57,3 +57,6 @@ SrtWriterTest.kt
 LimbEndsTest.kt
 EditorLimitsTest.kt
 PerfReportTest.kt
+DocTestSupport.kt
+DocJsonTest.kt
+ProjectDocTest.kt

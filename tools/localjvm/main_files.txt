@@ -71,3 +71,6 @@ engine/PromptPack.kt
 engine/ScriptPatch.kt
 engine/ReviewSheetPlan.kt
 engine/EditorLimits.kt
+data/AppSettings.kt
+engine/doc/DocJson.kt
+engine/doc/ProjectDoc.kt

@@ -161,7 +161,7 @@ def build_report(log_lines):
     return title, summary, text
 
 
-def post(title, summary, text):
+def post(title, summary, text, name="CI report"):
     token = os.environ.get("GITHUB_TOKEN")
     repo = os.environ.get("GITHUB_REPOSITORY")
     sha = os.environ.get("GITHUB_SHA")
@@ -169,7 +169,7 @@ def post(title, summary, text):
         print("ci_report: GITHUB_TOKEN / GITHUB_REPOSITORY / GITHUB_SHA missing; not posting")
         return
     payload = {
-        "name": "CI report",
+        "name": name,
         "head_sha": sha,
         "status": "completed",
         "conclusion": "neutral",

@@ -17,6 +17,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["appLabel"] = "RigScript"
     }
 
     // Fixes "must uninstall before installing the new APK every time":
@@ -43,6 +44,21 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // L0.3: a release-like build for measuring and for the device pass (workflow staging.yml builds it). R8 and
+        // resource shrinking on, not debuggable. It REUSES the existing debug signing config (reference only, the
+        // config above is not edited, I9), so it updates and shares a signature with the debug build; its own
+        // application id lets both be installed side by side. Rules: proguard-rules.pro.
+        create("staging") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
+            applicationIdSuffix = ".staging"
+            versionNameSuffix = "-staging"
+            manifestPlaceholders["appLabel"] = "RigScript staging"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

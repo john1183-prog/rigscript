@@ -21,10 +21,11 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 
 ### 2. DONE in V3
 - L0.0 repo diet (session 24, dcbe1ff, CI run 49848136859 green, 621 tests): removed `V2_DECISIONS.md`, `HANDOFF_NEW_SESSION.md`, `RELEASE_NOTES_V2.md`, `docs/archive/`, `docs/CAMPAIGN_BRIEF.md` and `tools/acting_proto/out/` with `git rm` (the plots regenerate from `tools/acting_proto/*_proto.py`; `out/` is now git-ignored and `chart_proto.py` creates it like the other scripts); this log rewritten; `tools/brief.py` and `tools/orient.sh` read the V3 brief (L0.1 adds work-package lookups); README and CLAUDE.md pointers; no code changed; local suite 578 before and after. Code comments that cite the removed files mean `git show v2-final:<path>`.
-- L0.1 bootstrap (session 24): `V3_DECISIONS.md` (LOOK CHANGES protocol, P0 summary, device facts), `tools/brief.py` item lookup (`L1.4`, `C4`, `G9`, `J2`, `O1`), V3 pointers in `CLAUDE.md` (24 lines), `rigcheck.py selftest` as an informational last CI step, the brief's G11 note corrected (V3 steps start at 73), `TEST_CHECKLIST.md` section 9 (empty until L0.2). CI pending when written.
+- L0.1 bootstrap (session 24, 0f84ce6, CI run 49910643923 green; the informational selftest step passed in 20 s): `V3_DECISIONS.md` (LOOK CHANGES protocol, P0 summary, device facts), `tools/brief.py` item lookup (`L1.4`, `C4`, `G9`, `J2`, `O1`), V3 pointers in `CLAUDE.md` (24 lines), `rigcheck.py selftest` as an informational last CI step, the brief's G11 note corrected (V3 steps start at 73), `TEST_CHECKLIST.md` section 9.
+- L0.2 baseline (session 24, faf6083, CI run 49991571406 green, 629 tests, local suite 586, rigcheck selftest 29 of 29; device: NOT TESTED): `PerfReport` (pure, `PerfReportTest` 8) + `PerfRunner` (glue) + `StartupClock`; the Self-test ends with the performance group (`perf_report.json`, `perf_summary.txt`, attached by Share summary); `rigcheck.py perf` and `budget` (`--baseline`, `--init`); `tools/budgets.json` (comfort zones are my proposals; baselines and targets null until a real report); checklist step 73. CI already prints the APK size.
 
 ### 3. NEXT (in order)
-1. L0.2 Baseline (self-test perf group, `perf_report.json`, `rigcheck.py perf` and `budget`, `tools/budgets.json`), L0.3 Staging build (R8 on, existing debug signing config untouched).
+1. L0.3 Staging build (R8 and resource shrinking on, not debuggable, reusing the existing debug signing config without editing it; keep rules for serialization and Room; CI builds and uploads it beside the debug APK). When green, tag that commit `v3-baseline` (the like-for-like reference for the perf budgets, see `V3_DECISIONS.md` L0.2).
 2. Phase L1 (document core, pure Kotlin): L1.1 model, L1.2 patch engine, L1.3 DocStore, L1.4 registry, L1.5 wire the view model. Gates are in brief section 6.
 3. LOOK AHEAD, build nothing: after V3 comes a hand-drawn look phase, then a lighter, faster, more intuitive pass including the UI. Keep the registry (C4) the only source of controls, and let strokes reach both renderers as resolved geometry through shared pure functions (I3), so a hand-drawn stroker is later a style layer.
 
@@ -69,8 +70,8 @@ commit as john1183-prog. Work autonomously; ask only when absolutely necessary,
 batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is this message.
-HANDOFF (the repo at HEAD is authoritative): L0.0 and L0.1 are done (repo diet,
-bootstrap; read CI of HEAD first). NEXT: L0.2, L0.3 and Phase L1 of the brief. John tests on
+HANDOFF (the repo at HEAD is authoritative): L0.0 to L0.2 are done (repo diet,
+bootstrap, baseline; read CI of HEAD first). NEXT: L0.3 and Phase L1 of the brief. John tests on
 the device only when the whole roadmap is done (V3, then the hand-drawn look
 phase, then the lighter, faster, more intuitive pass): mark every commit
 "device: NOT TESTED", keep one growing list in TEST_CHECKLIST.md (steps 65 to

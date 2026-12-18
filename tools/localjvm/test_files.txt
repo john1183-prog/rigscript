@@ -60,3 +60,4 @@ PerfReportTest.kt
 DocTestSupport.kt
 DocJsonTest.kt
 ProjectDocTest.kt
+DocPatchTest.kt

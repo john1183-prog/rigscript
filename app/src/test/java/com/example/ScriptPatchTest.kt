@@ -131,7 +131,7 @@ class ScriptPatchTest {
     fun malformedPatchesAreRefused() {
         assertTrue(refused("not json")[0].contains("not valid JSON"))
         assertTrue(refused("[]")[0].contains("no ops"))
-        assertTrue(refused("""[{"op":"move","path":"/events/0","from":"/events/1"}]""")[0].contains("not supported"))
+        assertTrue(refused("""[{"op":"frobnicate","path":"/events/0"}]""")[0].contains("not supported"))
         assertTrue(refused("""[{"op":"replace","path":"/events/0/pose"}]""")[0].contains("no \"value\""))
         assertTrue(refused("""{"x":1}""")[0].contains("JSON array of ops"))
     }
@@ -161,5 +161,44 @@ class ScriptPatchTest {
         assertEquals(base, undo.pop("p"))
         assertNull("single level", undo.pop("p"))
         assertTrue(!undo.has("p"))
+    }
+
+    // V3 L1.2: the engine behind the adapter is complete RFC 6902 and 7386; the script-relative paths and the guards stay as they were.
+
+    private fun applyQuiet(patch: String, text: String = base) = ScriptPatch.apply(
+        text, patch, decode = { Fixtures.scriptFromText(it) }, warnings = { emptyList() }
+    )
+
+    @Test
+    fun moveCopyAndTestAreSupportedNow() {
+        val moved = applyQuiet("""[{"op":"move","from":"/blinkEvents/1","path":"/blinkEvents/0"}]""") as ScriptPatch.Outcome.Applied
+        assertEquals(listOf(7f, 2.5f), Fixtures.scriptFromText(moved.text).blinkEvents)
+        val copied = applyQuiet("""[{"op":"copy","from":"/events/1/pose","path":"/events/0/pose"}]""") as ScriptPatch.Outcome.Applied
+        assertEquals("explain", Fixtures.scriptFromText(copied.text).events[0].pose)
+        val tested = applyQuiet("""[{"op":"test","path":"/events/1/pose","value":"explain"},{"op":"replace","path":"/events/1/pose","value":"wave"}]""")
+        assertEquals("wave", Fixtures.scriptFromText((tested as ScriptPatch.Outcome.Applied).text).events[1].pose)
+        val failed = applyQuiet("""[{"op":"replace","path":"/events/1/pose","value":"wave"},{"op":"test","path":"/events/1/pose","value":"nope"}]""")
+        assertTrue(failed is ScriptPatch.Outcome.Refused)
+        assertTrue((failed as ScriptPatch.Outcome.Refused).errors[0].contains("test failed"))
+        val badFrom = applyQuiet("""[{"op":"copy","from":"/colors/0","path":"/events/0/pose"}]""") as ScriptPatch.Outcome.Refused
+        assertTrue(badFrom.errors[0].contains("first part of the path"))
+    }
+
+    @Test
+    fun aMergeObjectPatchesMarkersAndStillRefusesWholeLists() {
+        val merged = applyQuiet("""{"markers":{"end":9,"turn":null}}""") as ScriptPatch.Outcome.Applied
+        assertEquals(mapOf("end" to 9f), Fixtures.scriptFromText(merged.text).markers)
+        val whole = applyQuiet("""{"events":[]}""") as ScriptPatch.Outcome.Refused
+        assertTrue(whole.errors[0].contains("not the whole list"))
+        assertTrue((applyQuiet("""{"nonsense":1}""") as ScriptPatch.Outcome.Refused).errors[0].contains("JSON array of ops"))
+    }
+
+    @Test
+    fun theOldCapsAreReplacedByTheSanityCaps() {
+        assertEquals(20_000, ScriptPatch.MAX_OPS)
+        assertEquals(4 * 1024 * 1024, ScriptPatch.MAX_PATCH_CHARS)
+        val many = (1..201).joinToString(",", "[", "]") { """{"op":"add","path":"/blinkEvents/-","value":$it}""" }
+        val a = applyQuiet(many) as ScriptPatch.Outcome.Applied
+        assertEquals("201 ops were refused before", 201, a.opCount)
     }
 }

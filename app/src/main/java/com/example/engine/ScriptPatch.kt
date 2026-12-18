@@ -77,6 +77,15 @@ object ScriptPatch {
         }
     }
 
+    /**
+     * The same rules for a document path that starts with the script section (`/script/events/3/pose`): the AI patch path gives
+     * this to `DocStore.apply`. Other sections are not its business.
+     */
+    val docPolicy: PathPolicy = PathPolicy { op ->
+        val inScript = op.path.firstOrNull() == "script" && (op.from == null || op.from.firstOrNull() == "script")
+        if (!inScript) null else Policy.check(Op(op.kind, op.path.drop(1), op.value, op.from?.drop(1), op.pathText))
+    }
+
     /** The shape of a whole item: an event or layer is an object, a blink or marker is a number (or an "@name" time for a blink). */
     private fun typeGuard(top: String, value: J?): String? {
         if (value == null) return null

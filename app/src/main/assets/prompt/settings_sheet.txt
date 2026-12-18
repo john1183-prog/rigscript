@@ -1,0 +1,127 @@
+RIGSCRIPT SETTINGS SHEET
+Generated from the app's settings registry. Do not edit by hand.
+
+The app's document has the sections project, script, appearance, export, music, reference, sfx, amplitude, app, transcript. Change any setting below with a JSON patch (RFC 6902) or a merge object (RFC 7386), for example:
+  [{"op":"replace","path":"/appearance/boneColor","value":4278190335}]
+  {"appearance":{"boneColor":4278190335},"export":{"fps":24}}
+Colours are ARGB numbers: 0xAARRGGBB written as a decimal (opaque red 4278190335, opaque white 4294967295, 0 is transparent). A range is the useful range of the in-app control; a default is what a new project has. A yes/no setting is the JSON value true or false. A setting marked (or null) may also be null.
+Read-only values are shown in the document but a patch cannot change them: /project/id, /project/audioFilePath, /project/audioDurationSec, /project/amplitudeEnvelopePath, /project/mouthShapeEnvelopePath, /project/lastModifiedMs, /music/musicFilePath, /reference/imagePath, /sfx/N/filePath.
+
+## Figure colours
+/appearance/boneColor  colour  default 4278190335  Bone colour: limbs and torso
+/appearance/headColor  colour  default 4278190335  Head colour
+/appearance/jointColor  colour  default 4278190335  Joint dot colour
+
+## Stroke and size
+/appearance/boneStrokeNormalized  number 0.005..0.3  default 0.06  Bone thickness: fraction of the frame's short side
+/appearance/jointRadiusNormalized  number 0.005..0.03  default 0.01  Joint dot radius: fraction of the frame's short side
+/appearance/showJoints  yes/no  default false  Show joints: joint dots in the preview
+/appearance/showJointsOnExport  yes/no  default false  Show joints in the export
+
+## Scene
+/appearance/previewBgColor  colour  default 4279900718  Background colour (preview): also the top of a gradient
+/appearance/exportBgColor  colour  default 4279900718  Background colour (export): 0 is transparent, WebM only
+/appearance/showGrid  yes/no  default false  Show grid: a spatial reference grid
+/appearance/gridColor  colour  default 587202559  Grid colour
+/appearance/backgroundStyle  one of solid|gradient  default "solid"  Background style: a gradient runs from the background colour down to the gradient colour
+/appearance/backgroundGradientColor  colour  default 4278848020  Gradient bottom colour: used when the style is gradient
+/appearance/showGroundLine  yes/no  default false  Show ground line
+/appearance/groundLineColor  colour  default 872415231  Ground line colour
+/appearance/groundLineYFraction  number 0.5..0.95  default 0.82  Ground line position: fraction of the frame height, from the top
+
+## Face
+/appearance/showMouth  yes/no  default true  Show mouth: the audio-driven mouth
+/appearance/mouthColor  colour  default 4279045396  Mouth colour
+/appearance/showEyes  yes/no  default true  Show eyes: eyes blink and follow the expression
+/appearance/eyeColor  colour  default 4279045396  Eye colour
+/appearance/eyebrowColor  colour  default 4279045396  Eyebrow colour: eyebrows show for worried and angry expressions
+/appearance/eyeSpacingNormalized  number 0.15..0.6  default 0.34  Eye spacing: fraction of the head radius
+/appearance/eyeVerticalOffsetNormalized  number -0.1..0.3  default -0.03  Eye height: from the head's centre toward the neck; negative moves the eyes toward the top of the head
+/appearance/eyeAspectRatio  number 0.5..2  default 1.2  Eye shape: 1 is round, above 1 is taller
+
+## Figure placement
+/appearance/characterScale  number 0.5..2  default 1.0  Figure size: 1 is the default size
+/appearance/headScaleMultiplier  number 0.5..2  default 1.5  Head size
+/appearance/neckLengthMultiplier  number 0.8..2.5  default 1.6  Neck length: how far the head sits above the torso
+/appearance/showHands  yes/no  default false  Show hands
+/appearance/showFeet  yes/no  default false  Show feet
+/appearance/handRadiusNormalized  number 0.01..0.12  default 0.045  Hand size
+/appearance/footLengthNormalized  number 0.02..0.2  default 0.07  Foot length
+/appearance/rootAnchorX  number 0.1..0.9  default 0.5  Figure position X: fraction of the frame width
+/appearance/rootAnchorY  number 0.1..0.9  default 0.52  Figure position Y: fraction of the frame height
+
+## Captions
+/appearance/captionTextSizeFraction  number 0.02..0.1  default 0.045  Caption text size: fraction of the frame height
+/appearance/captionMaxWidthFraction  number 0.4..1  default 0.88  Caption width: fraction of the frame width
+/appearance/captionBottomMarginFraction  number 0..0.3  default 0.06  Caption bottom margin: fraction of the frame height
+/appearance/captionPaddingFraction  number 0..0.06  default 0.02  Caption padding: fraction of the frame height
+/appearance/captionBgColor  colour  default 2566914048  Caption backdrop colour
+/appearance/captionTextColor  colour  default 4294967295  Caption text colour
+/appearance/captionMaxLines  whole number 0..8  default 0  Caption lines: 0 is no limit
+/appearance/captionMaxHeightFraction  number 0.1..1  default 0.5  Caption max height: fraction of the frame height; 1 removes the cap
+
+## Acting
+/appearance/actingIntensity  one of OFF|SUBTLE|NORMAL|BOLD  default "NORMAL"  Acting intensity: OFF is the plain motion without acting craft
+
+## Export
+/export/aspectRatio  one of 9:16|16:9|1:1|4:5  default "9:16"  Aspect ratio: ignored when dual export is on
+/export/resolution  one of 360p|720p|1080p  default "1080p"  Resolution: names the short side of the frame
+/export/fps  one of 24|30|60 fps  default 30  Frame rate: 24, 30 or 60
+/export/bitrateMbps  whole number 2..20 Mbps  default 8  Video bitrate
+/export/embedAudio  yes/no  default true  Include the narration audio
+/export/outputFormat  one of MP4|WEBM  default "MP4"  Output format: WebM keeps a transparent background
+/export/dualAspectExport  yes/no  default false  Export 9:16 and 16:9 together
+/export/renderer  one of AUTO|GLES|CANVAS  default "AUTO"  Renderer: AUTO picks the GPU renderer only on a device that passed its check
+
+## Background music
+/music/musicFilePath  text (or null)  default null  Music file: set by importing in the app  [read-only]
+/music/volume  number 0..1  default 0.35  Music volume
+/music/narrationVolume  number 0..1  default 1.0  Narration volume
+/music/loop  yes/no  default true  Loop the music: repeat it when shorter than the video
+
+## Reference overlay
+/reference/type  one of none|image|text  default "none"  Overlay type: a picture or a label placed by hand
+/reference/imagePath  text (or null)  default null  Overlay image: set by importing in the app  [read-only]
+/reference/cropLeft  number 0..0.9  default 0.0  Crop left
+/reference/cropTop  number 0..0.9  default 0.0  Crop top
+/reference/cropRight  number 0.1..1  default 1.0  Crop right
+/reference/cropBottom  number 0.1..1  default 1.0  Crop bottom
+/reference/text  text (or null)  default null  Overlay text
+/reference/textColor  colour  default 4294967295  Overlay text colour
+/reference/showBackdrop  yes/no  default true  Backdrop behind the text
+/reference/posX  number 0..1  default 0.5  Overlay position X: fraction of the frame width
+/reference/posY  number 0..1  default 0.15  Overlay position Y: fraction of the frame height
+/reference/sizeFraction  number 0.05..0.8  default 0.25  Overlay size: fraction of the frame's short side
+/reference/inFrontOfFigure  yes/no  default true  In front of the figure
+/reference/startSec  number 0..3600 s (or null)  default null  Overlay start: null shows it for the whole video
+/reference/durationSec  number 0.1..3600 s (or null)  default null  Overlay duration: null shows it until the end
+
+## Audio-driven motion
+/amplitude/enabled  yes/no  default true  Audio-driven motion: master switch for breathing and talking motion
+/amplitude/idleBreathAmplitude  number 0..8 deg  default 1.4  Breath amplitude
+/amplitude/breathFreqHz  number 0.1..1 Hz  default 0.35  Breath frequency
+/amplitude/silenceThreshold  number 0..0.5  default 0.08  Silence threshold: amplitude below this counts as silence
+/amplitude/smoothingFactor  number 0..0.9  default 0.22  Smoothing: 0 is jittery; 0.15 to 0.3 feels natural
+/amplitude/talkTorsoAmplitude  number 0..20 deg  default 5.0  Torso sway while talking
+/amplitude/talkHeadNodAmplitude  number 0..15 deg  default 3.5  Head nod while talking
+/amplitude/talkFreqHz  number 1..10 Hz  default 4.5  Talking frequency
+/amplitude/armSwayEnabled  yes/no  default true  Arm sway while talking
+/amplitude/armSwayAmplitude  number 0..10 deg  default 2.0  Arm sway
+/amplitude/easeAllWithSpring  yes/no  default true  Spring on every move: every pose change gets a small overshoot
+
+## Blinking and fidgets
+/amplitude/naturalBlinkEnabled  yes/no  default true  Natural blinking
+/amplitude/blinkMinIntervalSec  number 0.5..10 s  default 2.5  Shortest time between blinks
+/amplitude/blinkMaxIntervalSec  number 1..15 s  default 6.5  Longest time between blinks
+/amplitude/blinkDurationSec  number 0.05..0.5 s  default 0.15  Blink length
+/amplitude/idleFidgetEnabled  yes/no  default false  Idle fidgets: small movements during silence
+/amplitude/fidgetMinSilenceSec  number 0.5..10 s  default 1.5  Silence needed for a fidget
+/amplitude/fidgetMinIntervalSec  number 1..20 s  default 3.0  Shortest time between fidgets
+/amplitude/fidgetMaxIntervalSec  number 1..30 s  default 7.0  Longest time between fidgets
+/amplitude/fidgetAmplitude  number 0.5..8 deg  default 3.5  Fidget size
+/amplitude/fidgetDurationSec  number 0.2..2 s  default 0.6  Fidget length
+
+## App look
+/app/theme/accent  colour  default 4283277311  Accent colour: the app's own highlight colour
+/app/theme/mode  one of dark|light  default "dark"  Light or dark
+/app/theme/density  one of compact|normal|roomy  default "normal"  Spacing: spacing of the app's own screens

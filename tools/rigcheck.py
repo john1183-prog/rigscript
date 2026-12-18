@@ -860,7 +860,7 @@ def cmd_stress(a):
 
 # ----------------------------------------------------------------------------- gap report (the AI-control and limits gate)
 SRC = "app/src/main/java/com/example"
-SET_CLASSES = ["AppearanceSettings", "ExportSettings", "AmplitudeSettings", "BackgroundMusicSettings", "ReferenceOverlay"]
+SET_CLASSES = ["AppearanceSettings", "ExportSettings", "AmplitudeSettings", "BackgroundMusicSettings", "ReferenceOverlay", "ThemeSettings"]
 
 
 def find_repo(arg):
@@ -975,7 +975,9 @@ def cmd_gap(a):
             ps = class_params(txt, name)
             if ps is not None:
                 index[name] = ps
-    script, project = reach_from(index, "AnimScript"), reach_from(index, "ProjectDef")
+    # since V3 the AI writes the whole document (DocState: the project plus the app-wide amplitude and app settings), not only the script
+    script = reach_from(index, "DocState") if "DocState" in index else reach_from(index, "AnimScript")
+    project = reach_from(index, "ProjectDef")
     event_fields = {n for n, _, _ in index.get("ScriptEvent", [])}
     ui = "\n".join(t for p, t in files.items() if "/ui/" in str(p).replace("\\", "/"))
     total = reach = 0
@@ -999,10 +1001,10 @@ def cmd_gap(a):
         if a.all:
             print("      " + ", ".join(n for n, _, _ in fs))
     print("AI can set today as settings: %d of %d fields" % (reach, total))
-    print("  the script JSON reaches: %s" % ", ".join(sorted(script)))
+    print("  the document JSON reaches: %s" % ", ".join(sorted(script)))
     pm = re.search(r"ROOTS[^=\n]*=\s*listOf\(([^)]*)\)", files.get(repo / SRC / "engine/ScriptPatch.kt", ""))
     if pm:
-        print("  a patch can touch only: %s" % ", ".join(re.findall(r'"(\w+)"', pm.group(1))))
+        print("  the old script-relative patch paths start with: %s (a document patch starts with a section)" % ", ".join(re.findall(r'"(\w+)"', pm.group(1))))
     if overlaps:
         print("  %d more have a same-named field in ScriptEvent (a per-event override: changes the look over time, not the base setting): %s" % (len(overlaps), ", ".join(overlaps)))
     print("settings with no control found in ui/ (name match, may miss indirect ones): %d of %d" % (len(nocontrol), total))

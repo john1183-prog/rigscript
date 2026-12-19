@@ -211,20 +211,8 @@ class DocStore(
                 when (val p = ProjectDoc.parse(text, snap.state, codec)) {
                     is DocParse.Failed -> ApplyResult.Refused(p.errors, p.line, p.column)
                     is DocParse.Ok -> {
-                        val ops = ArrayList<Op>()
-                        val whole = ArrayList<Op>()
-                        for (section in Sections.ORDER) {
-                            if (p.kind == DocKind.LEGACY_SCRIPT && section != Sections.SCRIPT) continue
-                            val old = cachedTree(section)
-                            val new = ProjectDoc.encodeSection(p.state, section, codec, lean = false)
-                            val d = DocDiff.diff(old, new)
-                            if (d.isEmpty()) continue
-                            for (op in d) ops += Op(op.kind, listOf(section) + op.path, op.value, op.from?.let { listOf(section) + it })
-                            whole += Op.replace(listOf(section), new)
-                        }
-                        // a huge edit (a whole new script pasted) is sent as whole sections instead of thousands of small operations
-                        val use = if (ops.size > caps.maxOps) whole else ops
-                        when (val r = applyLocked(Change.Ops(use), origin, coalesceKey, label, source, guard, record = true, history = false)) {
+                        val only = if (p.kind == DocKind.LEGACY_SCRIPT) listOf(Sections.SCRIPT) else Sections.ORDER
+                        when (val r = applyTyped(p.state, only, origin, coalesceKey, label, source, guard)) {
                             is ApplyResult.Applied -> ApplyResult.Applied(r.event, p.warnings)
                             is ApplyResult.Unchanged -> ApplyResult.Unchanged(r.revision, p.warnings)
                             is ApplyResult.Refused -> r
@@ -235,6 +223,102 @@ class DocStore(
         }
         deliver()
         return r
+    }
+
+    /**
+     * Applies the text of ONE section (what a per-section editor sends, such as the script editor): the text is read as that
+     * section alone, whatever keys it has, and only what differs from the current section is changed, as one change. Text that is
+     * not valid JSON or cannot be read changes nothing and says where it stopped (I15).
+     */
+    fun applySectionText(
+        section: String,
+        text: String,
+        origin: Origin = Origin.JSON_EDITOR,
+        coalesceKey: String? = null,
+        label: String? = null,
+        source: Any? = null,
+        guard: Guard? = null
+    ): ApplyResult {
+        val r = synchronized(lock) {
+            guarded {
+                if (section !in Sections.ALL) return@guarded ApplyResult.Refused(listOf("unknown section \"$section\""))
+                val tree = try { DocJson.parse(text) } catch (e: JsonParseException) {
+                    return@guarded ApplyResult.Refused(listOf("not valid JSON: ${e.message}"), e.line, e.column)
+                }
+                val next = try { ProjectDoc.decodeSection(snap.state, section, tree, codec) } catch (e: DocDecodeException) {
+                    return@guarded ApplyResult.Refused(listOf(e.message ?: "the $section section cannot be read"))
+                }
+                applyTyped(next, listOf(section), origin, coalesceKey, label, source, guard)
+            }
+        }
+        deliver()
+        return r
+    }
+
+    /**
+     * A typed change (V3, L1.5): [transform] gets the current state and returns the state the caller wants, like a state flow's
+     * update, atomically (it runs inside the lock: keep it quick and pure). Only what differs is applied, as one change of plain
+     * operations, so the history, the events and the per-path views see a small change however the caller wrote it. A section whose
+     * typed value is the very same object is not even encoded: a control change never touches the script.
+     */
+    fun update(
+        origin: Origin = Origin.CONTROL,
+        coalesceKey: String? = null,
+        label: String? = null,
+        source: Any? = null,
+        guard: Guard? = null,
+        transform: (DocState) -> DocState
+    ): ApplyResult {
+        val r = synchronized(lock) {
+            guarded { applyTyped(transform(snap.state), Sections.ORDER, origin, coalesceKey, label, source, guard) }
+        }
+        deliver()
+        return r
+    }
+
+    /** The typed value that stands for [section]: equal values mean equal trees, and comparing costs nothing for the same object. */
+    private fun typedPart(s: DocState, section: String): Any? = when (section) {
+        Sections.PROJECT -> s.project.let {
+            listOf(it.id, it.projectName, it.audioFilePath, it.audioDurationSec, it.amplitudeEnvelopePath, it.mouthShapeEnvelopePath, it.lastModifiedMs)
+        }
+        Sections.SCRIPT -> s.project.script
+        Sections.APPEARANCE -> s.project.appearance
+        Sections.EXPORT -> s.project.exportSettings
+        Sections.MUSIC -> s.project.backgroundMusic
+        Sections.REFERENCE -> s.project.referenceOverlay
+        Sections.SFX -> s.project.soundEffects
+        Sections.AMPLITUDE -> s.amplitude
+        Sections.APP -> s.app
+        Sections.TRANSCRIPT -> s.project.transcript
+        else -> null
+    }
+
+    /** Makes [next] the state, for the given [sections] only: what differs from the current trees becomes one change. Under the lock. */
+    private fun applyTyped(
+        next: DocState,
+        sections: List<String>,
+        origin: Origin,
+        coalesceKey: String?,
+        label: String?,
+        source: Any?,
+        guard: Guard?
+    ): ApplyResult {
+        val before = snap.state
+        val ops = ArrayList<Op>()
+        val whole = ArrayList<Op>()
+        for (section in sections) {
+            if (typedPart(before, section) == typedPart(next, section)) continue
+            val old = cachedTree(section)
+            val new = ProjectDoc.encodeSection(next, section, codec, lean = false)
+            val d = DocDiff.diff(old, new)
+            if (d.isEmpty()) continue
+            for (op in d) ops += Op(op.kind, listOf(section) + op.path, op.value, op.from?.let { listOf(section) + it })
+            whole += Op.replace(listOf(section), new)
+        }
+        if (ops.isEmpty()) return ApplyResult.Unchanged(snap.revision)
+        // a huge edit (a whole new script pasted) is sent as whole sections instead of thousands of small operations
+        val use = if (ops.size > caps.maxOps) whole else ops
+        return applyLocked(Change.Ops(use), origin, coalesceKey, label, source, guard, record = true, history = false)
     }
 
     /** Replaces the whole state (a project was opened): the history starts again, every view is told to refresh. */

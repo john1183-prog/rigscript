@@ -9,6 +9,7 @@ import com.example.engine.doc.JsonParseException
 import com.example.engine.doc.Op
 import com.example.engine.doc.OpKind
 import com.example.engine.doc.PatchCaps
+import com.example.engine.doc.PatchParse
 import com.example.engine.doc.PatchEngine
 import com.example.engine.doc.PatchResult
 import com.example.engine.doc.PatchText
@@ -57,6 +58,9 @@ object ScriptPatch {
             null -> Parsed(emptyList(), r.errors)
         }
     }
+
+    /** The AI's patch text as a change on the document (the script roots may be merge keys); the errors say why there is none. */
+    fun parseChange(patchText: String): PatchParse = PatchText.parse(patchText, mergeKeys = ROOTS.toSet(), example = EXAMPLE)
 
     /** What may be written where: the five roots, an item or a field (not a whole list), one number per marker or blink, and the item shapes. */
     private object Policy : PathPolicy {

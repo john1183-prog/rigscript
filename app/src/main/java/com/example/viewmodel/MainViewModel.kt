@@ -13,9 +13,20 @@ import com.example.db.AppDatabase
 import com.example.db.AppRepository
 import com.example.db.ProjectSummary
 import com.example.engine.*
+import com.example.engine.doc.AiPatch
+import com.example.engine.doc.ApplyResult
+import com.example.engine.doc.DocEvent
+import com.example.engine.doc.DocState
+import com.example.engine.doc.DocStore
+import com.example.engine.doc.DocValidation
+import com.example.engine.doc.EditorPresenter
+import com.example.engine.doc.GestureClock
+import com.example.engine.doc.Origin
+import com.example.engine.doc.Sections
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
@@ -59,16 +70,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _navigateToProject = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val navigateToProject: SharedFlow<String> = _navigateToProject.asSharedFlow()
 
-    // ── Active project ────────────────────────────────────────────────────────
+    // ── The live document (V3, L1.5) ──────────────────────────────────────────
+    // ONE store owns the typed state: the project, the amplitude settings and the app settings. Every change goes through it
+    // (I13): a control, the JSON editor, the AI patch, undo, a file import. The flows below are projections that the store's
+    // listener fills (onDocEvent) and nothing else writes; a test fails when something else does.
+
+    private val docStore = DocStore(
+        DocState(ProjectDef(id = NO_PROJECT, lastModifiedMs = 0L), loadAmplitudeSettings(), loadAppSettings()),
+        KotlinxDocCodec
+    )
+
+    /** True once a project is open; before that the store holds a placeholder that is never shown or saved. */
+    @Volatile private var hasProject = false
+
+    /** True while the open project has changes that are not saved yet. */
+    @Volatile private var dirtyProject = false
+
+    /** Gives the ticks of one control gesture (a slider drag) one undo step. */
+    private val gestures = GestureClock()
 
     private val _activeProject = MutableStateFlow<ProjectDef?>(null)
     val activeProject: StateFlow<ProjectDef?> = _activeProject.asStateFlow()
 
+    /** The JSON editor's text: the draft that the editor presenter keeps (C5). */
     private val _scriptText  = MutableStateFlow("")
     val scriptText: StateFlow<String> = _scriptText.asStateFlow()
 
     private val _scriptError = MutableStateFlow<String?>(null)
     val scriptError: StateFlow<String?> = _scriptError.asStateFlow()
+
+    /** True while the document changed elsewhere (a control, the AI, undo) and the editor holds typing that was not applied. */
+    private val _scriptChangedElsewhere = MutableStateFlow(false)
+    val scriptChangedElsewhere: StateFlow<Boolean> = _scriptChangedElsewhere.asStateFlow()
+
+    /** The editor's half of the two-view rule: a local draft, one apply after the pause, no echo (see EditorPresenter). */
+    private val editor = EditorPresenter(docStore, Sections.SCRIPT, { editorText(it.project.script) })
 
     /** Semantic (not JSON-syntax) validation warnings — see ScriptValidator's doc comment for why this is separate from _scriptError. */
     private val _scriptWarnings = MutableStateFlow<List<String>>(emptyList())
@@ -95,9 +131,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── Global amplitude settings ─────────────────────────────────────────────
 
-    private val _amplitudeSettings = MutableStateFlow(loadAmplitudeSettings())
+    private val _amplitudeSettings = MutableStateFlow(docStore.state.amplitude)
     val amplitudeSettings: StateFlow<AmplitudeSettings> = _amplitudeSettings.asStateFlow()
     private var amplitudeSaveJob: Job? = null
+
+    // ── App settings (V3: app-wide choices live in the document's app section) ─
+
+    private val _appSettings = MutableStateFlow(docStore.state.app)
+    val appSettings: StateFlow<AppSettings> = _appSettings.asStateFlow()
+    private var appSaveJob: Job? = null
 
     // ── Audio state ───────────────────────────────────────────────────────────
 
@@ -319,24 +361,114 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // completes last wins (nondeterministic). With the mutex, the second write
     // always captures the most current project state and writes it after the first.
     private val saveMutex: Mutex  = Mutex()
+    /** The pause before the editor's draft is applied (E3: the timeline compiles once the typing stops). */
     private var compileJob: Job?  = null
 
     fun saveActiveProject() {
         saveJob?.cancel()
-        saveJob = viewModelScope.launch {
-            saveMutex.withLock {
-                // Read INSIDE the lock so we always save the most current state,
-                // not the state captured when this coroutine was launched.
-                _activeProject.value?.let { repo.saveProject(it) }
-            }
-        }
+        saveJob = viewModelScope.launch { persistNow() }
     }
 
     private fun scheduleSave() {
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             delay(400)
-            saveMutex.withLock { _activeProject.value?.let { repo.saveProject(it) } }
+            persistNow()
+        }
+    }
+
+    /** Saves the document's project, then its undo history beside it (J5). Reads INSIDE the lock so the newest state is saved. */
+    private suspend fun persistNow() {
+        // a write that has begun completes even when a newer save cancels this job
+        withContext(NonCancellable) {
+            saveMutex.withLock {
+                if (!hasProject) return@withLock
+                val project = docStore.state.project
+                dirtyProject = false
+                val stamp = withContext(Dispatchers.Default) { repo.saveProject(project) }
+                writeHistory(project.id, stamp)
+            }
+        }
+    }
+
+    // The undo history is kept with the project in one small file (no Room change). It carries the stamp of the save it belongs to;
+    // a history whose stamp is not the project's is from a save that did not finish, and is not used.
+    private fun historyFile(id: String): File =
+        File(File(getApplication<Application>().filesDir, "doc_history").also { it.mkdirs() }, "$id.txt")
+
+    private fun writeHistory(id: String, stamp: Long) {
+        runCatching { historyFile(id).writeText("$stamp\n" + docStore.exportHistory(50)) }
+    }
+
+    private fun restoreHistory(project: ProjectDef) {
+        runCatching {
+            val f = historyFile(project.id)
+            if (f.isFile) {
+                val raw = f.readText()
+                val nl = raw.indexOf('\n')
+                if (nl > 0 && raw.substring(0, nl).toLongOrNull() == project.lastModifiedMs) docStore.importHistory(raw.substring(nl + 1))
+            }
+        }
+    }
+
+    // ── The store's listener (the one place the flows are written) ────────────
+
+    private val projectSections = Sections.ALL - setOf(Sections.AMPLITUDE, Sections.APP)
+    private val validatedSections = setOf(Sections.SCRIPT, Sections.PROJECT, Sections.MUSIC, Sections.SFX, Sections.TRANSCRIPT)
+    private var validateJob: Job? = null
+
+    /** The flows are projections of the document, saves follow its changes, and the validator follows what it reads. */
+    private fun onDocEvent(e: DocEvent) {
+        val s = e.state
+        val projectChanged = e.sections.any { it in projectSections }
+        if (hasProject && (e.reset || projectChanged)) _activeProject.value = s.project
+        if (e.reset || Sections.AMPLITUDE in e.sections) _amplitudeSettings.value = s.amplitude
+        if (e.reset || Sections.APP in e.sections) _appSettings.value = s.app
+        if (!e.reset) {
+            if (hasProject && projectChanged) { dirtyProject = true; scheduleSave() }
+            if (Sections.AMPLITUDE in e.sections) scheduleAmplitudeSave()
+            if (Sections.APP in e.sections) scheduleAppSave()
+        }
+        if (hasProject && (e.reset || e.sections.any { it in validatedSections })) scheduleValidation(s)
+        publishHistoryFlags()
+    }
+
+    /** What the editor shows, as the presenter reports it. */
+    private fun publishEditor(v: EditorPresenter.View) {
+        _scriptText.value = v.text
+        _scriptError.value = v.error?.take(120)
+        _scriptChangedElsewhere.value = v.changedElsewhere
+        if (v.error != null) { _scriptWarnings.value = emptyList(); setRepair(null) }
+    }
+
+    /** The validator runs off the main thread, newest state wins (C6). */
+    private fun scheduleValidation(state: DocState) {
+        validateJob?.cancel()
+        validateJob = viewModelScope.launch(Dispatchers.Default) {
+            val report = runCatching { DocValidation.report(state) }.getOrNull()
+            _scriptWarnings.value = report?.warnings?.map { it.message } ?: emptyList()
+            setRepair(report)
+        }
+    }
+
+    private fun publishHistoryFlags() {
+        _canUndoPatch.value = docStore.canUndo
+        _canRedo.value = docStore.canRedo
+    }
+
+    private fun scheduleAmplitudeSave() {
+        amplitudeSaveJob?.cancel()
+        amplitudeSaveJob = viewModelScope.launch {
+            delay(400)
+            prefs.edit().putString(PREF_AMPLITUDE, AppJson.storage.encodeToString(docStore.state.amplitude)).apply()
+        }
+    }
+
+    private fun scheduleAppSave() {
+        appSaveJob?.cancel()
+        appSaveJob = viewModelScope.launch {
+            delay(400)
+            prefs.edit().putString(PREF_APP, AppJson.storage.encodeToString(docStore.state.app)).apply()
         }
     }
 
@@ -356,6 +488,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadProject(id: String) {
         viewModelScope.launch {
+            // the project being left keeps what changed in its last moments (its save was only waiting for the pause)
+            if (hasProject && dirtyProject) { saveJob?.cancel(); persistNow() }
             var project = repo.getProject(id) ?: return@launch
 
             // V2: migrate a pre-envelope-file project to disk-backed storage
@@ -384,9 +518,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 repo.saveProject(project)
             }
 
-            _activeProject.value = project
-            _scriptText.value    = editorText(project.script)
-            _scriptError.value   = null
+            compileJob?.cancel()
+            hasProject = true
+            dirtyProject = false
+            // the store tells the flows and the editor (a reset), then the kept history comes back
+            docStore.load(DocState(project, docStore.state.amplitude, docStore.state.app))
+            restoreHistory(project)
+            publishHistoryFlags()
             _audioFileName.value = project.audioFilePath?.let { File(it).name }
             _exportedFile.value  = emptyList()
         }
@@ -415,43 +553,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             repo.deleteProject(id)
+            runCatching { historyFile(id).delete() }
         }
     }
 
-    private fun updateActive(transform: (ProjectDef) -> ProjectDef) {
-        _activeProject.update { it?.let(transform) }
+    /** Every typed change to the open project: one atomic update of the store (I13), one history step, saved by the listener. */
+    private fun updateActive(label: String? = null, gesture: String? = null, transform: (ProjectDef) -> ProjectDef) {
+        if (!hasProject) return
+        val key = gesture?.let { gestures.key(it, android.os.SystemClock.elapsedRealtime()) }
+        val r = docStore.update(Origin.CONTROL, key, label) { st -> st.copy(project = transform(st.project)) }
+        if (r is ApplyResult.Refused) android.util.Log.w("MainViewModel", "a change was refused: ${r.errors.firstOrNull()}")
+    }
+
+    /** Applies what the user typed so far, so a button that acts on the script acts on what the editor shows. */
+    private fun flushEditor() {
+        compileJob?.cancel()
+        editor.commit()
     }
 
     // ── Script editing ────────────────────────────────────────────────────────
 
     fun onScriptTextChanged(raw: String) {
-        _scriptText.value = raw
-        runCatching {
-            val parsed = ScriptText.decode(json, raw)
-            _scriptError.value = null
-            val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
-            val report = ScriptValidator.report(
-                parsed, soundEffectIds,
-                _activeProject.value?.let { it.audioFilePath != null },
-                _activeProject.value?.let { it.backgroundMusic.musicFilePath != null },
-                _activeProject.value?.transcript ?: "")
-            setRepair(report)
-            _scriptWarnings.value = report.warnings.map { it.message }
-            // E3: Debounce the updateActive call — previously it fired immediately
-            // on every keystroke, triggering a timeline recompile and a playhead
-            // reset mid-typing. Now the compile only runs after 400ms of no typing,
-            // matching the save debounce cadence.
-            compileJob?.cancel()
-            compileJob = viewModelScope.launch {
-                delay(400)
-                updateActive { it.copy(script = parsed) }
-            }
-        }.onFailure {
-            _scriptError.value = it.message?.take(120)
-            _scriptWarnings.value = emptyList()
-            setRepair(null)
+        // The text is the draft at once (the editor never lags or loses a character). After 400 ms of no typing it is applied to
+        // the document as ONE change (E3: no timeline recompile mid-typing) and the validator runs on the result. Text that cannot
+        // be applied changes nothing and says where it stopped (I15).
+        editor.edit(raw)
+        compileJob?.cancel()
+        compileJob = viewModelScope.launch {
+            delay(400)
+            withContext(Dispatchers.Default) { editor.commit() }
         }
-        scheduleSave()
+    }
+
+    /** "Changed elsewhere, tap to reload": the editor takes the document's text and drops the typing that was not applied. */
+    fun reloadScriptText() {
+        compileJob?.cancel()
+        editor.reload()
     }
 
     /**
@@ -517,92 +654,75 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _canUndoPatch = MutableStateFlow(false)
     val canUndoPatch: StateFlow<Boolean> = _canUndoPatch.asStateFlow()
 
-    private fun patchUndo(context: Context) =
-        com.example.engine.PatchUndo(com.example.engine.FilePatchUndoStore(java.io.File(context.filesDir, "patch_undo")))
+    private val _canRedo = MutableStateFlow(false)
+    val canRedo: StateFlow<Boolean> = _canRedo.asStateFlow()
 
-    fun refreshPatchUndo(context: Context) {
-        val id = _activeProject.value?.id
-        _canUndoPatch.value = id != null && runCatching { patchUndo(context).has(id) }.getOrDefault(false)
-    }
+    /** The history lives in the document store and is kept with the project (J5); this refreshes what the screen shows. */
+    fun refreshPatchUndo(context: Context) { publishHistoryFlags() }
 
-    /** Puts [parsed] in the project at once (the import path without the file read), refreshes the warnings and saves. */
-    private fun setScriptNow(parsed: AnimScript) {
-        compileJob?.cancel(); saveJob?.cancel()
-        updateActive { it.copy(script = parsed) }
-        _scriptText.value  = editorText(parsed)
-        _scriptError.value = null
-        val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
-        val report = ScriptValidator.report(
-            parsed, soundEffectIds,
-            _activeProject.value?.let { it.audioFilePath != null },
-            _activeProject.value?.let { it.backgroundMusic.musicFilePath != null },
-            _activeProject.value?.transcript ?: "")
-        setRepair(report)
-        _scriptWarnings.value = report.warnings.map { it.message }
-        saveActiveProject()
-    }
-
-    /** Applies the AI's patch to a copy, checks it, and only then to the project (the previous text is kept for [undoPatch]). True when applied. */
+    /** Applies the AI's patch to the document as ONE change (checked on a copy first), one undo step. True when applied. */
     fun applyPatch(context: Context, patchText: String): Boolean =
         try {
-            applyPatchChecked(context, patchText)
+            applyPatchChecked(patchText)
         } catch (e: Exception) {
             _patchReport.value = listOf("the patch could not be applied: ${e.message?.take(100)}")
             false
         }
 
-    private fun applyPatchChecked(context: Context, patchText: String): Boolean {
-        val project = _activeProject.value ?: return false
-        val soundEffectIds = project.soundEffects.map { it.id }.toSet()
-        val outcome = com.example.engine.ScriptPatch.apply(
-            _scriptText.value, patchText,
-            decode = { ScriptText.decode(AppJson.storage, it) },
-            warnings = { s ->
-                ScriptValidator.report(s, soundEffectIds, project.audioFilePath != null, project.backgroundMusic.musicFilePath != null)
-                    .warnings.map { it.message }
-            })
-        return when (outcome) {
-            is com.example.engine.ScriptPatch.Outcome.Refused -> {
+    private fun applyPatchChecked(patchText: String): Boolean {
+        if (!hasProject) return false
+        // what the user typed counts: the draft is applied first, and a draft that cannot be read stops the patch
+        compileJob?.cancel()
+        val flushed = editor.commit()
+        if (flushed is ApplyResult.Refused) {
+            _patchReport.value = listOf("the script text in the editor cannot be read, so the patch was not applied:") + flushed.errors.take(2)
+            return false
+        }
+        return when (val outcome = AiPatch.apply(docStore, patchText, DocValidation::warnings)) {
+            is AiPatch.Outcome.Refused -> {
                 _patchReport.value = outcome.errors
                 false
             }
-            is com.example.engine.ScriptPatch.Outcome.Applied -> {
-                val decoded = ScriptText.decode(AppJson.storage, outcome.text)
-                val sorted = decoded.copy(
-                    events = decoded.events.sortedBy { it.timeSec },
-                    overlayLayers = decoded.overlayLayers.sortedBy { it.startSec })
-                patchUndo(context).push(project.id, _scriptText.value)
-                setScriptNow(sorted)
+            is AiPatch.Outcome.Unchanged -> {
                 _patchReport.value = emptyList()
-                _canUndoPatch.value = true
+                viewModelScope.launch { _message.emit("The patch changed nothing") }
+                true
+            }
+            is AiPatch.Outcome.Applied -> {
+                _patchReport.value = emptyList()
                 viewModelScope.launch { _message.emit("Patch applied: ${outcome.opCount} op(s). Undo is in the Patch dialog.") }
                 true
             }
         }
     }
 
-    /** Restores the script text from before the last applied patch (one level). True when something was restored. */
-    fun undoPatch(context: Context): Boolean =
+    /** Takes back the last change of the document, whoever made it (one history for controls, the editor and the AI). True when done. */
+    fun undoPatch(context: Context): Boolean = stepHistory(redo = false)
+
+    /** Does the change that was taken back again. True when done. */
+    fun redoPatch(): Boolean = stepHistory(redo = true)
+
+    private fun stepHistory(redo: Boolean): Boolean =
         try {
-            undoPatchChecked(context)
+            if (!hasProject) false else {
+                flushEditor()
+                val label = if (redo) docStore.redoLabel else docStore.undoLabel
+                when (if (redo) docStore.redo() else docStore.undo()) {
+                    is ApplyResult.Applied -> {
+                        _patchReport.value = emptyList()
+                        viewModelScope.launch { _message.emit((if (redo) "Redone: " else "Undone: ") + (label ?: "change")) }
+                        true
+                    }
+                    else -> {
+                        viewModelScope.launch { _message.emit(if (redo) "Nothing to redo" else "Nothing to undo") }
+                        false
+                    }
+                }
+            }
         } catch (e: Exception) {
-            _patchReport.value = listOf("the undo could not run: ${e.message?.take(100)}")
+            _patchReport.value = listOf("the ${if (redo) "redo" else "undo"} could not run: ${e.message?.take(100)}")
             false
         }
-
-    private fun undoPatchChecked(context: Context): Boolean {
-        val project = _activeProject.value ?: return false
-        val undo = patchUndo(context)
-        val previous = undo.pop(project.id) ?: return false
-        return runCatching { setScriptNow(ScriptText.decode(AppJson.storage, previous)) }
-            .onSuccess {
-                _patchReport.value = emptyList()
-                _canUndoPatch.value = false
-                viewModelScope.launch { _message.emit("Patch undone") }
-            }
-            .onFailure { viewModelScope.launch { _message.emit("Could not restore the previous script: ${it.message?.take(80)}") } }
-            .isSuccess
-    }
 
     // F1: Import a .json animation script from a file URI.
     fun importScript(context: Context, uri: Uri) {
@@ -613,24 +733,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ?.bufferedReader()?.readText()
                 } ?: run { _message.emit("Couldn't read file"); return@launch }
 
-                val parsed = ScriptText.decode(AppJson.storage, content)
-                // Cancel any pending compile/save and apply immediately
-                compileJob?.cancel(); saveJob?.cancel()
-                updateActive { it.copy(script = parsed) }
-                _scriptText.value  = editorText(parsed)
-                _scriptError.value = null
-                val soundEffectIds = _activeProject.value?.soundEffects?.map { it.id }?.toSet() ?: emptySet()
-                val report = ScriptValidator.report(
-                    parsed, soundEffectIds,
-                    _activeProject.value?.let { it.audioFilePath != null },
-                    _activeProject.value?.let { it.backgroundMusic.musicFilePath != null },
-                    _activeProject.value?.transcript ?: "")
-                setRepair(report)
-                val warnings = report.warnings.map { it.message }
-                _scriptWarnings.value = warnings
+                // the file replaces the script: one change like any other text, and the editor shows it at once
+                compileJob?.cancel()
+                val result = withContext(Dispatchers.Default) {
+                    docStore.applySectionText(Sections.SCRIPT, content, Origin.JSON_EDITOR, label = "import script")
+                }
+                if (result is ApplyResult.Refused) {
+                    _message.emit("Invalid script file: ${result.errors.firstOrNull()?.take(80)}")
+                    return@launch
+                }
+                editor.reload()
+                val after = docStore.state
+                val warnings = withContext(Dispatchers.Default) { DocValidation.warnings(after) }
                 saveActiveProject()
                 _message.emit(
-                    "Script imported — ${parsed.events.size} events" +
+                    "Script imported — ${after.project.script.events.size} events" +
                         if (warnings.isNotEmpty()) " (${warnings.size} warning${if (warnings.size > 1) "s" else ""} — see Script tab)" else ""
                 )
             }.onFailure {
@@ -714,16 +831,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun insertScriptEvent(poseId: String, atSec: Float) {
-        val project = _activeProject.value ?: return
-        val newScript = project.script.copy(
-            events = (project.script.events + ScriptEvent(atSec, poseId, 0.5f))
-                .sortedBy { it.timeSec }
-        )
-        compileJob?.cancel()
-        updateActive { it.copy(script = newScript) }
-        _scriptText.value  = editorText(newScript)
-        _scriptError.value = null
-        saveActiveProject()
+        if (!hasProject) return
+        flushEditor()
+        updateActive(label = "insert event") { p ->
+            p.copy(script = p.script.copy(events = (p.script.events + ScriptEvent(atSec, poseId, 0.5f)).sortedBy { it.timeSec }))
+        }
     }
 
     /**
@@ -734,45 +846,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * saves typing out a whole layer object by hand for the common case.
      */
     fun insertOverlayLayer(layer: com.example.data.OverlayLayer) {
-        val project = _activeProject.value ?: return
-        val newScript = project.script.copy(
-            overlayLayers = (project.script.overlayLayers + layer)
-                .sortedBy { it.startSec }
-        )
-        compileJob?.cancel()
-        updateActive { it.copy(script = newScript) }
-        _scriptText.value  = editorText(newScript)
-        _scriptError.value = null
-        saveActiveProject()
+        if (!hasProject) return
+        flushEditor()
+        updateActive(label = "insert overlay") { p ->
+            p.copy(script = p.script.copy(overlayLayers = (p.script.overlayLayers + layer).sortedBy { it.startSec }))
+        }
     }
 
     // ── Appearance / Export ───────────────────────────────────────────────────
 
     fun updateAppearance(appearance: AppearanceSettings) {
-        updateActive { it.copy(appearance = appearance) }
-        scheduleSave()
+        updateActive(gesture = "appearance") { it.copy(appearance = appearance) }
     }
 
     fun updateExportSettings(settings: ExportSettings) {
-        updateActive { it.copy(exportSettings = settings) }
-        scheduleSave()
+        updateActive(gesture = "export") { it.copy(exportSettings = settings) }
     }
 
     // ── Amplitude settings ────────────────────────────────────────────────────
 
     fun updateAmplitudeSettings(settings: AmplitudeSettings) {
-        _amplitudeSettings.value = settings
-        amplitudeSaveJob?.cancel()
-        amplitudeSaveJob = viewModelScope.launch {
-            delay(400)
-            prefs.edit().putString(PREF_AMPLITUDE, AppJson.storage.encodeToString(settings)).apply()
-        }
+        val key = gestures.key("amplitude", android.os.SystemClock.elapsedRealtime())
+        docStore.update(Origin.CONTROL, key, "amplitude") { it.copy(amplitude = settings) }
     }
 
     private fun loadAmplitudeSettings(): AmplitudeSettings {
         val raw = prefs.getString(PREF_AMPLITUDE, null) ?: return AmplitudeSettings()
         return runCatching { AppJson.storage.decodeFromString<AmplitudeSettings>(raw) }
             .getOrDefault(AmplitudeSettings())
+    }
+
+    private fun loadAppSettings(): AppSettings {
+        val raw = prefs.getString(PREF_APP, null) ?: return AppSettings()
+        return runCatching { AppJson.storage.decodeFromString<AppSettings>(raw) }
+            .getOrDefault(AppSettings())
     }
 
     // ── Audio import ──────────────────────────────────────────────────────────
@@ -879,7 +986,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateReferenceOverlay(transform: (ReferenceOverlay) -> ReferenceOverlay) {
-        updateActive { it.copy(referenceOverlay = transform(it.referenceOverlay)) }
+        updateActive(gesture = "reference") { it.copy(referenceOverlay = transform(it.referenceOverlay)) }
         scheduleSave()
     }
 
@@ -922,7 +1029,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateBackgroundMusic(transform: (BackgroundMusicSettings) -> BackgroundMusicSettings) {
-        updateActive { it.copy(backgroundMusic = transform(it.backgroundMusic)) }
+        updateActive(gesture = "music") { it.copy(backgroundMusic = transform(it.backgroundMusic)) }
         scheduleSave()
     }
 
@@ -1037,7 +1144,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateSoundEffectVolume(id: String, volume: Float) {
-        updateActive { proj ->
+        updateActive(gesture = "sfx:$id") { proj ->
             proj.copy(soundEffects = proj.soundEffects.map {
                 if (it.id == id) it.copy(volume = volume) else it
             })
@@ -1385,11 +1492,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         // Last in the class so every property it reads is initialised (WP1.6d).
+        docStore.addListener { onDocEvent(it) }
+        editor.setListener { publishEditor(it) }
         scheduleBackgroundGlesCheck()
     }
 
     companion object {
         private const val PREF_AMPLITUDE = "amplitude_settings_json"
+        private const val PREF_APP = "app_settings_json"
+        private const val NO_PROJECT = "no-project"
         private const val STARTUP_CHECK_DELAY_MS = 10_000L
         private const val STARTUP_CHECK_RETRY_MS = 20_000L
         private const val STARTUP_CHECK_ATTEMPTS = 30

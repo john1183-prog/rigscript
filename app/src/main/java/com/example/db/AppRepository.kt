@@ -36,7 +36,8 @@ class AppRepository(private val db: AppDatabase) {
             runCatching { json.decodeFromString<ProjectDef>(entity.projectJson) }.getOrNull()
         }
 
-    suspend fun saveProject(project: ProjectDef) {
+    /** Saves [project] and returns the modification stamp it was saved with (the undo history kept beside it carries the same stamp). */
+    suspend fun saveProject(project: ProjectDef): Long {
         val updated = project.copy(lastModifiedMs = System.currentTimeMillis())
         db.projectDao().upsert(
             ProjectEntity(
@@ -46,6 +47,7 @@ class AppRepository(private val db: AppDatabase) {
                 projectJson    = json.encodeToString(updated)
             )
         )
+        return updated.lastModifiedMs
     }
 
     suspend fun deleteProject(id: String) = db.projectDao().deleteById(id)

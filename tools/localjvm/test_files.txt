@@ -67,3 +67,4 @@ RigcheckGapTest.kt
 DocStoreUpdateTest.kt
 EditorPresenterTest.kt
 AiPatchTest.kt
+DocSingleWriterTest.kt

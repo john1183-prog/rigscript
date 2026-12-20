@@ -1,0 +1,76 @@
+package com.example
+
+import com.example.data.ProjectDef
+import com.example.engine.doc.ApplyResult
+import com.example.engine.doc.DocJson
+import com.example.engine.doc.DocState
+import com.example.engine.doc.DocStore
+import com.example.engine.doc.DocValidation
+import com.example.engine.doc.J
+import com.example.engine.doc.ProjectDoc
+import com.example.engine.doc.Sections
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * V3 gate G9 on the JVM, as a probe (L1.5): how long the document core takes on a script of 10,000 overlay layers. The numbers are
+ * printed as `CAPTURE|perf:doc:...` lines, which the CI report shows; the test itself only guards against a catastrophe (a few
+ * seconds), because a shared CI machine is too noisy for a tight gate. The budgets to judge them by: one appearance change in at
+ * most 1 ms and one script field of 10,000 layers in at most 20 ms. Where a number is over, the incremental element decode of C2
+ * (decode only the touched element) is the work package that brings it down.
+ */
+class DocPerfProbeTest {
+    private val codec = Fixtures.docCodec()
+    private val layers = 10_000
+
+    private fun bigScript(): String {
+        val sb = StringBuilder("""{"events":[{"timeSec":0,"pose":"stand_straight"},{"timeSec":3,"pose":"explain"}],"overlayLayers":[""")
+        for (i in 0 until layers) {
+            if (i > 0) sb.append(',')
+            sb.append("""{"id":"l$i","type":"text","text":"HELLO $i","startSec":${i * 0.1},"endSec":${i * 0.1 + 2},"slot":"upper"}""")
+        }
+        return sb.append("]}").toString()
+    }
+
+    private fun store(): DocStore =
+        DocStore(DocState(ProjectDef(id = "p-1", projectName = "Big", script = Fixtures.scriptFromText(bigScript()), lastModifiedMs = 1L)), codec)
+
+    private fun medianMs(runs: Int, block: (Int) -> Unit): Double {
+        val times = ArrayList<Double>()
+        for (i in 0 until runs) {
+            val t0 = System.nanoTime()
+            block(i)
+            times += (System.nanoTime() - t0) / 1e6
+        }
+        times.sort()
+        return times[times.size / 2]
+    }
+
+    private fun note(name: String, ms: Double): Double {
+        println("CAPTURE|perf:doc:$name|${"%.2f".format(ms)} ms (median, $layers layers)")
+        return ms
+    }
+
+    @Test
+    fun theDocumentCoreOnTenThousandLayers() {
+        val s = store()
+        val worst = ArrayList<Double>()
+        // the first change builds the cached trees; the cold number is the worst case a user sees once
+        val t0 = System.nanoTime()
+        s.set("/appearance/boneColor", J.num(1L))
+        worst += note("first-change-cold", (System.nanoTime() - t0) / 1e6)
+        worst += note("appearance-set", medianMs(5) { s.set("/appearance/boneColor", J.num(10L + it)) })
+        worst += note("appearance-typed-update", medianMs(5) { i ->
+            s.update { st -> st.copy(project = st.project.copy(appearance = st.project.appearance.copy(boneColor = 100L + i))) }
+        })
+        worst += note("script-field-set", medianMs(3) { i -> s.set("/script/overlayLayers/37/startSec", J.num(4.0f + i)) })
+        val text = DocJson.compact(ProjectDoc.encodeSection(s.state, Sections.SCRIPT, codec, lean = true))
+        worst += note("script-text-apply", medianMs(2) { i ->
+            val r = s.applySectionText(Sections.SCRIPT, text.replaceFirst("\"HELLO 38\"", "\"HELLO $i\""))
+            assertTrue(r.toString(), r is ApplyResult.Applied || r is ApplyResult.Unchanged)
+        })
+        worst += note("validator", medianMs(1) { DocValidation.report(s.state) })
+        worst += note("editor-text-render", medianMs(2) { ProjectDoc.encodeSection(s.state, Sections.SCRIPT, codec, lean = true) })
+        assertTrue("a catastrophe guard, not the budget: $worst", worst.all { it < 8000.0 })
+    }
+}

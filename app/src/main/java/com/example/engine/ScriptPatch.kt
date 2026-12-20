@@ -14,7 +14,6 @@ import com.example.engine.doc.PatchEngine
 import com.example.engine.doc.PatchResult
 import com.example.engine.doc.PatchText
 import com.example.engine.doc.PathPolicy
-import java.io.File
 
 /**
  * Applies a patch written by the AI after it reviewed a render to the SCRIPT text. Since V3 (L1.2) this is a thin adapter over the
@@ -28,7 +27,7 @@ import java.io.File
  * text is still read as plain JSON, so its `"@name"` times are still strings when the patch touches them (the decode resolves them).
  *
  * The result is checked on a COPY: every op must apply, the patched text must decode, and it must not add a validator warning
- * the script did not already have; otherwise nothing is applied and [Outcome.Refused] lists why. [PatchUndo] keeps one step back.
+ * the script did not already have; otherwise nothing is applied and [Outcome.Refused] lists why. (The document store keeps the one history, with undo and redo.)
  */
 object ScriptPatch {
     /** The limits are the engine's sanity caps (20,000 ops, 4 MB of patch text); the old 200 ops and 60,000 characters are gone. */
@@ -151,26 +150,4 @@ object ScriptPatch {
         val count = if (change is Change.Ops) change.ops.size else applied.forward.size
         return Outcome.Applied(newText, count, afterWarnings.size)
     }
-}
-
-/** Where [PatchUndo] keeps the script text from before the last patch (one text per project, no Room schema change). */
-interface PatchUndoStore {
-    fun read(id: String): String?
-    fun write(id: String, text: String)
-    fun delete(id: String)
-}
-
-/** One level of undo for applied patches: [push] before applying, [pop] to get the previous text back (and forget it). */
-class PatchUndo(private val store: PatchUndoStore) {
-    fun push(projectId: String, previousText: String) = store.write(projectId, previousText)
-    fun has(projectId: String): Boolean = store.read(projectId) != null
-    fun pop(projectId: String): String? = store.read(projectId)?.also { store.delete(projectId) }
-}
-
-/** The app's store: one file per project under [dir]. The id is reduced to safe characters for the file name. */
-class FilePatchUndoStore(private val dir: File) : PatchUndoStore {
-    private fun file(id: String) = File(dir, id.filter { it.isLetterOrDigit() || it == '-' || it == '_' } + ".json")
-    override fun read(id: String): String? = file(id).takeIf { it.isFile }?.readText(Charsets.UTF_8)
-    override fun write(id: String, text: String) { dir.mkdirs(); file(id).writeText(text, Charsets.UTF_8) }
-    override fun delete(id: String) { file(id).delete() }
 }

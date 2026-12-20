@@ -304,8 +304,10 @@ object DiagnosticsRunner {
             val where = writeReport(app, report(parity, complete = true))
             if (where == null) notes += "The report files could not be written; the summary below is all there is."
             val perf = perfGroup(app, dir, onLine)
+            val document = documentGroup(onLine)
             val verdictSummary = DiagnosticsReport.summary(report(parity, complete = true))
-            return Outcome(if (perf == null) verdictSummary else verdictSummary + "\n" + perf, where)
+            val tail = listOfNotNull(perf, document).joinToString("\n")
+            return Outcome(if (tail.isEmpty()) verdictSummary else verdictSummary + "\n" + tail, where)
         } finally {
             withContext(kotlinx.coroutines.NonCancellable) { runCatching { dir.deleteRecursively() } }
         }
@@ -325,6 +327,26 @@ object DiagnosticsRunner {
         } catch (e: Throwable) {
             Log.w(TAG, "Performance group failed", e)
             "PERFORMANCE GROUP did not run: ${e.message ?: e.javaClass.simpleName}\n"
+        }
+    }
+
+    /**
+     * V3 L1.5: the document group runs after the performance group, on the installed build (R8 included): the settings, the text,
+     * the AI patch and the kept history of the document core, on a scratch store that never touches a project. It never changes the
+     * verdict and never throws (cancellation excepted); its line is appended to the summary.
+     */
+    private suspend fun documentGroup(onLine: (String) -> Unit): String? {
+        currentCoroutineContext().ensureActive()
+        onLine("Document group: settings, text, patch and history on this build")
+        return try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                com.example.engine.doc.DocSelfCheck.run(com.example.data.KotlinxDocCodec).summary
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Log.w(TAG, "Document group failed", e)
+            "DOCUMENT GROUP did not run: ${e.message ?: e.javaClass.simpleName}"
         }
     }
 

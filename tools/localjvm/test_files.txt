@@ -68,3 +68,5 @@ DocStoreUpdateTest.kt
 EditorPresenterTest.kt
 AiPatchTest.kt
 DocSingleWriterTest.kt
+DocSelfCheckTest.kt
+DocLaunchSafetyTest.kt

@@ -1,11 +1,8 @@
 package com.example
 
-import com.example.engine.PatchUndo
-import com.example.engine.PatchUndoStore
 import com.example.engine.ScriptPatch
 import com.example.engine.ScriptValidator
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -141,26 +138,6 @@ class ScriptPatchTest {
         val text = """{"a":1.0,"b":[1e3,-2,"x\ny\u00e9\"q"],"c":null,"d":true}"""
         val t = ScriptPatch.writeJson(ScriptPatch.parseJson(text))
         assertEquals("{\"a\":1.0,\"b\":[1e3,-2,\"x\\ny\u00e9\\\"q\"],\"c\":null,\"d\":true}", t)
-    }
-
-    private class MemoryStore : PatchUndoStore {
-        val m = HashMap<String, String>()
-        override fun read(id: String) = m[id]
-        override fun write(id: String, text: String) { m[id] = text }
-        override fun delete(id: String) { m.remove(id) }
-    }
-
-    @Test
-    fun undoRestoresThePreviousTextOnceAndOnlyOnce() {
-        val undo = PatchUndo(MemoryStore())
-        assertTrue(!undo.has("p"))
-        val a = applied("""[{"op":"replace","path":"/events/0/pose","value":"wave"}]""")
-        undo.push("p", base)
-        assertTrue(undo.has("p"))
-        assertTrue(a.text != base)
-        assertEquals(base, undo.pop("p"))
-        assertNull("single level", undo.pop("p"))
-        assertTrue(!undo.has("p"))
     }
 
     // V3 L1.2: the engine behind the adapter is complete RFC 6902 and 7386; the script-relative paths and the guards stay as they were.

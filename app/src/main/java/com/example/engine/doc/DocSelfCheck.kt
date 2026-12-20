@@ -1,0 +1,100 @@
+package com.example.engine.doc
+
+import com.example.data.AnimScript
+import com.example.data.ProjectDef
+
+/**
+ * The document group of the Self-test (V3, L1.5), the one device gate for the document core. The same checks run as a unit test on
+ * the JVM; on the phone they run on the build that is installed (the staging build with R8 included), so a serialization class
+ * that the shrinker broke, a codec that differs on a real device or a history that does not survive shows up as a failed check
+ * with a name. Pure Kotlin over a [DocCodec]; it never touches the app's own project.
+ */
+object DocSelfCheck {
+    class Result(val total: Int, val failures: List<String>) {
+        val ok: Boolean get() = failures.isEmpty()
+        val summary: String
+            get() = if (ok) "DOCUMENT GROUP: all $total checks passed (settings, text, history, patch)"
+            else "DOCUMENT GROUP: ${failures.size} of $total checks FAILED: " + failures.take(4).joinToString("; ")
+    }
+
+    /** A value for [d] that differs from its default (the same rule the registry tests use). */
+    fun sampleValue(d: SettingDef): J {
+        val def = d.default
+        return when (d.type) {
+            SettingType.BOOL -> J.Bool.of(!(def as J.Bool).value)
+            SettingType.INT -> {
+                if (d.choices != null) J.Num(d.choices.first { it != (def as J.Num).raw })
+                else J.num(if ((def as J.Num).raw.toInt() != d.max!!.toInt()) d.max.toInt() else d.min!!.toInt())
+            }
+            SettingType.FLOAT -> {
+                val atMax = def is J.Num && Math.abs(def.raw.toDouble() - d.max!!) < 1e-9
+                J.num((if (atMax) d.min!! else d.max!!).toFloat())
+            }
+            SettingType.COLOR -> J.num(if ((def as J.Num).raw.toLong() == 0xFF123456L) 0xFF654321L else 0xFF123456L)
+            SettingType.TEXT -> J.Str("/data/sample.bin")
+            SettingType.CHOICE -> J.Str(d.choices!!.first { it != (def as J.Str).value })
+        }
+    }
+
+    fun run(codec: DocCodec): Result {
+        val failures = ArrayList<String>()
+        var total = 0
+        fun check(name: String, test: () -> Boolean) {
+            total++
+            try {
+                if (!test()) failures += name
+            } catch (e: Exception) {
+                failures += "$name: ${e.javaClass.simpleName} ${e.message?.take(60)}"
+            }
+        }
+        val base = DocState(ProjectDef(id = "self-test", projectName = "Self-test", script = AnimScript.DEMO, lastModifiedMs = 1L))
+
+        // every setting of the registry can be set by a control and is put back by one undo
+        for (d in SettingsRegistry.all) check(d.pointer) {
+            val v = sampleValue(d)
+            val s = DocStore(base, codec)
+            s.set(d.pointer, v) is ApplyResult.Applied && DocJson.equal(v, d.valueIn(s.state)) &&
+                s.undo() is ApplyResult.Applied && DocJson.equal(d.default, d.valueIn(s.state))
+        }
+
+        check("the full document text reads back as no change") {
+            DocStore(base, codec).applyText(ProjectDoc.text(base, codec, lean = false)) is ApplyResult.Unchanged
+        }
+        check("the lean document text reads back as no change") {
+            DocStore(base, codec).applyText(ProjectDoc.text(base, codec, lean = true)) is ApplyResult.Unchanged
+        }
+        check("the script on its own reads back as no change") {
+            val text = DocJson.compact(ProjectDoc.encodeSection(base, Sections.SCRIPT, codec))
+            DocStore(base, codec).applySectionText(Sections.SCRIPT, text) is ApplyResult.Unchanged
+        }
+        check("a typed change is one small change and undoes") {
+            val s = DocStore(base, codec)
+            val r = s.update { it.copy(project = it.project.copy(projectName = "Renamed")) }
+            r is ApplyResult.Applied && r.event.forward.size == 1 && s.state.project.projectName == "Renamed" &&
+                s.undo() is ApplyResult.Applied && s.state.project.projectName == "Self-test"
+        }
+        check("the text of a section applies and undoes") {
+            val s = DocStore(base, codec)
+            s.applySectionText(Sections.TRANSCRIPT, "\"hello\"") is ApplyResult.Applied && s.state.project.transcript == "hello" &&
+                s.undo() is ApplyResult.Applied && s.state.project.transcript.isEmpty()
+        }
+        check("the AI patch applies as one step and undoes") {
+            val s = DocStore(base, codec)
+            val o = AiPatch.apply(s, """[{"op":"replace","path":"/markers/probe","value":1.5}]""", DocValidation::warnings)
+            o is AiPatch.Outcome.Applied && s.state.project.script.markers["probe"] == 1.5f && s.undoDepth == 1 &&
+                s.undo() is ApplyResult.Applied && s.state.project.script.markers["probe"] == null
+        }
+        check("text that is not JSON changes nothing and names a line") {
+            val s = DocStore(base, codec)
+            val r = s.applyText("{ not json")
+            r is ApplyResult.Refused && r.line != null && s.revision == 0L
+        }
+        check("the history is kept as text and put back") {
+            val s = DocStore(base, codec)
+            s.update { it.copy(project = it.project.copy(projectName = "Renamed")) }
+            val b = DocStore(s.state, codec)
+            b.importHistory(s.exportHistory()) && b.canUndo && b.undo() is ApplyResult.Applied && b.state.project.projectName == "Self-test"
+        }
+        return Result(total, failures)
+    }
+}

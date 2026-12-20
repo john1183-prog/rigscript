@@ -121,23 +121,7 @@ class SettingsRegistryTest {
 
     // ------------------------------------------------------------------------------------------------ G1 on the JVM: every setting is settable
 
-    private fun sample(d: SettingDef): J {
-        val def = d.default
-        return when (d.type) {
-            SettingType.BOOL -> J.Bool.of(!(def as J.Bool).value)
-            SettingType.INT -> {
-                if (d.choices != null) J.Num(d.choices.first { it != (def as J.Num).raw })
-                else J.num(if ((def as J.Num).raw.toInt() != d.max!!.toInt()) d.max.toInt() else d.min!!.toInt())
-            }
-            SettingType.FLOAT -> {
-                val atMax = def is J.Num && Math.abs(def.raw.toDouble() - d.max!!) < 1e-9
-                J.num((if (atMax) d.min!! else d.max!!).toFloat())
-            }
-            SettingType.COLOR -> J.num(if ((def as J.Num).raw.toLong() == 0xFF123456L) 0xFF654321L else 0xFF123456L)
-            SettingType.TEXT -> J.Str("/data/sample.bin")
-            SettingType.CHOICE -> J.Str(d.choices!!.first { it != (def as J.Str).value })
-        }
-    }
+    private fun sample(d: SettingDef): J = com.example.engine.doc.DocSelfCheck.sampleValue(d)
 
     @Test
     fun everySettingCanBeSetThroughTheOnePatchPathAndReadBack() {

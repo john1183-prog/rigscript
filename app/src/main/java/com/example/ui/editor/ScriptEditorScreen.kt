@@ -53,6 +53,7 @@ fun ScriptEditorScreen(
     val project        by vm.activeProject.collectAsStateWithLifecycle()
     val scriptText     by vm.scriptText.collectAsStateWithLifecycle()
     val scriptError    by vm.scriptError.collectAsStateWithLifecycle()
+    val changedElsewhere by vm.scriptChangedElsewhere.collectAsStateWithLifecycle()
     val scriptWarnings by vm.scriptWarnings.collectAsStateWithLifecycle()
     val messages       = vm.message
 
@@ -399,6 +400,16 @@ fun ScriptEditorScreen(
                     fontSize = 11.sp,
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
+            }
+
+            // V3: a control, the AI or undo changed the script while the editor holds typing that was not applied; the typing is kept
+            if (changedElsewhere) {
+                TextButton(
+                    onClick = { vm.reloadScriptText() },
+                    modifier = Modifier.padding(bottom = 6.dp)
+                ) {
+                    Text("Changed elsewhere. Tap to reload (your typing is kept until you do)", fontSize = 11.sp)
+                }
             }
 
             // Semantic warnings block

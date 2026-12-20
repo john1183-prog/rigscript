@@ -1052,6 +1052,7 @@ STEPS = [
     # V3 (the counts below stay the V2 map of 1-64): step 73 is in TEST_CHECKLIST.md section 9.
     ("73", "AUTO", "perf group of the self-test: the numbers, then against the budgets", "perf perf_report.json; budget perf_report.json --baseline BASE.json"),
     ("74", "MANUAL", "staging build installs, opens, and the self-test passes on it", "the self-test text; diag diagnostics_report.json; perf perf_report.json"),
+    ("75", "MANUAL", "document group of the self-test passes (settings, text, patch, history); undo and the kept history in the editor", "the self-test text: the DOCUMENT GROUP line"),
 ]
 
 

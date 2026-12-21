@@ -1,5 +1,8 @@
 package com.example
 
+import org.junit.Assert.assertEquals
+import com.example.engine.doc.EditorPresenter
+import com.example.engine.doc.DocTextView
 import com.example.data.ProjectDef
 import com.example.engine.doc.ApplyResult
 import com.example.engine.doc.DocJson
@@ -80,6 +83,18 @@ class DocPerfProbeTest {
         val validator = note("validator", medianMs(3) { DocValidation.report(s.state) })
         worst += validator
         worst += note("editor-text-render", medianMs(2) { ProjectDoc.encodeSection(s.state, Sections.SCRIPT, codec, lean = true) })
+        // L2.1: the JSON editor over the whole document: the first writing with its index, then one control change spliced into it
+        val view = DocTextView(codec, null)
+        var shown = ""
+        note("editor-indexed-render", medianMs(2) { shown = view.render(s.state) })
+        assertTrue(shown.length > 100_000)
+        val editor = EditorPresenter(s, null, { view.render(it) }, null, view)
+        var k = 0
+        val splice = note("editor-splice", medianMs(5) { k++; s.set("/script/overlayLayers/37/startSec", J.num(20f + k)) })
+        assertTrue("the change was spliced into the editor's text", view.splices >= 5)
+        assertEquals(DocTextView(codec, null).render(s.state), editor.view.text)
+        assertTrue("one change with the editor open must not write the whole text again: $splice ms", splice < 400.0)
+
         assertTrue("a catastrophe guard, not the budget: $worst", worst.all { it < 8000.0 })
         assertTrue("one script field must not read all $layers layers again: $field ms (budget 20)", field < 250.0)
         assertTrue("the validator must not compare every pair of $layers layers: $validator ms (about 60 once the pairs come from a sweep)", validator < 600.0)

@@ -66,6 +66,7 @@ SettingsRegistryTest.kt
 RigcheckGapTest.kt
 DocStoreUpdateTest.kt
 EditorPresenterTest.kt
+DocTextTest.kt
 AiPatchTest.kt
 DocSingleWriterTest.kt
 DocSelfCheckTest.kt

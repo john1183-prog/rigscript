@@ -40,12 +40,13 @@ object KotlinxDocCodec : DocCodec {
 
     override fun itemLists(section: String): Set<String> = if (section == Sections.SCRIPT) ScriptItems.LISTS.keys else emptySet()
 
-    override fun encodeItem(state: DocState, section: String, list: String, index: Int): J? {
+    override fun encodeItem(state: DocState, section: String, list: String, index: Int, lean: Boolean): J? {
         if (section != Sections.SCRIPT) return null
         val s = state.project.script
+        val json = if (lean) AppJson.lean else AppJson.storage
         val text = when (list) {
-            "events" -> s.events.getOrNull(index)?.let { AppJson.storage.encodeToString(it) }
-            "overlayLayers" -> s.overlayLayers.getOrNull(index)?.let { AppJson.storage.encodeToString(it) }
+            "events" -> s.events.getOrNull(index)?.let { json.encodeToString(it) }
+            "overlayLayers" -> s.overlayLayers.getOrNull(index)?.let { json.encodeToString(it) }
             else -> null
         } ?: return null
         return DocJson.parse(text)

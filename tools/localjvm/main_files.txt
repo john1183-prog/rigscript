@@ -83,5 +83,6 @@ engine/doc/SettingsRegistry.kt
 engine/doc/DocValidation.kt
 engine/doc/GestureClock.kt
 engine/doc/AiPatch.kt
+engine/doc/DocText.kt
 engine/doc/EditorPresenter.kt
 engine/doc/DocSelfCheck.kt

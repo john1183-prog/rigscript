@@ -37,8 +37,11 @@ interface DocCodec {
      */
     fun itemLists(section: String): Set<String> = emptySet()
 
-    /** The tree of item [index] of [list] in [section] of [state], every field (what [encode] holds at that place); null when it cannot say. */
-    fun encodeItem(state: DocState, section: String, list: String, index: Int): J? = null
+    /**
+     * The tree of item [index] of [list] in [section] of [state] (what [encode] holds at that place, with the same [lean]); null when
+     * it cannot say. The editor text uses the lean form to replace one item without encoding the whole list.
+     */
+    fun encodeItem(state: DocState, section: String, list: String, index: Int, lean: Boolean = false): J? = null
 
     /**
      * [state] with the items of [list] that [trees] names (index to tree) read from their trees and swapped in. Every other item stays

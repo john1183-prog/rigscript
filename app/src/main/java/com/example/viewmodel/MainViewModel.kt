@@ -19,6 +19,8 @@ import com.example.engine.doc.DocEvent
 import com.example.engine.doc.DocState
 import com.example.engine.doc.DocStore
 import com.example.engine.doc.DocValidation
+import com.example.data.KotlinxDocCodec
+import com.example.engine.doc.DocTextView
 import com.example.engine.doc.EditorPresenter
 import com.example.engine.doc.GestureClock
 import com.example.engine.doc.Origin
@@ -45,12 +47,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val repo          = AppRepository(db)
     private val prefs = app.getSharedPreferences("rigscript_prefs", Context.MODE_PRIVATE)
     // E1: Use shared AppJson — was a private Json instance duplicated here, in AppRepository, and AppDatabase
-    private val json  get() = AppJson.pretty   // pretty only for the script editor display
-
-    /** The editor text for [script]: every field for a small script, only the non-default fields for a big one (see [EditorLimits]). */
-    private fun editorText(script: AnimScript): String =
-        if (EditorLimits.useLean(script.overlayLayers.size, script.events.size)) AppJson.lean.encodeToString(script)
-        else json.encodeToString(script)
 
     // ── Project list ──────────────────────────────────────────────────────────
 
@@ -104,7 +100,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val scriptChangedElsewhere: StateFlow<Boolean> = _scriptChangedElsewhere.asStateFlow()
 
     /** The editor's half of the two-view rule: a local draft, one apply after the pause, no echo (see EditorPresenter). */
-    private val editor = EditorPresenter(docStore, Sections.SCRIPT, { editorText(it.project.script) })
+    private val scriptTextView = DocTextView(KotlinxDocCodec, Sections.SCRIPT, { st ->
+        // every field for a small script, only the non-default fields for a big one (see EditorLimits)
+        EditorLimits.useLean(st.project.script.overlayLayers.size, st.project.script.events.size)
+    })
+    private val editor = EditorPresenter(docStore, Sections.SCRIPT, { scriptTextView.render(it) }, null, scriptTextView)
+
+    /** The whole-document editor (V3 L2.1, C5), alive only while its view is chosen. */
+    @Volatile private var documentEditor: EditorPresenter? = null
+    private val activeEditor: EditorPresenter get() = documentEditor ?: editor
+
+    /** What the JSON editor screen shows: which text (the script's or the whole document's) and that presenter's view. */
+    data class EditorPane(val document: Boolean, val view: EditorPresenter.View)
+
+    private val _editorPane = MutableStateFlow(EditorPane(false, editor.view))
+    val editorPane: StateFlow<EditorPane> = _editorPane.asStateFlow()
 
     /** Semantic (not JSON-syntax) validation warnings — see ScriptValidator's doc comment for why this is separate from _scriptError. */
     private val _scriptWarnings = MutableStateFlow<List<String>>(emptyList())
@@ -438,6 +448,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _scriptText.value = v.text
         _scriptError.value = v.error?.take(120)
         _scriptChangedElsewhere.value = v.changedElsewhere
+        if (documentEditor == null) _editorPane.value = EditorPane(false, v)
         if (v.error != null) { _scriptWarnings.value = emptyList(); setRepair(null) }
     }
 
@@ -568,7 +579,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Applies what the user typed so far, so a button that acts on the script acts on what the editor shows. */
     private fun flushEditor() {
         compileJob?.cancel()
-        editor.commit()
+        activeEditor.commit()
+    }
+
+    /**
+     * Shows the whole document in the JSON editor, or the script alone again. Typing that cannot be applied is never dropped by a
+     * switch: the view stays and says why.
+     */
+    fun setEditingDocument(on: Boolean) {
+        if (on == (documentEditor != null)) return
+        flushEditor()
+        if (activeEditor.view.dirty) {
+            notify("Fix or reload the text first: it has not been applied")
+            return
+        }
+        if (on) {
+            val text = DocTextView(KotlinxDocCodec, null)
+            val presenter = EditorPresenter(docStore, null, { text.render(it) }, null, text)
+            documentEditor = presenter
+            presenter.setListener { v -> if (documentEditor === presenter) _editorPane.value = EditorPane(true, v) }
+            _editorPane.value = EditorPane(true, presenter.view)
+        } else {
+            documentEditor?.close()
+            documentEditor = null
+            _editorPane.value = EditorPane(false, editor.view)
+        }
     }
 
     // ── Script editing ────────────────────────────────────────────────────────
@@ -577,18 +612,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // The text is the draft at once (the editor never lags or loses a character). After 400 ms of no typing it is applied to
         // the document as ONE change (E3: no timeline recompile mid-typing) and the validator runs on the result. Text that cannot
         // be applied changes nothing and says where it stopped (I15).
-        editor.edit(raw)
+        val target = activeEditor
+        target.edit(raw)
         compileJob?.cancel()
         compileJob = viewModelScope.launch {
             delay(400)
-            withContext(Dispatchers.Default) { editor.commit() }
+            withContext(Dispatchers.Default) { target.commit() }
         }
     }
 
     /** "Changed elsewhere, tap to reload": the editor takes the document's text and drops the typing that was not applied. */
     fun reloadScriptText() {
         compileJob?.cancel()
-        editor.reload()
+        activeEditor.reload()
     }
 
     /**
@@ -673,7 +709,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!hasProject) return false
         // what the user typed counts: the draft is applied first, and a draft that cannot be read stops the patch
         compileJob?.cancel()
-        val flushed = editor.commit()
+        val flushed = activeEditor.commit()
         if (flushed is ApplyResult.Refused) {
             _patchReport.value = listOf("the script text in the editor cannot be read, so the patch was not applied:") + flushed.errors.take(2)
             return false
@@ -743,6 +779,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 editor.reload()
+                documentEditor?.reload()
                 val after = docStore.state
                 val warnings = withContext(Dispatchers.Default) { DocValidation.warnings(after) }
                 saveActiveProject()

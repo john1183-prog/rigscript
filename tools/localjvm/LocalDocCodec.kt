@@ -47,7 +47,7 @@ object LocalDocCodec : DocCodec {
 
     override fun itemLists(section: String): Set<String> = if (section == Sections.SCRIPT) ScriptItems.LISTS.keys else emptySet()
 
-    override fun encodeItem(state: DocState, section: String, list: String, index: Int): J? {
+    override fun encodeItem(state: DocState, section: String, list: String, index: Int, lean: Boolean): J? {
         if (section != Sections.SCRIPT) return null
         val s = state.project.script
         val item: Any = when (list) {
@@ -55,7 +55,7 @@ object LocalDocCodec : DocCodec {
             "overlayLayers" -> s.overlayLayers.getOrNull(index)
             else -> null
         } ?: return null
-        return toJ(item, false)
+        return toJ(item, lean)
     }
 
     override fun decodeItems(state: DocState, section: String, list: String, trees: Map<Int, J>): DocState? {

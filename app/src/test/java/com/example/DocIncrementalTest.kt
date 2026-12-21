@@ -47,9 +47,9 @@ class DocIncrementalTest {
 
         override fun itemLists(section: String): Set<String> = inner.itemLists(section)
 
-        override fun encodeItem(state: DocState, section: String, list: String, index: Int): J? {
+        override fun encodeItem(state: DocState, section: String, list: String, index: Int, lean: Boolean): J? {
             itemEncodes++
-            return inner.encodeItem(state, section, list, index)
+            return inner.encodeItem(state, section, list, index, lean)
         }
 
         override fun decodeItems(state: DocState, section: String, list: String, trees: Map<Int, J>): DocState? {

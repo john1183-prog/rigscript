@@ -20,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.engine.EditorLimits
 import com.example.engine.Transcript
+import com.example.engine.doc.TextEdits
 import com.example.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
@@ -51,9 +54,11 @@ fun ScriptEditorScreen(
     val context        = LocalContext.current
     val scope          = rememberCoroutineScope()
     val project        by vm.activeProject.collectAsStateWithLifecycle()
-    val scriptText     by vm.scriptText.collectAsStateWithLifecycle()
-    val scriptError    by vm.scriptError.collectAsStateWithLifecycle()
-    val changedElsewhere by vm.scriptChangedElsewhere.collectAsStateWithLifecycle()
+    val pane           by vm.editorPane.collectAsStateWithLifecycle()
+    val scriptError    = pane.view.error?.take(120)
+    val changedElsewhere = pane.view.changedElsewhere
+    // the whole-document editor lives only while this screen shows it
+    DisposableEffect(Unit) { onDispose { vm.setEditingDocument(false) } }
     val scriptWarnings by vm.scriptWarnings.collectAsStateWithLifecycle()
     val messages       = vm.message
 
@@ -79,7 +84,7 @@ fun ScriptEditorScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Edit Script",
+                            text = if (pane.document) "Edit Document" else "Edit Script",
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 18.sp
                         )
@@ -468,6 +473,12 @@ fun ScriptEditorScreen(
                 }
             }
 
+            // V3 L2.1: the script alone, or the whole document (project, settings and script) as one text
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+                FilterChip(selected = !pane.document, onClick = { vm.setEditingDocument(false) }, label = { Text("Script", fontSize = 11.sp) })
+                FilterChip(selected = pane.document, onClick = { vm.setEditingDocument(true) }, label = { Text("Whole document", fontSize = 11.sp) })
+            }
+
             // Fullscreen JSON text editor filling all remaining space
             Box(
                 Modifier
@@ -482,9 +493,24 @@ fun ScriptEditorScreen(
                         RoundedCornerShape(8.dp)
                     )
             ) {
+                // The field keeps its own cursor. When the text is replaced from elsewhere (a control, the AI, undo) the cursor
+                // follows the edits; typing never goes through this path.
+                var field by remember(pane.document) { mutableStateOf(TextFieldValue(pane.view.text)) }
+                var serial by remember(pane.document) { mutableStateOf(pane.view.serial) }
+                if (serial != pane.view.serial) {
+                    val edits = pane.view.edits?.takeIf { pane.view.serial == serial + 1 }
+                    val length = pane.view.text.length
+                    fun follow(at: Int) = (if (edits != null) TextEdits.map(at, edits) else at).coerceIn(0, length)
+                    field = TextFieldValue(pane.view.text, TextRange(follow(field.selection.start), follow(field.selection.end)))
+                    serial = pane.view.serial
+                }
                 BasicTextField(
-                    value = scriptText,
-                    onValueChange = { vm.onScriptTextChanged(it) },
+                    value = field,
+                    onValueChange = { v ->
+                        val typed = v.text != field.text
+                        field = v
+                        if (typed) vm.onScriptTextChanged(v.text)
+                    },
                     textStyle = TextStyle(
                         color = Color(0xFFB0C4DE),
                         fontFamily = FontFamily.Monospace,

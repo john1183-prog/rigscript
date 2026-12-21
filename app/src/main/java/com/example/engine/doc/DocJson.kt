@@ -292,11 +292,34 @@ object DocJson {
         return n
     }
 
-    private fun prettyWrite(v: J, sb: StringBuilder, level: Int, indent: Int, inlineMax: Int) {
+    /**
+     * The same text as [pretty], and the places of its parts: [root] gets the span of [v], and every multi-line container at a depth
+     * below [maxDepth] gets the spans of its members (an inline container is one span). The text editor's index is built this way (C5).
+     */
+    fun prettyIndexed(v: J, root: TextNode, maxDepth: Int, indent: Int = 2, inlineMax: Int = 80): String =
+        StringBuilder().also { prettyWrite(v, it, 0, indent, inlineMax, root, maxDepth) }.toString()
+
+    /** The text of [v] as it is written at nesting [level] (what a member of a document at that depth looks like), recording spans in [node]. */
+    fun prettyAt(v: J, level: Int, node: TextNode?, maxDepth: Int, indent: Int = 2, inlineMax: Int = 80): String =
+        StringBuilder().also { prettyWrite(v, it, level, indent, inlineMax, node, maxDepth) }.toString()
+
+    private fun prettyWrite(v: J, sb: StringBuilder, level: Int, indent: Int, inlineMax: Int, node: TextNode? = null, maxDepth: Int = 0) {
+        val startPos = sb.length
+        prettyBody(v, sb, level, indent, inlineMax, node, maxDepth)
+        if (node != null) {
+            node.start = startPos
+            node.end = sb.length
+            node.container = v is J.Obj || v is J.Arr
+            node.array = v is J.Arr
+        }
+    }
+
+    private fun prettyBody(v: J, sb: StringBuilder, level: Int, indent: Int, inlineMax: Int, node: TextNode?, maxDepth: Int) {
         when (v) {
             is J.Obj -> when {
                 v.members.isEmpty() -> sb.append("{}")
                 inlineLength(v, inlineMax - level * indent) >= 0 -> {
+                    node?.inline = true
                     sb.append('{')
                     var first = true
                     for ((k, x) in v.members) {
@@ -315,7 +338,8 @@ object DocJson {
                         first = false
                         pad(sb, (level + 1) * indent)
                         quote(k, sb); sb.append(": ")
-                        prettyWrite(x, sb, level + 1, indent, inlineMax)
+                        val kid = node?.takeIf { it.depth < maxDepth }?.addKid(k)
+                        prettyWrite(x, sb, level + 1, indent, inlineMax, kid, maxDepth)
                     }
                     sb.append('\n'); pad(sb, level * indent); sb.append('}')
                 }
@@ -323,6 +347,7 @@ object DocJson {
             is J.Arr -> when {
                 v.items.isEmpty() -> sb.append("[]")
                 inlineLength(v, inlineMax - level * indent) >= 0 -> {
+                    node?.inline = true
                     sb.append('[')
                     var first = true
                     for (x in v.items) {
@@ -339,7 +364,8 @@ object DocJson {
                         if (!first) sb.append(",\n")
                         first = false
                         pad(sb, (level + 1) * indent)
-                        prettyWrite(x, sb, level + 1, indent, inlineMax)
+                        val kid = node?.takeIf { it.depth < maxDepth }?.addKid(null)
+                        prettyWrite(x, sb, level + 1, indent, inlineMax, kid, maxDepth)
                     }
                     sb.append('\n'); pad(sb, level * indent); sb.append(']')
                 }
@@ -416,5 +442,45 @@ object DocJson {
         val x = a.toBigDecimalOrNull() ?: return false
         val y = b.toBigDecimalOrNull() ?: return false
         return x.compareTo(y) == 0
+    }
+}
+
+/**
+ * The place of one value in the text the editor shows: [start] to [end] (the value only, never the comma after it or the blanks before
+ * it). A multi-line container keeps the places of its members down to the depth the index is built for; an inline container, a scalar
+ * and a member at that depth are leaves. Built by [DocJson.prettyIndexed] and [DocJson.prettyAt], kept up to date by [DocTextView].
+ */
+class TextNode(val depth: Int) {
+    var start = 0
+    var end = 0
+    var inline = false
+    var container = false
+    var array = false
+    var keys: ArrayList<String>? = null
+    var kids: ArrayList<TextNode>? = null
+
+    val length: Int get() = end - start
+
+    internal fun addKid(key: String?): TextNode {
+        val kid = TextNode(depth + 1)
+        if (key != null) (keys ?: ArrayList<String>().also { keys = it }).add(key)
+        (kids ?: ArrayList<TextNode>().also { kids = it }).add(kid)
+        return kid
+    }
+
+    /** The member [key] of an object, or null. */
+    fun kid(key: String): TextNode? {
+        val k = keys ?: return null
+        val i = k.indexOf(key)
+        return if (i < 0) null else kids?.get(i)
+    }
+
+    /** Item [index] of an array, or null. */
+    fun kid(index: Int): TextNode? = if (keys == null) kids?.getOrNull(index) else null
+
+    /** Moves this span and every span below it by [by] characters. */
+    fun shiftAll(by: Int) {
+        start += by; end += by
+        kids?.forEach { it.shiftAll(by) }
     }
 }

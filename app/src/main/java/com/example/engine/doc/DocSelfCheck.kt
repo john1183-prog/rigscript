@@ -1,6 +1,7 @@
 package com.example.engine.doc
 
 import com.example.data.AnimScript
+import com.example.data.OverlayLayer
 import com.example.data.ProjectDef
 
 /**
@@ -105,6 +106,18 @@ object DocSelfCheck {
             a.set(path, value) is ApplyResult.Applied && b.set(path, value) is ApplyResult.Applied && a.state == b.state &&
                 DocJson.equal(a.tree(Sections.SCRIPT), ProjectDoc.encodeSection(a.state, Sections.SCRIPT, codec)) &&
                 a.undo() is ApplyResult.Applied && a.state == base
+        }
+        check("the editor's text follows a change in place and equals the text written whole") {
+            val layers = List(60) { OverlayLayer(id = "st$it", type = "text", text = "Line $it", startSec = it.toFloat(), endSec = it + 1f) }
+            val s = DocStore(base.copy(project = base.project.copy(script = base.project.script.copy(overlayLayers = layers))), codec)
+            val text = DocTextView(codec, null)
+            val editor = EditorPresenter(s, null, { text.render(it) }, null, text)
+            s.set("/script/overlayLayers/30/startSec", J.num(12.5f))
+            s.set("/script/overlayLayers/31/x", J.num(0.25f))
+            s.set("/script/overlayLayers/31/x", J.num(0.5f))   // back to its default: it leaves the lean text
+            val same = editor.view.text == DocTextView(codec, null).render(s.state)
+            editor.close()
+            same && text.splices == 3
         }
         check("the history is kept as text and put back") {
             val s = DocStore(base, codec)

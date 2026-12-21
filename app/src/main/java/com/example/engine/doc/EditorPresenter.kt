@@ -13,13 +13,17 @@ package com.example.engine.doc
  *   reload"); [reload] takes the document's text.
  *
  * [section] is what the text stands for: one section (the script editor) or null for the whole document. [render] writes the
- * text of a state. The listener of [setListener] is told the new [View] after every change of it, outside any lock.
+ * text of a state. With a [splicer] a change from elsewhere replaces only the changed spans of the text (while the draft is still
+ * the text that the splicer wrote) and the [View] says which ([View.edits]), so a view can keep the cursor where it was; otherwise,
+ * or when the splicer cannot say, the text is written again whole. The listener of [setListener] is told the new [View] after every
+ * change of it, outside any lock.
  */
 class EditorPresenter(
     private val store: DocStore,
     private val section: String?,
     private val render: (DocState) -> String,
-    private val guard: DocStore.Guard? = null
+    private val guard: DocStore.Guard? = null,
+    private val splicer: TextSplicer? = null
 ) {
     /** What the editor shows. [error] is a sentence about the draft (it also names the line and column when it is not valid JSON). */
     class View(
@@ -28,7 +32,11 @@ class EditorPresenter(
         val error: String?,
         val line: Int?,
         val column: Int?,
-        val changedElsewhere: Boolean
+        val changedElsewhere: Boolean,
+        /** What the last replacement of the text changed, in the offsets of the text before it; null when the text was written whole. */
+        val edits: List<TextEdit>? = null,
+        /** Counts the replacements of the text that did not come from typing, so a view knows [edits] is new. */
+        val serial: Long = 0L
     )
 
     private val lock = Any()
@@ -38,10 +46,13 @@ class EditorPresenter(
     private var line: Int? = null
     private var column: Int? = null
     private var stale = false
+    private var inSync = true          // the draft is exactly the text the splicer wrote
+    private var edits: List<TextEdit>? = null
+    private var serial = 0L
     @Volatile private var listener: ((View) -> Unit)? = null
     private val detach: () -> Unit = store.addListener { onEvent(it) }
 
-    private fun viewLocked() = View(draft, dirty, error, line, column, stale)
+    private fun viewLocked() = View(draft, dirty, error, line, column, stale, edits, serial)
 
     val view: View get() = synchronized(lock) { viewLocked() }
 
@@ -52,7 +63,7 @@ class EditorPresenter(
     /** The user typed: the text becomes the draft. Nothing is applied yet. */
     fun edit(text: String): View {
         val v = synchronized(lock) {
-            if (text != draft) { draft = text; dirty = true }
+            if (text != draft) { draft = text; dirty = true; inSync = false }
             viewLocked()
         }
         tell(v)
@@ -68,6 +79,7 @@ class EditorPresenter(
 
     private fun replaceLocked(state: DocState) {
         draft = render(state); dirty = false; error = null; line = null; column = null; stale = false
+        inSync = true; edits = null; serial++
     }
 
     /**
@@ -97,7 +109,14 @@ class EditorPresenter(
         val shown = e.reset || section == null || section in e.sections
         if (!shown) return
         val v = synchronized(lock) {
-            if (!dirty || e.reset) replaceLocked(e.state) else stale = true
+            if (e.reset) replaceLocked(e.state)
+            else if (!dirty) {
+                val sp = if (inSync && splicer != null) splicer.splice(e, draft) else null
+                if (sp != null) {
+                    if (sp.edits.isNotEmpty()) { draft = sp.text; edits = sp.edits; serial++ }
+                    error = null; line = null; column = null; stale = false
+                } else replaceLocked(e.state)
+            } else stale = true
             viewLocked()
         }
         tell(v)

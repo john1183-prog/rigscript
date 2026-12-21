@@ -506,28 +506,30 @@ object ScriptValidator {
                 warnings += "Overlay layer(s) with endSec <= startSec will never be visible: ${bad.joinToString { it.id.ifBlank { "(unnamed)" } }}"
             }
 
-        // Clash detection — O(n^2) over layer count, fine since a project
-        // realistically has a handful to a few dozen overlay layers, same
-        // scale assumption as the cue-list linear scans elsewhere. Skipped
-        // for physics-driven layers on EITHER side: their x/y is only a
-        // launch point, not a resting position, so comparing raw x/y
-        // between two moving layers doesn't mean anything about whether
-        // they'll actually collide on screen.
-        for (i in layers.indices) {
-            for (j in i + 1 until layers.size) {
+        // Clash detection: two layers clash when their windows overlap in time AND they share a slot, or both have no slot and sit near
+        // the same x/y. Skipped for physics-driven layers on EITHER side: their x/y is only a launch point, not a resting position,
+        // so comparing raw x/y between two moving layers doesn't mean anything about whether they'll actually collide on screen.
+        // The pairs come from a sweep over the start times (V3, L2.0; it used to compare every pair, 50 million checks for 10,000
+        // layers), in the order the nested loops gave: first layer ascending, then second. At most TimePairs.MAX_LISTED pairs are
+        // listed; a script with more says how many more in one line.
+        if (layers.size > 1) {
+            val clashes = TimePairs.find(
+                FloatArray(layers.size) { layers[it].startSec }, FloatArray(layers.size) { layers[it].endSec }, TimePairs.MAX_LISTED
+            ) { i, j ->
                 val a = layers[i]; val b = layers[j]
-                if (a.physics != "none" || b.physics != "none") continue
-                if (a.type == "transition" || b.type == "transition") continue // a transition covers the whole frame by design
-                val windowsOverlap = a.startSec < b.endSec && b.startSec < a.endSec
-                if (!windowsOverlap) continue
-                val sameSlot = a.slot != null && a.slot == b.slot
-                val nearSamePosition = a.slot == null && b.slot == null &&
-                    kotlin.math.abs(a.x - b.x) < 0.08f && kotlin.math.abs(a.y - b.y) < 0.08f
-                if (sameSlot || nearSamePosition) {
-                    val aLabel = a.id.ifBlank { "@${a.startSec}s" }
-                    val bLabel = b.id.ifBlank { "@${b.startSec}s" }
-                    warnings += "Overlay layers '$aLabel' and '$bLabel' overlap in both time and position — they may visually collide on screen."
-                }
+                a.physics == "none" && b.physics == "none" &&
+                    a.type != "transition" && b.type != "transition" && // a transition covers the whole frame by design
+                    ((a.slot != null && a.slot == b.slot) ||
+                        (a.slot == null && b.slot == null && kotlin.math.abs(a.x - b.x) < 0.08f && kotlin.math.abs(a.y - b.y) < 0.08f))
+            }
+            for (n in 0 until clashes.size) {
+                val a = layers[clashes.first[n]]; val b = layers[clashes.second[n]]
+                val aLabel = a.id.ifBlank { "@${a.startSec}s" }
+                val bLabel = b.id.ifBlank { "@${b.startSec}s" }
+                warnings += "Overlay layers '$aLabel' and '$bLabel' overlap in both time and position — they may visually collide on screen."
+            }
+            if (clashes.total > clashes.size) {
+                warnings += "${clashes.total - clashes.size} more overlay layer pairs overlap in both time and position — only the first ${clashes.size} are listed above."
             }
         }
 

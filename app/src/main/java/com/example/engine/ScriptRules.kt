@@ -146,26 +146,40 @@ internal object ScriptRules {
 
     private fun textBoxOverlap(script: AnimScript): List<Finding> {
         val layers = textLayers(script).filter { it.physics == "none" }
-        val out = ArrayList<Finding>()
-        for (i in layers.indices) for (j in i + 1 until layers.size) {
-            val a = layers[i]; val b = layers[j]
-            if (!(a.startSec < b.endSec && b.startSec < a.endSec)) continue
-            if (alreadyCollides(a, b)) continue
-            val ba = textBox(a) ?: continue
-            val bb = textBox(b) ?: continue
+        if (layers.size < 2) return emptyList()
+        val boxes = Array(layers.size) { textBox(layers[it]) }
+        // the part of the smaller box that two text boxes cover, or null when they do not touch or a box cannot be estimated
+        fun covered(i: Int, j: Int): Float? {
+            val ba = boxes[i] ?: return null
+            val bb = boxes[j] ?: return null
             val ix = min(ba[2], bb[2]) - max(ba[0], bb[0])
             val iy = min(ba[3], bb[3]) - max(ba[1], bb[1])
-            if (ix <= 0f || iy <= 0f) continue
+            if (ix <= 0f || iy <= 0f) return null
             val smaller = min((ba[2] - ba[0]) * (ba[3] - ba[1]), (bb[2] - bb[0]) * (bb[3] - bb[1]))
-            if (smaller <= 0f) continue
-            val frac = ix * iy / smaller
-            if (frac > TEXT_OVERLAP_FRACTION) {
-                out += Finding(
-                    "text-box-overlap", Severity.WARNING,
-                    "Text layers '${label(a)}' and '${label(b)}' overlap by about ${(frac * 100f).toInt().coerceAtMost(100)}% of the smaller box while both are visible (approximate check).",
-                    "Move one of the two texts to another slot or position, or change their start and end times so they are not visible together."
-                )
-            }
+            if (smaller <= 0f) return null
+            return ix * iy / smaller
+        }
+        // pairs whose windows overlap come from a sweep over the start times (V3, L2.0), in the order the nested loops gave
+        val found = TimePairs.find(
+            FloatArray(layers.size) { layers[it].startSec }, FloatArray(layers.size) { layers[it].endSec }, TimePairs.MAX_LISTED
+        ) { i, j -> !alreadyCollides(layers[i], layers[j]) && (covered(i, j) ?: 0f) > TEXT_OVERLAP_FRACTION }
+        val hint = "Move one of the two texts to another slot or position, or change their start and end times so they are not visible together."
+        val out = ArrayList<Finding>()
+        for (n in 0 until found.size) {
+            val i = found.first[n]; val j = found.second[n]
+            val frac = covered(i, j) ?: continue
+            out += Finding(
+                "text-box-overlap", Severity.WARNING,
+                "Text layers '${label(layers[i])}' and '${label(layers[j])}' overlap by about ${(frac * 100f).toInt().coerceAtMost(100)}% of the smaller box while both are visible (approximate check).",
+                hint
+            )
+        }
+        if (found.total > found.size) {
+            out += Finding(
+                "text-box-overlap", Severity.WARNING,
+                "${found.total - found.size} more text layer pairs overlap while both are visible (approximate check) — only the first ${found.size} are listed above.",
+                hint
+            )
         }
         return out
     }
@@ -220,12 +234,18 @@ internal object ScriptRules {
     private fun tooManyOverlays(script: AnimScript): Finding? {
         val layers = script.overlayLayers.filter { it.endSec > it.startSec }
         if (layers.size <= MAX_SIMULTANEOUS_OVERLAYS) return null
+        // The most layers visible at one moment is reached at some layer's start. Sweep the starts (V3, L2.0: it used to count the
+        // visible layers again for every start, which is quadratic) and keep the ends of the layers still open in a queue.
+        val byStart = layers.sortedBy { it.startSec }
+        val open = java.util.PriorityQueue<Float>()
         var worst = 0
         var at = 0f
-        for (l in layers.sortedBy { it.startSec }) {
-            val t = l.startSec
-            val n = layers.count { it.startSec <= t && t < it.endSec }
-            if (n > worst) { worst = n; at = t }
+        var i = 0
+        while (i < byStart.size) {
+            val t = byStart[i].startSec
+            while (i < byStart.size && byStart[i].startSec == t) { open.add(byStart[i].endSec); i++ }
+            while (open.isNotEmpty() && open.peek() <= t) open.poll()
+            if (open.size > worst) { worst = open.size; at = t }
         }
         if (worst <= MAX_SIMULTANEOUS_OVERLAYS) return null
         return Finding(

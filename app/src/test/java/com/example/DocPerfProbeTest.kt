@@ -77,9 +77,11 @@ class DocPerfProbeTest {
             val r = s.applySectionText(Sections.SCRIPT, text.replaceFirst("\"HELLO 38\"", "\"HELLO $i\""))
             assertTrue(r.toString(), r is ApplyResult.Applied || r is ApplyResult.Unchanged)
         })
-        worst += note("validator", medianMs(1) { DocValidation.report(s.state) })
+        val validator = note("validator", medianMs(3) { DocValidation.report(s.state) })
+        worst += validator
         worst += note("editor-text-render", medianMs(2) { ProjectDoc.encodeSection(s.state, Sections.SCRIPT, codec, lean = true) })
         assertTrue("a catastrophe guard, not the budget: $worst", worst.all { it < 8000.0 })
         assertTrue("one script field must not read all $layers layers again: $field ms (budget 20)", field < 250.0)
+        assertTrue("the validator must not compare every pair of $layers layers: $validator ms (about 60 once the pairs come from a sweep)", validator < 600.0)
     }
 }

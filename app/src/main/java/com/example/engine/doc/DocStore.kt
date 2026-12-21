@@ -211,11 +211,20 @@ class DocStore(
     ): ApplyResult {
         val r = synchronized(lock) {
             guarded {
-                when (val p = ProjectDoc.parse(text, snap.state, codec)) {
+                val tree = try { DocJson.parse(text) } catch (e: JsonParseException) {
+                    return@guarded ApplyResult.Refused(listOf("not valid JSON: ${e.message}"), e.line, e.column)
+                }
+                var items: Map<String, Set<Int>>? = null
+                val parsed = ProjectDoc.fromTree(tree, snap.state, codec) { state, node ->
+                    val read = readScriptItems(state, node)
+                    items = read?.changed
+                    read?.state ?: ProjectDoc.decodeSection(state, Sections.SCRIPT, node, codec)
+                }
+                when (val p = parsed) {
                     is DocParse.Failed -> ApplyResult.Refused(p.errors, p.line, p.column)
                     is DocParse.Ok -> {
                         val only = if (p.kind == DocKind.LEGACY_SCRIPT) listOf(Sections.SCRIPT) else Sections.ORDER
-                        when (val r = applyTyped(p.state, only, origin, coalesceKey, label, source, guard)) {
+                        when (val r = applyTyped(p.state, only, origin, coalesceKey, label, source, guard, items)) {
                             is ApplyResult.Applied -> ApplyResult.Applied(r.event, p.warnings)
                             is ApplyResult.Unchanged -> ApplyResult.Unchanged(r.revision, p.warnings)
                             is ApplyResult.Refused -> r
@@ -248,10 +257,11 @@ class DocStore(
                 val tree = try { DocJson.parse(text) } catch (e: JsonParseException) {
                     return@guarded ApplyResult.Refused(listOf("not valid JSON: ${e.message}"), e.line, e.column)
                 }
-                val next = try { ProjectDoc.decodeSection(snap.state, section, tree, codec) } catch (e: DocDecodeException) {
+                val read = if (section == Sections.SCRIPT) readScriptItems(snap.state, tree) else null
+                val next = read?.state ?: try { ProjectDoc.decodeSection(snap.state, section, tree, codec) } catch (e: DocDecodeException) {
                     return@guarded ApplyResult.Refused(listOf(e.message ?: "the $section section cannot be read"))
                 }
-                applyTyped(next, listOf(section), origin, coalesceKey, label, source, guard)
+                applyTyped(next, listOf(section), origin, coalesceKey, label, source, guard, read?.changed)
             }
         }
         deliver()
@@ -304,7 +314,8 @@ class DocStore(
         coalesceKey: String?,
         label: String?,
         source: Any?,
-        guard: Guard?
+        guard: Guard?,
+        scriptItems: Map<String, Set<Int>>? = null
     ): ApplyResult {
         val before = snap.state
         val ops = ArrayList<Op>()
@@ -312,7 +323,8 @@ class DocStore(
         for (section in sections) {
             if (typedPart(before, section) == typedPart(next, section)) continue
             val old = cachedTree(section)
-            val new = ProjectDoc.encodeSection(next, section, codec, lean = false)
+            val new = (if (section == Sections.SCRIPT) scriptItems?.let { withItems(old, next, it) } else null)
+                ?: ProjectDoc.encodeSection(next, section, codec, lean = false)
             val d = DocDiff.diff(old, new)
             if (d.isEmpty()) continue
             for (op in d) ops += Op(op.kind, listOf(section) + op.path, op.value, op.from?.let { listOf(section) + it })
@@ -322,6 +334,21 @@ class DocStore(
         // a huge edit (a whole new script pasted) is sent as whole sections instead of thousands of small operations
         val use = if (ops.size > caps.maxOps) whole else ops
         return applyLocked(Change.Ops(use), origin, coalesceKey, label, source, guard, record = true, history = false)
+    }
+
+    /** The text read of the script that reads only changed items ([TextItems]); null means read the whole section. Under the lock. */
+    private fun readScriptItems(state: DocState, node: J): TextItems.Read? =
+        if (codec.itemLists(Sections.SCRIPT).isEmpty()) null else TextItems.read(state, node, cachedTree(Sections.SCRIPT), codec)
+
+    /** [old], the script's canonical tree, with the [changed] items of [next] encoded again; null when the codec cannot say. */
+    private fun withItems(old: J, next: DocState, changed: Map<String, Set<Int>>): J? {
+        val members = LinkedHashMap((old as? J.Obj)?.members ?: return null)
+        for ((list, indexes) in changed) {
+            val items = ArrayList((members[list] as? J.Arr)?.items ?: return null)
+            for (i in indexes) items[i] = codec.encodeItem(next, Sections.SCRIPT, list, i) ?: return null
+            members[list] = J.Arr(items)
+        }
+        return J.Obj(members)
     }
 
     /** Replaces the whole state (a project was opened): the history starts again, every view is told to refresh. */

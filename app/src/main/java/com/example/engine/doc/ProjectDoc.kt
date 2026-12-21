@@ -162,7 +162,12 @@ object ProjectDoc {
      *   ignored with a warning (a script key at the top level is said to belong inside the script section; closed vocabulary, I4).
      * - A tree with keys of neither kind is refused rather than read as an empty script.
      */
-    fun fromTree(tree: J, base: DocState, codec: DocCodec): DocParse {
+    fun fromTree(
+        tree: J,
+        base: DocState,
+        codec: DocCodec,
+        script: (DocState, J) -> DocState = { state, node -> decodeSection(state, Sections.SCRIPT, node, codec) }
+    ): DocParse {
         val root = tree as? J.Obj ?: return DocParse.Failed(listOf("the document must be a JSON object"))
         val keys = root.members.keys
         try {
@@ -173,13 +178,14 @@ object ProjectDoc {
                             "a script has fields like events or overlayLayers"
                     ))
                 }
-                return DocParse.Ok(decodeSection(base, Sections.SCRIPT, root, codec), DocKind.LEGACY_SCRIPT, emptyList())
+                return DocParse.Ok(script(base, root), DocKind.LEGACY_SCRIPT, emptyList())
             }
             val warnings = ArrayList<String>()
             var state = base
             for (section in Sections.ORDER) {
                 val node = root.members[section]
                 state = when {
+                    node != null && section == Sections.SCRIPT -> script(state, node)
                     node != null -> decodeSection(state, section, node, codec)
                     section == Sections.PROJECT -> state
                     else -> decodeSection(state, section, Sections.emptyNode(section), codec)

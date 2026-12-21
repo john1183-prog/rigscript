@@ -107,6 +107,16 @@ object DocSelfCheck {
                 DocJson.equal(a.tree(Sections.SCRIPT), ProjectDoc.encodeSection(a.state, Sections.SCRIPT, codec)) &&
                 a.undo() is ApplyResult.Applied && a.state == base
         }
+        check("the text of one changed overlay layer is read alone and gives the whole read's answer") {
+            val layers = List(6) { OverlayLayer(id = "tx$it", type = "text", text = "Line $it", startSec = it.toFloat(), endSec = it + 1f) }
+            val start = base.copy(project = base.project.copy(script = base.project.script.copy(overlayLayers = layers)))
+            val text = DocJson.compact(ProjectDoc.encodeSection(start, Sections.SCRIPT, codec, lean = true)).replace("Line 3", "Changed")
+            val a = DocStore(start, codec)
+            val b = DocStore(start, WholeSection(codec))
+            a.applySectionText(Sections.SCRIPT, text) is ApplyResult.Applied && b.applySectionText(Sections.SCRIPT, text) is ApplyResult.Applied &&
+                a.state == b.state && a.state.project.script.overlayLayers[3].text == "Changed" &&
+                DocJson.equal(a.tree(Sections.SCRIPT), ProjectDoc.encodeSection(a.state, Sections.SCRIPT, codec))
+        }
         check("the editor's text follows a change in place and equals the text written whole") {
             val layers = List(60) { OverlayLayer(id = "st$it", type = "text", text = "Line $it", startSec = it.toFloat(), endSec = it + 1f) }
             val s = DocStore(base.copy(project = base.project.copy(script = base.project.script.copy(overlayLayers = layers))), codec)

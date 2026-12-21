@@ -73,4 +73,5 @@ DocSelfCheckTest.kt
 DocLaunchSafetyTest.kt
 DocPerfProbeTest.kt
 DocIncrementalTest.kt
+DocTextApplyTest.kt
 TimePairsTest.kt

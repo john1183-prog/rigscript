@@ -5,6 +5,7 @@ import com.example.engine.doc.DocDecodeException
 import com.example.engine.doc.DocJson
 import com.example.engine.doc.DocState
 import com.example.engine.doc.J
+import com.example.engine.doc.ScriptItems
 import com.example.engine.doc.Sections
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -13,7 +14,8 @@ import kotlinx.serialization.encodeToString
  * The app's [DocCodec] (V3, L1.1): the typed classes of a document section to its JSON tree and back, through the TEXT of the
  * existing [AppJson] instances. That makes decoding exactly the call the app already makes (a script goes through [ScriptText], marker
  * references included), and keeps this class free of serialization internals. It costs one text pass each way, which is fine for
- * the settings sections; a faster element-wise path for a huge script is a later optimisation (Phase L3).
+ * the settings sections. A script of thousands of layers is read item by item instead when only fields inside existing events or
+ * layers changed ([decodeItems], L2.0): the same serializers, applied to one item's text.
  *
  * CI-only: the local JVM harness stubs kotlinx.serialization and uses a reflective twin instead.
  */
@@ -34,6 +36,44 @@ object KotlinxDocCodec : DocCodec {
             else -> throw DocDecodeException("not a typed section: $section")
         }
         return DocJson.parse(text)
+    }
+
+    override fun itemLists(section: String): Set<String> = if (section == Sections.SCRIPT) ScriptItems.LISTS.keys else emptySet()
+
+    override fun encodeItem(state: DocState, section: String, list: String, index: Int): J? {
+        if (section != Sections.SCRIPT) return null
+        val s = state.project.script
+        val text = when (list) {
+            "events" -> s.events.getOrNull(index)?.let { AppJson.storage.encodeToString(it) }
+            "overlayLayers" -> s.overlayLayers.getOrNull(index)?.let { AppJson.storage.encodeToString(it) }
+            else -> null
+        } ?: return null
+        return DocJson.parse(text)
+    }
+
+    override fun decodeItems(state: DocState, section: String, list: String, trees: Map<Int, J>): DocState? {
+        if (section != Sections.SCRIPT || trees.isEmpty()) return null
+        val p = state.project
+        val s = p.script
+        if (!ScriptItems.markersClean(s.markers)) return null
+        for ((_, t) in trees) if (!ScriptItems.readableAlone(list, t)) return null
+        return try {
+            // markerWarnings is reset like a whole decode of this tree resets it (nothing in it needs the pre-pass)
+            val script = when (list) {
+                "events" -> s.copy(
+                    events = ScriptItems.swap(s.events, trees.mapValues { AppJson.storage.decodeFromString<ScriptEvent>(DocJson.compact(it.value)) }),
+                    markerWarnings = emptyList()
+                )
+                "overlayLayers" -> s.copy(
+                    overlayLayers = ScriptItems.swap(s.overlayLayers, trees.mapValues { AppJson.storage.decodeFromString<OverlayLayer>(DocJson.compact(it.value)) }),
+                    markerWarnings = emptyList()
+                )
+                else -> return null
+            }
+            state.copy(project = p.copy(script = script))
+        } catch (e: Exception) {
+            null
+        }
     }
 
     override fun decode(state: DocState, section: String, tree: J): DocState {

@@ -72,15 +72,19 @@ interface MarkerTree {
  */
 object MarkerPrePass {
 
+    /** The time fields of an event and of an overlay layer that may hold a reference (the one list the pre-pass and the document core share). */
+    val EVENT_FIELDS: List<String> = listOf("timeSec")
+    val LAYER_FIELDS: List<String> = listOf("startSec", "endSec")
+
     private class Res(val value: Float?, val problem: String?, val note: String? = null)
 
     fun run(root: Any?, tree: MarkerTree): List<String> {
         val warnings = ArrayList<String>()
         val obj = tree.asObject(root) ?: return warnings
         val table = readTable(obj, tree, warnings)
-        resolveList(tree.asArray(obj["events"]), "events", listOf("timeSec"), tree, table, warnings, "event") { describeEvent(it, tree) }
+        resolveList(tree.asArray(obj["events"]), "events", EVENT_FIELDS, tree, table, warnings, "event") { describeEvent(it, tree) }
         resolveBlinks(tree.asArray(obj["blinkEvents"]), tree, table, warnings)
-        resolveList(tree.asArray(obj["overlayLayers"]), "overlayLayers", listOf("startSec", "endSec"), tree, table, warnings, "layer") { describeLayer(it, tree) }
+        resolveList(tree.asArray(obj["overlayLayers"]), "overlayLayers", LAYER_FIELDS, tree, table, warnings, "layer") { describeLayer(it, tree) }
         return warnings
     }
 

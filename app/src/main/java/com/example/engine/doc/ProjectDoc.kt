@@ -30,6 +30,23 @@ interface DocCodec {
 
     /** [state] with [section] replaced by what [tree] says; a field the tree leaves out takes its default. Throws [DocDecodeException]. */
     fun decode(state: DocState, section: String, tree: J): DocState
+
+    /**
+     * The lists of [section] that this codec can read one item at a time (C2, L2.0): [decodeItems] and [encodeItem] work for them.
+     * The default is none, and then every change is read as a whole section.
+     */
+    fun itemLists(section: String): Set<String> = emptySet()
+
+    /** The tree of item [index] of [list] in [section] of [state], every field (what [encode] holds at that place); null when it cannot say. */
+    fun encodeItem(state: DocState, section: String, list: String, index: Int): J? = null
+
+    /**
+     * [state] with the items of [list] that [trees] names (index to tree) read from their trees and swapped in. Every other item stays
+     * the very same object, and nothing else changes except what a whole [decode] of the section would also reset. Null when the
+     * items cannot be read alone, whatever the reason (the caller then reads the whole section, which also gives the error message).
+     * Never throws.
+     */
+    fun decodeItems(state: DocState, section: String, list: String, trees: Map<Int, J>): DocState? = null
 }
 
 /** The sections of a document, in the order they are written. */

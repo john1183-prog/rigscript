@@ -17,6 +17,12 @@ object DocSelfCheck {
             else "DOCUMENT GROUP: ${failures.size} of $total checks FAILED: " + failures.take(4).joinToString("; ")
     }
 
+    /** The codec with its item path hidden: every change is read as a whole section (what the store did before L2.0). */
+    private class WholeSection(private val inner: DocCodec) : DocCodec {
+        override fun encode(state: DocState, section: String, lean: Boolean): J = inner.encode(state, section, lean)
+        override fun decode(state: DocState, section: String, tree: J): DocState = inner.decode(state, section, tree)
+    }
+
     /** A value for [d] that differs from its default (the same rule the registry tests use). */
     fun sampleValue(d: SettingDef): J {
         val def = d.default
@@ -88,6 +94,17 @@ object DocSelfCheck {
             val s = DocStore(base, codec)
             val r = s.applyText("{ not json")
             r is ApplyResult.Refused && r.line != null && s.revision == 0L
+        }
+        check("a field of one overlay layer is read alone and gives the whole read's answer") {
+            val layers = base.project.script.overlayLayers
+            if (layers.isEmpty()) return@check true
+            val path = "/script/overlayLayers/${layers.size - 1}/startSec"
+            val value = J.num(layers.last().startSec + 0.5f)
+            val a = DocStore(base, codec)
+            val b = DocStore(base, WholeSection(codec))
+            a.set(path, value) is ApplyResult.Applied && b.set(path, value) is ApplyResult.Applied && a.state == b.state &&
+                DocJson.equal(a.tree(Sections.SCRIPT), ProjectDoc.encodeSection(a.state, Sections.SCRIPT, codec)) &&
+                a.undo() is ApplyResult.Applied && a.state == base
         }
         check("the history is kept as text and put back") {
             val s = DocStore(base, codec)

@@ -16,8 +16,10 @@ import org.junit.Test
  * V3 gate G9 on the JVM, as a probe (L1.5): how long the document core takes on a script of 10,000 overlay layers. The numbers are
  * printed as `CAPTURE|perf:doc:...` lines, which the CI report shows; the test itself only guards against a catastrophe (a few
  * seconds), because a shared CI machine is too noisy for a tight gate. The budgets to judge them by: one appearance change in at
- * most 1 ms and one script field of 10,000 layers in at most 20 ms. Where a number is over, the incremental element decode of C2
- * (decode only the touched element) is the work package that brings it down.
+ * most 1 ms and one script field of 10,000 layers in at most 20 ms. Since L2.0 a field change inside one layer reads only that layer
+ * (C2), so `script-field-set` is the steady state; `script-field-first` is the first script change of a session, which also pays the
+ * one whole encode that builds the cached tree. The guard on `script-field-set` is loose (a tenth of what the whole read cost) so a
+ * slow CI machine does not fail it, but a return to reading all 10,000 layers does.
  */
 class DocPerfProbeTest {
     private val codec = Fixtures.docCodec()
@@ -63,7 +65,13 @@ class DocPerfProbeTest {
         worst += note("appearance-typed-update", medianMs(5) { i ->
             s.update { st -> st.copy(project = st.project.copy(appearance = st.project.appearance.copy(boneColor = 100L + i))) }
         })
-        worst += note("script-field-set", medianMs(3) { i -> s.set("/script/overlayLayers/37/startSec", J.num(4.0f + i)) })
+        val cold = store()
+        val c0 = System.nanoTime()
+        cold.set("/script/overlayLayers/37/startSec", J.num(3.5f))
+        note("script-field-first", (System.nanoTime() - c0) / 1e6)
+        val field = note("script-field-set", medianMs(5) { i -> s.set("/script/overlayLayers/37/startSec", J.num(4.0f + i)) })
+        worst += field
+        worst += note("script-field-undo-redo", medianMs(4) { i -> if (i % 2 == 0) s.undo() else s.redo() })
         val text = DocJson.compact(ProjectDoc.encodeSection(s.state, Sections.SCRIPT, codec, lean = true))
         worst += note("script-text-apply", medianMs(2) { i ->
             val r = s.applySectionText(Sections.SCRIPT, text.replaceFirst("\"HELLO 38\"", "\"HELLO $i\""))
@@ -72,5 +80,6 @@ class DocPerfProbeTest {
         worst += note("validator", medianMs(1) { DocValidation.report(s.state) })
         worst += note("editor-text-render", medianMs(2) { ProjectDoc.encodeSection(s.state, Sections.SCRIPT, codec, lean = true) })
         assertTrue("a catastrophe guard, not the budget: $worst", worst.all { it < 8000.0 })
+        assertTrue("one script field must not read all $layers layers again: $field ms (budget 20)", field < 250.0)
     }
 }

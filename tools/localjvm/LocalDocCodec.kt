@@ -5,13 +5,16 @@ import com.example.data.AppSettings
 import com.example.data.AppearanceSettings
 import com.example.data.BackgroundMusicSettings
 import com.example.data.ExportSettings
+import com.example.data.OverlayLayer
 import com.example.data.ReferenceOverlay
+import com.example.data.ScriptEvent
 import com.example.data.SoundEffectClip
 import com.example.engine.doc.DocCodec
 import com.example.engine.doc.DocDecodeException
 import com.example.engine.doc.DocJson
 import com.example.engine.doc.DocState
 import com.example.engine.doc.J
+import com.example.engine.doc.ScriptItems
 import com.example.engine.doc.Sections
 import kotlin.reflect.KParameter
 import kotlin.reflect.KProperty1
@@ -42,6 +45,43 @@ object LocalDocCodec : DocCodec {
         return toJ(value, lean)
     }
 
+    override fun itemLists(section: String): Set<String> = if (section == Sections.SCRIPT) ScriptItems.LISTS.keys else emptySet()
+
+    override fun encodeItem(state: DocState, section: String, list: String, index: Int): J? {
+        if (section != Sections.SCRIPT) return null
+        val s = state.project.script
+        val item: Any = when (list) {
+            "events" -> s.events.getOrNull(index)
+            "overlayLayers" -> s.overlayLayers.getOrNull(index)
+            else -> null
+        } ?: return null
+        return toJ(item, false)
+    }
+
+    override fun decodeItems(state: DocState, section: String, list: String, trees: Map<Int, J>): DocState? {
+        if (section != Sections.SCRIPT || trees.isEmpty()) return null
+        val p = state.project
+        val s = p.script
+        if (!ScriptItems.markersClean(s.markers)) return null
+        for ((_, t) in trees) if (!ScriptItems.readableAlone(list, t)) return null
+        return try {
+            val script = when (list) {
+                "events" -> s.copy(
+                    events = ScriptItems.swap(s.events, trees.mapValues { LocalJson.decode(ScriptEvent::class, plain(it.value)) }),
+                    markerWarnings = emptyList()
+                )
+                "overlayLayers" -> s.copy(
+                    overlayLayers = ScriptItems.swap(s.overlayLayers, trees.mapValues { LocalJson.decode(OverlayLayer::class, plain(it.value)) }),
+                    markerWarnings = emptyList()
+                )
+                else -> return null
+            }
+            state.copy(project = p.copy(script = script))
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     override fun decode(state: DocState, section: String, tree: J): DocState {
         val p = state.project
         try {
@@ -62,9 +102,18 @@ object LocalDocCodec : DocCodec {
         } catch (e: DocDecodeException) {
             throw e
         } catch (e: Exception) {
-            throw DocDecodeException("$section cannot be read: ${e.message?.take(160) ?: e::class.java.simpleName}")
+            throw DocDecodeException("$section cannot be read: ${detail(e)}")
         }
     }
+
+    /**
+     * HotSpot drops the message of an implicit exception (a cast, a null, an index) once a hot site keeps throwing it, so the same
+     * bad input would read differently from one call to the next. The harness names the class alone for those; every other message
+     * is built by the code that throws it and stays as it is.
+     */
+    private fun detail(e: Exception): String =
+        if (e is ClassCastException || e is NullPointerException || e is ArrayIndexOutOfBoundsException || e is ArithmeticException) e::class.java.simpleName
+        else e.message?.take(160) ?: e::class.java.simpleName
 
     // ------------------------------------------------------------------------------------------------ typed to tree
 

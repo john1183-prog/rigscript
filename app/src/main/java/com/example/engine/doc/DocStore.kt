@@ -140,6 +140,9 @@ class DocStore(
     /** The canonical JSON tree of [section] for the current state (every field, defaults included). Cached until the section changes. */
     fun tree(section: String): J = synchronized(lock) { cachedTree(section) }
 
+    /** The compact size of [section]'s canonical tree in characters (what the document size cap counts); cached with the tree. */
+    fun chars(section: String): Long = synchronized(lock) { cachedTree(section); sizes[section] ?: 0L }
+
     /** The value at [path] (a section first) in the current state, or null when nothing is there. */
     fun value(path: List<String>): J? {
         if (path.isEmpty()) return null
@@ -426,7 +429,14 @@ class DocStore(
         }
 
         var next = snap.state
+        val kept = HashMap<String, Kept>()
         for (s in sections) {
+            val inc = incremental(next, s, applied.forward, partial[s]!!, newRoot[s]!!)
+            if (inc != null) {
+                next = inc.state
+                kept[s] = inc.kept
+                continue
+            }
             next = try {
                 ProjectDoc.decodeSection(next, s, newRoot[s]!!, codec)
             } catch (e: DocDecodeException) {
@@ -440,7 +450,10 @@ class DocStore(
         // commit
         val rev = snap.revision + 1
         snap = DocSnapshot(next, rev)
-        for (s in sections) { trees.remove(s); sizes.remove(s) }
+        for (s in sections) {
+            val k = kept[s]
+            if (k != null) { trees[s] = k.tree; sizes[s] = k.chars } else { trees.remove(s); sizes.remove(s) }
+        }
         val name = label ?: describe(applied.forward)
         if (record) {
             val entry = HistoryEntry(applied.forward, applied.inverse, origin, coalesceKey, name)
@@ -456,6 +469,66 @@ class DocStore(
         val event = DocEvent(rev, origin, next, sections.toSet(), applied.forward, applied.inverse, source, name, reset = false)
         pending.addLast(event)
         return ApplyResult.Applied(event)
+    }
+
+    /** The cached tree of a section and its compact size, carried over from one state to the next. */
+    private class Kept(val tree: J, val chars: Long)
+
+    private class Incremental(val state: DocState, val kept: Kept)
+
+    /**
+     * The incremental read of C2 (L2.0). When every operation of [forward] that touches [section] is a field-level change inside an
+     * item that already exists in a list the codec reads item by item (a path like `script/overlayLayers/37/startSec`), only those
+     * items are read again, from [patched] (the section's tree after the change), and swapped into the typed state; the cached tree
+     * [old] is carried over with just those items replaced by their canonical encoding, and its size is corrected by the difference.
+     * The cost follows the touched items, not the size of the section: one field of 10,000 layers is about a millisecond.
+     *
+     * Null for anything else (an item added, removed or replaced as a whole, another part of the section, a codec that cannot say,
+     * an item that cannot be read alone, an error of any kind): the caller reads the whole section, which gives the same answer the
+     * store always gave, and every error message. Under the lock.
+     */
+    private fun incremental(state: DocState, section: String, forward: List<Op>, old: J, patched: J): Incremental? = try {
+        incrementalRead(state, section, forward, old, patched)
+    } catch (e: Exception) {
+        null // fail-soft (I11): the whole-section read decides
+    }
+
+    private fun incrementalRead(state: DocState, section: String, forward: List<Op>, old: J, patched: J): Incremental? {
+        val lists = codec.itemLists(section)
+        if (lists.isEmpty()) return null
+        val touched = LinkedHashMap<String, MutableSet<Int>>()
+        for (op in forward) {
+            val p = op.path
+            if (p.isEmpty() || p[0] != section) continue
+            if (p.size < 4 || p[1] !in lists) return null
+            val i = p[2].toIntOrNull() ?: return null
+            touched.getOrPut(p[1]) { LinkedHashSet() } += i
+        }
+        if (touched.isEmpty()) return null
+        val oldObj = old as? J.Obj ?: return null
+        val newObj = patched as? J.Obj ?: return null
+        var chars = sizes[section] ?: return null
+        var next = state
+        val members = LinkedHashMap(oldObj.members)
+        for ((list, indexes) in touched) {
+            val oldList = oldObj.members[list] as? J.Arr ?: return null
+            val newList = newObj.members[list] as? J.Arr ?: return null
+            if (oldList.items.size != newList.items.size) return null
+            val trees = LinkedHashMap<Int, J>()
+            for (i in indexes) {
+                if (i < 0 || i >= newList.items.size) return null
+                trees[i] = newList.items[i]
+            }
+            next = codec.decodeItems(next, section, list, trees) ?: return null
+            val items = ArrayList(oldList.items)
+            for (i in indexes) {
+                val fresh = codec.encodeItem(next, section, list, i) ?: return null
+                chars += DocJson.chars(fresh) - DocJson.chars(oldList.items[i])
+                items[i] = fresh
+            }
+            members[list] = J.Arr(items)
+        }
+        return Incremental(next, Kept(J.Obj(members), chars))
     }
 
     /** A slider drag: the same key, the same origin, only replaces, and the same fields. */

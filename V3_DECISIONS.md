@@ -81,3 +81,9 @@ None yet.
 - Validator: the overlay clash rule, the text box rule and the crowded-screen rule were quadratic (50 million pair checks for 10,000 layers). `TimePairs` sweeps the start times and returns the first 200 pairs in the order of the old loops plus the exact total, so a script with 200 pairs or fewer reads exactly as before (goldens, and a random test against the old loops). GUARD, to classify in L3.1 as a safety clamp: a rule lists at most 200 pairs and one more line says how many more (the probe's script made 190,000 warning strings).
 - Evidence (CI, real codec, 10,000 layers; before to after): script field 744 ms to 0.10 to 0.14 ms (budget 20), its undo or redo 0.09 to 0.19, appearance 0.11 to 0.18 (budget 1), one-field text apply 987 ms to 265 to 475, validator 1,109 ms to 92, editor text render 23 to 52. The equivalence run (354 applied, 264 refused, 82 unchanged, 306 item reads, 309 whole reads) gives the same on kotlinx and on the local twin.
 - Device gate: the Self-test document group has one more check (103): a field of one layer read alone must give the whole read's answer on the installed build, R8 included.
+
+## 21 Dec 2026, L2.1 (editor text)
+- One renderer for both editor views: `DocTextView` (`DocJson.pretty` plus spans to depth 3); the script editor's text format changes with it (2-space, short containers on one line).
+- A span is replaced alone only when its container stays multi-line (container of 2000+ characters, same kind of value, at most 32 ops); anything doubtful writes the whole text.
+- A view switch never drops typing that cannot be applied: it is refused with a message.
+

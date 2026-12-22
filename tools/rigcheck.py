@@ -1055,6 +1055,7 @@ STEPS = [
     ("75", "MANUAL", "document group of the self-test passes (settings, text, patch, history); undo and the kept history in the editor", "the self-test text: the DOCUMENT GROUP line"),
     ("76", "MANUAL", "whole-document JSON editor: a change elsewhere keeps the cursor; the large script stays usable", "your eyes"),
     ("77", "MANUAL", "Settings screen made from the registry: 21 controls, kept, seen by playback and the document, one undo per drag", "your eyes"),
+    ("78", "MANUAL", "Editor tabs made from the registry: values and chips right, one undo per drag, text boxes keep the cursor, the document and controls agree", "your eyes"),
 ]
 
 

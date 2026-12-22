@@ -2,6 +2,7 @@ package com.example
 
 import com.example.engine.doc.ControlModel
 import com.example.engine.doc.ControlScreens
+import com.example.engine.doc.DocJson
 import com.example.engine.doc.J
 import com.example.engine.doc.SettingType
 import com.example.engine.doc.SettingsRegistry
@@ -42,7 +43,7 @@ class ControlModelTest {
     @Test
     fun aColourControlShowsTheValueAndOffersOpacityWhereItMatters() {
         assertEquals(4278190335L, ControlModel.color(def("/appearance/boneColor"), J.num(4278190335L)))
-        assertTrue("export background", ControlModel.showAlpha(def("/appearance/exportBgColor")))
+        assertTrue("translucent caption backdrop", ControlModel.showAlpha(def("/appearance/captionBgColor")))
         assertTrue("opaque figure colour", !ControlModel.showAlpha(def("/appearance/boneColor")))
     }
 
@@ -60,5 +61,29 @@ class ControlModelTest {
         val shown = SettingsRegistry.all.filter { it.group in lists }.map { it.pointer }.toSet()
         val wanted = SettingsRegistry.all.filter { it.section == "appearance" || it.section == "amplitude" }.map { it.pointer }.toSet()
         assertEquals(wanted, shown)
+    }
+
+    @Test
+    fun aTextBoxClearsClampsAndIgnoresHalfTypedNumbers() {
+        val start = def("/reference/startSec")
+        assertEquals(J.Null, ControlModel.fromField(start, " "))
+        assertTrue("half typed", ControlModel.fromField(start, "-") == null)
+        assertEquals("0", ControlModel.fieldText(ControlModel.fromField(start, "-4")!!))
+        assertEquals("2.5", ControlModel.fieldText(ControlModel.fromField(start, "2.5")!!))
+        assertTrue("empty text is kept", DocJson.equal(J.Str(""), ControlModel.fromField(def("/reference/text"), "")))
+    }
+
+    @Test
+    fun everyReferenceSettingShowsForSomeTypeAndNoneShowsOnlyTheType() {
+        val mine = SettingsRegistry.all.filter { it.group == ControlScreens.REFERENCE && it.aiWritable }.map { it.pointer }
+        for (p in mine) assertTrue(p, ControlScreens.referenceShows(p, "image") || ControlScreens.referenceShows(p, "text"))
+        assertEquals(listOf("/reference/type"), mine.filter { ControlScreens.referenceShows(it, "none") })
+    }
+
+    @Test
+    fun everySettingExceptTheAppLookHasAPlaceOnAScreen() {
+        val lists = ControlScreens.CHARACTER + ControlScreens.SCENE + ControlScreens.MOTION +
+            ControlScreens.EXPORT + ControlScreens.MUSIC + ControlScreens.REFERENCE
+        for (d in SettingsRegistry.all) if (d.section != "app") assertTrue(d.pointer, d.group in lists)
     }
 }

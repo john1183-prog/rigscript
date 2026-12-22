@@ -34,17 +34,31 @@ object ControlModel {
     /** The ARGB number a colour control shows: the document's value, else the default. */
     fun color(def: SettingDef, value: J): Long = ((number(value) ?: number(def.default) ?: 0.0).toLong()) and 0xFFFFFFFFL
 
-    /**
-     * Whether a colour control offers opacity: where the default is translucent, and for the export background (0 is transparent).
-     * It depends on the setting, not on the current value, so the slider does not vanish in the middle of a drag.
-     */
-    fun showAlpha(def: SettingDef): Boolean =
-        def.pointer == "/appearance/exportBgColor" || color(def, def.default) ushr 24 != 255L
+    /** Whether a colour control offers opacity: only where the default is translucent, so it does not vanish during a drag. */
+    fun showAlpha(def: SettingDef): Boolean = color(def, def.default) ushr 24 != 255L
 
     /** Whether the chip for [choice] is lit. Text choices ignore case, as the engine does when it reads them. */
     fun isSelected(def: SettingDef, value: J, choice: String): Boolean =
         if (def.type == SettingType.INT) number(value) == choice.toDouble()
         else (value as? J.Str)?.value.equals(choice, ignoreCase = true)
+
+    /** What a text box shows: the text or the number, empty when not set. */
+    fun fieldText(value: J): String = when (value) {
+        is J.Str -> value.value
+        is J.Num -> value.raw.removeSuffix(".0")
+        else -> ""
+    }
+
+    /**
+     * What typing into a text box writes; null writes nothing (a number half typed). A nullable number, such as a start time, is
+     * typed rather than dragged: empty clears it, and a number outside the range is clamped.
+     */
+    fun fromField(def: SettingDef, text: String): J? {
+        if (def.type == SettingType.TEXT) return J.Str(text)
+        if (text.isBlank()) return J.Null
+        val number = text.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
+        return J.num(number.coerceIn(def.min!!, def.max!!).toFloat())
+    }
 
     /** How many decimals a step of this size needs (0.005 needs 3). */
     fun decimals(step: Double): Int =
@@ -61,4 +75,24 @@ object ControlScreens {
     val CHARACTER = listOf("Figure colours", "Stroke and size", "Figure placement", "Face", "Acting")
     val SCENE = listOf("Scene", "Captions")
     val MOTION = listOf("Audio-driven motion", "Blinking and fidgets")
+    const val EXPORT = "Export"
+    const val MUSIC = "Background music"
+    const val REFERENCE = "Reference overlay"
+
+    /** Settings with no control because nothing reads them yet: a control for them would be a lie. */
+    val NOT_YET = setOf("/export/outputFormat")
+
+    private val REFERENCE_IMAGE = setOf("cropLeft", "cropTop", "cropRight", "cropBottom")
+    private val REFERENCE_TEXT = setOf("text", "textColor", "showBackdrop")
+
+    /** The reference overlay shows only what its current type uses. */
+    fun referenceShows(pointer: String, type: String): Boolean {
+        val name = pointer.substringAfterLast('/')
+        return when {
+            name == "type" -> true
+            name in REFERENCE_IMAGE -> type == "image"
+            name in REFERENCE_TEXT -> type == "text"
+            else -> type == "image" || type == "text"
+        }
+    }
 }

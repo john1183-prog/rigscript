@@ -104,7 +104,7 @@ object SettingsRegistry {
             bool("appearance/showJointsOnExport", "Show joints in the export") { it.project.appearance.showJointsOnExport }
             group = "Scene"
             color("appearance/previewBgColor", "Background colour (preview)", "also the top of a gradient") { it.project.appearance.previewBgColor }
-            color("appearance/exportBgColor", "Background colour (export)", "0 is transparent, WebM only") { it.project.appearance.exportBgColor }
+            color("appearance/exportBgColor", "Background colour (export)", "MP4 has no transparency, so keep it opaque") { it.project.appearance.exportBgColor }
             bool("appearance/showGrid", "Show grid", "a spatial reference grid") { it.project.appearance.showGrid }
             color("appearance/gridColor", "Grid colour") { it.project.appearance.gridColor }
             choice("appearance/backgroundStyle", "Background style", listOf("solid", "gradient"), "a gradient runs from the background colour down to the gradient colour") { it.project.appearance.backgroundStyle }
@@ -151,7 +151,7 @@ object SettingsRegistry {
             int("export/fps", "Frame rate", 24, 60, "fps", "24, 30 or 60", listOf("24", "30", "60")) { it.project.exportSettings.fps }
             int("export/bitrateMbps", "Video bitrate", 2, 20, "Mbps") { it.project.exportSettings.bitrateMbps }
             bool("export/embedAudio", "Include the narration audio") { it.project.exportSettings.embedAudio }
-            choice("export/outputFormat", "Output format", listOf("MP4", "WEBM"), "WebM keeps a transparent background") { it.project.exportSettings.outputFormat }
+            choice("export/outputFormat", "Output format", listOf("MP4", "WEBM"), "not implemented yet: the export is always MP4") { it.project.exportSettings.outputFormat }
             bool("export/dualAspectExport", "Export 9:16 and 16:9 together") { it.project.exportSettings.dualAspectExport }
             choice("export/renderer", "Renderer", listOf("AUTO", "GLES", "CANVAS"), "AUTO picks the GPU renderer only on a device that passed its check") { it.project.exportSettings.renderer }
         }

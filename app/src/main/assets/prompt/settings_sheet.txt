@@ -20,7 +20,7 @@ Read-only values are shown in the document but a patch cannot change them: /proj
 
 ## Scene
 /appearance/previewBgColor  colour  default 4279900718  Background colour (preview): also the top of a gradient
-/appearance/exportBgColor  colour  default 4279900718  Background colour (export): 0 is transparent, WebM only
+/appearance/exportBgColor  colour  default 4279900718  Background colour (export): MP4 has no transparency, so keep it opaque
 /appearance/showGrid  yes/no  default false  Show grid: a spatial reference grid
 /appearance/gridColor  colour  default 587202559  Grid colour
 /appearance/backgroundStyle  one of solid|gradient  default "solid"  Background style: a gradient runs from the background colour down to the gradient colour
@@ -69,7 +69,7 @@ Read-only values are shown in the document but a patch cannot change them: /proj
 /export/fps  one of 24|30|60 fps  default 30  Frame rate: 24, 30 or 60
 /export/bitrateMbps  whole number 2..20 Mbps  default 8  Video bitrate
 /export/embedAudio  yes/no  default true  Include the narration audio
-/export/outputFormat  one of MP4|WEBM  default "MP4"  Output format: WebM keeps a transparent background
+/export/outputFormat  one of MP4|WEBM  default "MP4"  Output format: not implemented yet: the export is always MP4
 /export/dualAspectExport  yes/no  default false  Export 9:16 and 16:9 together
 /export/renderer  one of AUTO|GLES|CANVAS  default "AUTO"  Renderer: AUTO picks the GPU renderer only on a device that passed its check
 

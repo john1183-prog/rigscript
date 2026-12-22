@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.engine.doc.ControlScreens
+import com.example.ui.common.RegistryGroup
 import com.example.ui.common.RegistrySection
 import com.example.data.AppearanceSettings
 import com.example.data.ExportSettings
@@ -53,7 +54,6 @@ import com.example.engine.EnvelopeStore
 import com.example.engine.ExportBackendPlan
 import com.example.engine.ExportResult
 import com.example.engine.GlesState
-import com.example.engine.RendererSetting
 import com.example.ui.canvas.AnimationSurfaceView
 import com.example.ui.components.ColorPickerRow
 import com.example.viewmodel.MainViewModel
@@ -580,10 +580,8 @@ fun EditorScreen(
                     soundEffects      = project?.soundEffects ?: emptyList(),
                     presets           = appearancePresets,
                     onAppearance      = { vm.updateAppearance(it) },
-                    onReferenceOverlay = { vm.updateReferenceOverlay(it) },
                     onPickReferenceImage = { referenceImagePicker.launch(arrayOf("image/*")) },
                     onRemoveReferenceImage = { vm.removeReferenceImage(context) },
-                    onBackgroundMusic = { vm.updateBackgroundMusic(it) },
                     onPickBackgroundMusic = { musicPicker.launch(arrayOf("audio/*")) },
                     onRemoveBackgroundMusic = { vm.removeBackgroundMusic(context) },
                     onPickSoundEffect = { soundEffectPicker.launch(arrayOf("audio/*")) },
@@ -598,6 +596,7 @@ fun EditorScreen(
                     modifier          = Modifier.fillMaxSize()
                 )
                 2 -> ExportPanel(
+                    vm           = vm,
                     settings     = project?.exportSettings ?: ExportSettings(),
                     exportedFile = exportedFile,
                     glesState    = glesState,
@@ -605,7 +604,6 @@ fun EditorScreen(
                     canvasRetryOffer = canvasRetryOffer,
                     onRetryWithCanvas = { vm.retryExportWithCanvas() },
                     onRerunGlesCheck  = { vm.rerunGlesCheck() },
-                    onChange     = { vm.updateExportSettings(it) },
                     onExport     = { triggerExport() },
                     onExportPreview = { triggerExportPreview() },
                     onOpen       = { openExport(it) },
@@ -839,10 +837,8 @@ private fun AppearancePanel(
     soundEffects: List<com.example.data.SoundEffectClip>,
     presets: List<com.example.data.AppearancePreset>,
     onAppearance: (AppearanceSettings) -> Unit,
-    onReferenceOverlay: ((com.example.data.ReferenceOverlay) -> com.example.data.ReferenceOverlay) -> Unit,
     onPickReferenceImage: () -> Unit,
     onRemoveReferenceImage: () -> Unit,
-    onBackgroundMusic: ((com.example.data.BackgroundMusicSettings) -> com.example.data.BackgroundMusicSettings) -> Unit,
     onPickBackgroundMusic: () -> Unit,
     onRemoveBackgroundMusic: () -> Unit,
     onPickSoundEffect: () -> Unit,
@@ -896,15 +892,15 @@ private fun AppearancePanel(
                 1 -> SceneCategoryContent(vm)
                 2 -> MotionCategoryContent(vm)
                 3 -> ReferenceCategoryContent(
+                    vm = vm,
                     referenceOverlay = referenceOverlay,
-                    onReferenceOverlay = onReferenceOverlay,
                     onPickReferenceImage = onPickReferenceImage,
                     onRemoveReferenceImage = onRemoveReferenceImage
                 )
                 4 -> AudioCategoryContent(
+                    vm = vm,
                     backgroundMusic = backgroundMusic,
                     soundEffects = soundEffects,
-                    onBackgroundMusic = onBackgroundMusic,
                     onPickBackgroundMusic = onPickBackgroundMusic,
                     onRemoveBackgroundMusic = onRemoveBackgroundMusic,
                     onPickSoundEffect = onPickSoundEffect,
@@ -1051,39 +1047,16 @@ private fun MotionCategoryContent(vm: MainViewModel) {
 
 @Composable
 private fun ReferenceCategoryContent(
+    vm: MainViewModel,
     referenceOverlay: com.example.data.ReferenceOverlay,
-    onReferenceOverlay: ((com.example.data.ReferenceOverlay) -> com.example.data.ReferenceOverlay) -> Unit,
     onPickReferenceImage: () -> Unit,
-    onRemoveReferenceImage: () -> Unit,
-    modifier: Modifier = Modifier
+    onRemoveReferenceImage: () -> Unit
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    CategoryColumn {
         Text("Reference Overlay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text("Manual image or text overlay you position yourself — never touched by AI-generated scripts.",
+        Text("A picture or a label you place yourself.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val types = listOf(
-                com.example.data.ReferenceOverlay.OverlayType.NONE to "None",
-                com.example.data.ReferenceOverlay.OverlayType.IMAGE to "Image",
-                com.example.data.ReferenceOverlay.OverlayType.TEXT to "Text"
-            )
-            types.forEach { (type, label) ->
-                FilterChip(
-                    selected = referenceOverlay.type == type,
-                    onClick = { onReferenceOverlay { it.copy(type = type) } },
-                    label = { Text(label, fontSize = 12.sp) }
-                )
-            }
-        }
-
         if (referenceOverlay.type == com.example.data.ReferenceOverlay.OverlayType.IMAGE) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onPickReferenceImage) {
@@ -1095,43 +1068,16 @@ private fun ReferenceCategoryContent(
                     OutlinedButton(onClick = onRemoveReferenceImage) { Text("Remove", fontSize = 12.sp) }
                 }
             }
-            LabeledSlider("Crop left", referenceOverlay.cropLeft, 0f..0.9f) { v -> onReferenceOverlay { it.copy(cropLeft = v) } }
-            LabeledSlider("Crop top", referenceOverlay.cropTop, 0f..0.9f) { v -> onReferenceOverlay { it.copy(cropTop = v) } }
-            LabeledSlider("Crop right", referenceOverlay.cropRight, 0.1f..1f) { v -> onReferenceOverlay { it.copy(cropRight = v) } }
-            LabeledSlider("Crop bottom", referenceOverlay.cropBottom, 0.1f..1f) { v -> onReferenceOverlay { it.copy(cropBottom = v) } }
         }
-
-        if (referenceOverlay.type == com.example.data.ReferenceOverlay.OverlayType.TEXT) {
-            OutlinedTextField(
-                value = referenceOverlay.text ?: "",
-                onValueChange = { v -> onReferenceOverlay { it.copy(text = v) } },
-                label = { Text("Overlay text") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            ColorPickerRow("Text color", referenceOverlay.textColor) { newColor ->
-                onReferenceOverlay { it.copy(textColor = newColor) }
-            }
-            LabeledSwitch("Backdrop behind text", referenceOverlay.showBackdrop) { v ->
-                onReferenceOverlay { it.copy(showBackdrop = v) }
-            }
-        }
-
-        if (referenceOverlay.type != com.example.data.ReferenceOverlay.OverlayType.NONE) {
-            LabeledSlider("Position X", referenceOverlay.posX, 0f..1f) { v -> onReferenceOverlay { it.copy(posX = v) } }
-            LabeledSlider("Position Y", referenceOverlay.posY, 0f..1f) { v -> onReferenceOverlay { it.copy(posY = v) } }
-            LabeledSlider("Size", referenceOverlay.sizeFraction, 0.05f..0.8f) { v -> onReferenceOverlay { it.copy(sizeFraction = v) } }
-            LabeledSwitch("In front of figure", referenceOverlay.inFrontOfFigure) { v ->
-                onReferenceOverlay { it.copy(inFrontOfFigure = v) }
-            }
-        }
+        RegistryGroup(vm, ControlScreens.REFERENCE) { ControlScreens.referenceShows(it, referenceOverlay.type) }
     }
 }
 
 @Composable
 private fun AudioCategoryContent(
+    vm: MainViewModel,
     backgroundMusic: com.example.data.BackgroundMusicSettings,
     soundEffects: List<com.example.data.SoundEffectClip>,
-    onBackgroundMusic: ((com.example.data.BackgroundMusicSettings) -> com.example.data.BackgroundMusicSettings) -> Unit,
     onPickBackgroundMusic: () -> Unit,
     onRemoveBackgroundMusic: () -> Unit,
     onPickSoundEffect: () -> Unit,
@@ -1165,17 +1111,7 @@ private fun AudioCategoryContent(
             }
         }
 
-        if (backgroundMusic.musicFilePath != null) {
-            LabeledSlider("Music volume", backgroundMusic.volume, 0f..1f) { v ->
-                onBackgroundMusic { it.copy(volume = v) }
-            }
-            LabeledSlider("Narration volume", backgroundMusic.narrationVolume, 0f..1f) { v ->
-                onBackgroundMusic { it.copy(narrationVolume = v) }
-            }
-            LabeledSwitch("Loop music to fill video length", backgroundMusic.loop) { v ->
-                onBackgroundMusic { it.copy(loop = v) }
-            }
-        }
+        if (backgroundMusic.musicFilePath != null) RegistryGroup(vm, ControlScreens.MUSIC)
 
         Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
         Text("Sound Effects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -1233,6 +1169,7 @@ private fun AudioCategoryContent(
 
 @Composable
 private fun ExportPanel(
+    vm: MainViewModel,
     settings: ExportSettings,
     exportedFile: List<ExportResult>,
     glesState: GlesState,
@@ -1240,7 +1177,6 @@ private fun ExportPanel(
     canvasRetryOffer: String?,
     onRetryWithCanvas: () -> Unit,
     onRerunGlesCheck: () -> Unit,
-    onChange: (ExportSettings) -> Unit,
     onExport: () -> Unit,
     onExportPreview: () -> Unit,
     onOpen: (Uri) -> Unit,
@@ -1310,39 +1246,11 @@ private fun ExportPanel(
 
         Text("Export Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 
-        LabeledSwitch("Export both 9:16 and 16:9", settings.dualAspectExport) {
-            onChange(settings.copy(dualAspectExport = it))
-        }
-        if (!settings.dualAspectExport) {
-            SegmentedRow("Aspect Ratio", com.example.engine.ExportAspect.CHOICES, settings.aspectRatio) {
-                onChange(settings.copy(aspectRatio = it))
-            }
-        } else {
-            Text("Producing two files: 9:16 and 16:9. Timeline is resolved once and shared — only the video encode itself runs twice.",
+        RegistryGroup(vm, ControlScreens.EXPORT)
+        if (settings.dualAspectExport) {
+            Text("Producing two files, 9:16 and 16:9; the aspect ratio above is ignored.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-        }
-        SegmentedRow("Resolution", listOf("720p", "1080p"), settings.resolution) {
-            onChange(settings.copy(resolution = it))
-        }
-        SegmentedRow("FPS", listOf("24", "30", "60"), settings.fps.toString()) {
-            onChange(settings.copy(fps = it.toInt()))
-        }
-        LabeledSlider("Bitrate (Mbps)", settings.bitrateMbps.toFloat(), 2f..20f) {
-            onChange(settings.copy(bitrateMbps = it.toInt()))
-        }
-        LabeledSwitch("Embed audio in video", settings.embedAudio) {
-            onChange(settings.copy(embedAudio = it))
-        }
-
-        // WP1.3 — which backend draws and encodes the video.
-        val rendererLabel = when (RendererSetting.normalize(settings.renderer)) {
-            RendererSetting.GLES   -> "GLES"
-            RendererSetting.CANVAS -> "Canvas"
-            else                   -> "Auto"
-        }
-        SegmentedRow("Renderer", listOf("Auto", "GLES", "Canvas"), rendererLabel) {
-            onChange(settings.copy(renderer = it.uppercase()))
         }
         Text(ExportBackendPlan.resolve(settings.renderer, glesState).explanation,
             style = MaterialTheme.typography.bodySmall)
@@ -1393,34 +1301,6 @@ private fun LabeledSlider(
                 color = MaterialTheme.colorScheme.primary)
         }
         Slider(value = value, onValueChange = onValue, valueRange = range)
-    }
-}
-
-@Composable
-private fun LabeledSwitch(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Switch(checked = checked, onCheckedChange = onChecked)
-    }
-}
-
-@Composable
-private fun SegmentedRow(label: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Column {
-        Text(label, style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            options.forEach { opt ->
-                val isSelected = opt == selected
-                OutlinedButton(
-                    onClick = { onSelect(opt) },
-                    modifier = Modifier.height(34.dp),
-                    colors = if (isSelected) ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                    else ButtonDefaults.outlinedButtonColors()
-                ) { Text(opt, fontSize = 12.sp) }
-            }
-        }
     }
 }
 

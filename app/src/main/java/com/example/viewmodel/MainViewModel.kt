@@ -147,7 +147,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _docState = MutableStateFlow(docStore.state)
 
     /** The value of one setting, told only when it changes, so a control recomposes only for its own value (C4). */
-    fun settingFlow(def: SettingDef): Flow<J> = _docState.map { def.valueIn(it) }.distinctUntilChanged()
+    fun settingFlow(def: SettingDef): Flow<J> = _docState.map { def.valueIn(it) }.distinctUntilChanged { a, b -> com.example.engine.doc.DocJson.equal(a, b) }
 
     fun settingNow(def: SettingDef): J = def.valueIn(_docState.value)
 
@@ -912,10 +912,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateAppearance(appearance: AppearanceSettings) {
         updateActive(gesture = "appearance") { it.copy(appearance = appearance) }
-    }
-
-    fun updateExportSettings(settings: ExportSettings) {
-        updateActive(gesture = "export") { it.copy(exportSettings = settings) }
     }
 
     // ── Amplitude settings ────────────────────────────────────────────────────

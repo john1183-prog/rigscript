@@ -100,3 +100,9 @@ None yet.
 - No control for `export/outputFormat`: no exporter reads it. The sheet's two WebM claims are corrected (I5: never tell the AI about what does not work).
 - LOOK CHANGE (app UI only, no video change): choices are chips, the gradient and ground-line controls always show, 360p is offered for export.
 - Fixed: chips compared `J` values by identity, so none would have lit (no choice control had shipped to a screen yet).
+
+### 22 Dec 2026, L2.3 Live console and history (78b8469 + 4c0df6f; CI run 51024358813 green, 800 tests; device: NOT TESTED)
+- The console is a fourth editor tab, so the preview above it keeps playing; the script editor's Patch dialog hosts the same composable (one console, not two). Tab icons removed to fit four labels (app UI only).
+- A console patch is the AI patch path: same checks, one undo step, now off the main thread. Merge objects may name sections (`{"appearance":{...}}`); whole script lists still cannot be replaced.
+- Judgment call: "Allow new warnings" (off by default) applies a patch whose only fault is new validator warnings. Why: the rule suits an AI review pass, but it must not block a deliberate live edit (O3). Rejected: always allowing them.
+- History lines name field and value and never write out a container; a tap walks undo or redo to that step (`DocStore.stepTo`). Redo steps are still not kept on disk.

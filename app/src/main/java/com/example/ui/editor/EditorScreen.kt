@@ -801,7 +801,7 @@ private fun ScriptSummaryPanel(
                     )
                 }
                 Text(
-                    text = scriptText,
+                    text = com.example.engine.doc.TextPager.preview(scriptText),
                     style = TextStyle(
                         color = Color(0xFFB0C4DE),
                         fontFamily = FontFamily.Monospace,

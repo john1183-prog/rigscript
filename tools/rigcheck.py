@@ -1059,6 +1059,7 @@ STEPS = [
     ("79", "MANUAL", "Live console: patches apply while playing, clipboard apply, undo, redo, tap a history line, the keyboard leaves preview and box visible", "your eyes"),
     ("80", "MANUAL", "Incremental preview: live edits while playing do not restart anything; scrubbing while playing or paused keeps sound and picture together", "your eyes"),
     ("81", "MANUAL", "App control prompt: the AI's script and settings objects paste where the prompt says; the Script view refuses a settings object", "your eyes"),
+    ("82", "MANUAL", "A 10,000-layer project imports, reopens after a restart, is edited part by part and plays", "your eyes"),
 ]
 
 

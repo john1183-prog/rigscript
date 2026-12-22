@@ -144,6 +144,18 @@ object DocSelfCheck {
                 s.stepTo(0) is ApplyResult.Applied && s.state == base && s.historyView().undone.size == 2 &&
                 s.stepTo(2) is ApplyResult.Applied && s.state.project.script.markers["probe"] == 1.5f && s.state.project.projectName == "One"
         }
+        check("a long text is edited one part at a time and stays whole") {
+            val s = (0 until 4000).joinToString("\n") { "line $it of a long script" }
+            val p = TextPager(s)
+            p.show(s.length / 2)
+            val before = p.text.length
+            p.type("X" + p.window)
+            p.partial && p.window.length <= TextPager.PART + 1 && p.text.length == before + 1 && p.text.replaceFirst("X", "") == s
+        }
+        check("a project text longer than the database window is joined from its slices") {
+            val s = "abcdefghij".repeat(100)
+            com.example.engine.ChunkedText.read(s.length, 64) { a, n -> s.substring(a - 1, minOf(a - 1 + n, s.length)) } == s
+        }
         return Result(total, failures)
     }
 }

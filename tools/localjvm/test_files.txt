@@ -79,3 +79,4 @@ TimePairsTest.kt
 LiveConsoleTest.kt
 IncrementalPreviewTest.kt
 ChunkedTextTest.kt
+TextPagerTest.kt

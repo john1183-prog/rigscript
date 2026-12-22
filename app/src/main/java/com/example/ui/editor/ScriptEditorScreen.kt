@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.engine.EditorLimits
+import com.example.engine.doc.TextPager
 import com.example.engine.Transcript
 import com.example.engine.doc.TextEdits
 import com.example.viewmodel.MainViewModel
@@ -474,6 +475,71 @@ fun ScriptEditorScreen(
                 FilterChip(selected = pane.document, onClick = { vm.setEditingDocument(true) }, label = { Text("Whole document", fontSize = 11.sp) })
             }
 
+            // Above TextPager.LIMIT characters one part is edited at a time (L3.3): a text field cannot lay out megabytes.
+            val pager = remember(pane.document) { TextPager(pane.view.text) }
+            // The field keeps its own cursor. When the text is replaced from elsewhere (a control, the AI, undo) the cursor
+            // follows the edits; typing never goes through this path.
+            var field by remember(pane.document) { mutableStateOf(TextFieldValue(pager.window)) }
+            var serial by remember(pane.document) { mutableStateOf(pane.view.serial) }
+            var partShown by remember(pane.document) { mutableIntStateOf(0) }
+            val textScroll = rememberScrollState()
+            if (serial != pane.view.serial) {
+                val edits = pane.view.edits?.takeIf { pane.view.serial == serial + 1 }
+                val from = pager.start
+                val selection = field.selection
+                pager.replaced(pane.view.text, edits)
+                fun follow(at: Int): Int {
+                    val global = if (edits != null) TextEdits.map(from + at, edits) else from + at
+                    return (global - pager.start).coerceIn(0, pager.window.length)
+                }
+                field = TextFieldValue(pager.window, TextRange(follow(selection.start), follow(selection.end)))
+                serial = pane.view.serial
+            }
+            fun showPart() {
+                field = TextFieldValue(pager.window)
+                partShown++
+            }
+            LaunchedEffect(partShown) { if (partShown > 0) textScroll.scrollTo(0) }
+
+            if (pager.partial) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { pager.previous(); showPart() }, enabled = pager.start > 0) { Text("◀", fontSize = 14.sp) }
+                    Text(
+                        "${pager.start / 1000}–${pager.end / 1000}k of ${pager.text.length / 1000}k characters",
+                        fontSize = 11.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { pager.next(); showPart() }, enabled = pager.end < pager.text.length) { Text("▶", fontSize = 14.sp) }
+                    pane.view.line?.let { line ->
+                        TextButton(onClick = { pager.show(pager.offsetOfLine(line)); showPart() }) { Text("To error", fontSize = 11.sp) }
+                    }
+                    TextButton(onClick = {
+                        if (pager.text.length > TextPager.CLIPBOARD_MAX) vm.notify("Too long for the clipboard")
+                        else {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("RigScript text", pager.text))
+                            vm.notify("Whole text copied")
+                        }
+                    }) { Text("Copy all", fontSize = 11.sp) }
+                    TextButton(onClick = {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        val pasted = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+                        if (!pasted.isNullOrBlank()) {
+                            pager.replaced(pasted, null)
+                            pager.show(0)
+                            showPart()
+                            vm.onScriptTextChanged(pager.text)
+                        }
+                    }) { Text("Paste over all", fontSize = 11.sp) }
+                }
+                Slider(
+                    value = pager.start.toFloat(),
+                    onValueChange = { pager.show(it.toInt()); showPart() },
+                    valueRange = 0f..pager.text.length.toFloat().coerceAtLeast(1f),
+                    modifier = Modifier.fillMaxWidth().height(24.dp)
+                )
+            }
+
             // Fullscreen JSON text editor filling all remaining space
             Box(
                 Modifier
@@ -488,23 +554,17 @@ fun ScriptEditorScreen(
                         RoundedCornerShape(8.dp)
                     )
             ) {
-                // The field keeps its own cursor. When the text is replaced from elsewhere (a control, the AI, undo) the cursor
-                // follows the edits; typing never goes through this path.
-                var field by remember(pane.document) { mutableStateOf(TextFieldValue(pane.view.text)) }
-                var serial by remember(pane.document) { mutableStateOf(pane.view.serial) }
-                if (serial != pane.view.serial) {
-                    val edits = pane.view.edits?.takeIf { pane.view.serial == serial + 1 }
-                    val length = pane.view.text.length
-                    fun follow(at: Int) = (if (edits != null) TextEdits.map(at, edits) else at).coerceIn(0, length)
-                    field = TextFieldValue(pane.view.text, TextRange(follow(field.selection.start), follow(field.selection.end)))
-                    serial = pane.view.serial
-                }
                 BasicTextField(
                     value = field,
                     onValueChange = { v ->
                         val typed = v.text != field.text
-                        field = v
-                        if (typed) vm.onScriptTextChanged(v.text)
+                        if (typed) {
+                            pager.type(v.text)
+                            val cursor = pager.refit(v.selection.end)
+                            if (pager.window != v.text) { field = TextFieldValue(pager.window, TextRange(cursor)); partShown++ }
+                            else field = v
+                            vm.onScriptTextChanged(pager.text)
+                        } else field = v
                     },
                     textStyle = TextStyle(
                         color = Color(0xFFB0C4DE),
@@ -516,7 +576,7 @@ fun ScriptEditorScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(12.dp)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(textScroll)
                 )
             }
         }

@@ -54,6 +54,8 @@ jobs:
       - name: rigcheck selftest (informational, never fails the run)
         if: always()
         continue-on-error: true
+        # installing ffmpeg has stalled on the runner for many minutes: it must not hold the run open
+        timeout-minutes: 8
         shell: bash
         run: |
           command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true

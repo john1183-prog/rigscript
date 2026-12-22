@@ -1,0 +1,39 @@
+package com.example.engine.doc
+
+/**
+ * The arithmetic behind a registry-made control (V3, C4, L2.2), pure so it is tested without a screen. A control shows the value
+ * that is really in the document, even when it lies outside the useful range (the thumb then rests at that end); what a drag writes
+ * is clamped to the range and snapped to the step.
+ */
+object ControlModel {
+
+    /** Where the thumb of a slider rests for [value] (a null or unreadable value rests at the default, else the low end). */
+    fun sliderPosition(def: SettingDef, value: J): Float {
+        val number = number(value) ?: number(def.default) ?: def.min!!
+        return number.coerceIn(def.min!!, def.max!!).toFloat()
+    }
+
+    /** What a drag to [position] writes. */
+    fun fromSlider(def: SettingDef, position: Float): J {
+        val min = def.min!!
+        val step = def.step!!
+        val snapped = min + Math.round((position - min) / step) * step
+        val clamped = snapped.coerceIn(min, def.max!!)
+        return if (def.type == SettingType.INT) J.num(Math.round(clamped).toInt())
+        else J.num(java.math.BigDecimal.valueOf(clamped).setScale(decimals(step), java.math.RoundingMode.HALF_UP).toFloat())
+    }
+
+    /** The value as the label shows it, with the unit. */
+    fun label(def: SettingDef, value: J): String {
+        val number = number(value) ?: return "not set"
+        val text = if (def.type == SettingType.INT) Math.round(number).toString()
+        else String.format(java.util.Locale.ROOT, "%.${decimals(def.step ?: 0.01)}f", number)
+        return if (def.unit == null) text else "$text ${def.unit}"
+    }
+
+    /** How many decimals a step of this size needs (0.005 needs 3). */
+    fun decimals(step: Double): Int =
+        maxOf(0, java.math.BigDecimal.valueOf(step).stripTrailingZeros().scale())
+
+    private fun number(j: J): Double? = (j as? J.Num)?.raw?.toDoubleOrNull()?.takeIf { it.isFinite() }
+}

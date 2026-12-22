@@ -22,6 +22,8 @@ import com.example.engine.doc.DocValidation
 import com.example.data.KotlinxDocCodec
 import com.example.engine.doc.DocTextView
 import com.example.engine.doc.EditorPresenter
+import com.example.engine.doc.J
+import com.example.engine.doc.SettingDef
 import com.example.engine.doc.GestureClock
 import com.example.engine.doc.Origin
 import com.example.engine.doc.Sections
@@ -140,6 +142,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     // ── Global amplitude settings ─────────────────────────────────────────────
+
+    /** The whole document state, for the registry-made controls (L2.2). */
+    private val _docState = MutableStateFlow(docStore.state)
+
+    /** The value of one setting, told only when it changes, so a control recomposes only for its own value (C4). */
+    fun settingFlow(def: SettingDef): Flow<J> = _docState.map { def.valueIn(it) }.distinctUntilChanged()
+
+    fun settingNow(def: SettingDef): J = def.valueIn(_docState.value)
+
+    /** What a registry-made control writes. [drag] joins the ticks of one slider drag into one undo step. */
+    fun setSetting(def: SettingDef, value: J, drag: Boolean = false) {
+        val key = if (drag) gestures.key(def.pointer, android.os.SystemClock.elapsedRealtime()) else null
+        val r = docStore.set(def.pointer, value, Origin.CONTROL, key)
+        if (r is ApplyResult.Refused) android.util.Log.w("MainViewModel", "a setting was refused: ${r.errors.firstOrNull()}")
+    }
 
     private val _amplitudeSettings = MutableStateFlow(docStore.state.amplitude)
     val amplitudeSettings: StateFlow<AmplitudeSettings> = _amplitudeSettings.asStateFlow()
@@ -431,6 +448,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun onDocEvent(e: DocEvent) {
         val s = e.state
         val projectChanged = e.sections.any { it in projectSections }
+        _docState.value = s
         if (hasProject && (e.reset || projectChanged)) _activeProject.value = s.project
         if (e.reset || Sections.AMPLITUDE in e.sections) _amplitudeSettings.value = s.amplitude
         if (e.reset || Sections.APP in e.sections) _appSettings.value = s.app

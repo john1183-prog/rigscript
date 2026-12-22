@@ -76,6 +76,7 @@ engine/doc/DocJson.kt
 engine/doc/ProjectDoc.kt
 engine/doc/ScriptItems.kt
 engine/doc/TextItems.kt
+engine/doc/ControlModel.kt
 engine/TimePairs.kt
 engine/doc/DocPatch.kt
 engine/doc/PatchEngine.kt

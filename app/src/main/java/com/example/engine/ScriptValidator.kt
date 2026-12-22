@@ -799,7 +799,7 @@ object ScriptValidator {
 
     /**
      * Camera reactions (WP3.7): every way a `cameraReact` window can quietly do nothing or less than written. A window with an
-     * unknown prop, band, smooth or source does nothing, one that ends before it starts never reacts, windows past the sixteenth
+     * unknown prop, band, smooth or source does nothing, one that ends before it starts never reacts, windows past MAX_WINDOWS
      * are ignored, and an amount past its limit is clamped.
      */
     private fun validateCameraReact(windows: List<com.example.data.CameraReactWindow>?, warnings: MutableList<String>) {

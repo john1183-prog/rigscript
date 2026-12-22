@@ -19,7 +19,7 @@ import com.example.data.OverlayLayer
 internal object OverlayCounters {
     const val QUANT_HZ = 15.0
     const val MIN_DURATION = 0.1f
-    const val MAX_DURATION = 10f
+    const val MAX_DURATION = 120f
     const val DEFAULT_DURATION = 0.4f
     const val PLACEHOLDER = "{n}"
     private const val MAX_MAGNITUDE = 1.0e15

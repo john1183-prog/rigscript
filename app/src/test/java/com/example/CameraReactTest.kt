@@ -55,10 +55,10 @@ class CameraReactTest {
     }
 
     @Test
-    fun windowsAddUpAndOnlyTheFirstSixteenCount() {
+    fun windowsAddUpAndOnlyTheFirstOnesUpToTheLimitCount() {
         near("two windows add", 0.16f, run(listOf(win(), win()), 5.0, 1f).dZoom.toFloat())
-        val sixteenEmpty = (0 until 16).map { win(start = 50f + it, end = 50.5f + it) }
-        assertTrue("the 17th is ignored", run(sixteenEmpty + win(), 5.0, 1f).dZoom == 0.0)
+        val full = (0 until CameraReactions.MAX_WINDOWS).map { win(start = 50f + it, end = 50.5f + it) }
+        assertTrue("a window past the limit is ignored", run(full + win(), 5.0, 1f).dZoom == 0.0)
     }
 
     @Test
@@ -127,7 +127,7 @@ class CameraReactTest {
             listOf(win().copy(smooth = "x")) to ("Unknown cameraReact smooth" to "unknown-camera-smooth"),
             listOf(win().copy(source = "mic")) to ("Unknown cameraReact source" to "unknown-camera-source"),
             listOf(win(start = 5f, end = 5f)) to ("cameraReact window(s) with endSec" to "camera-window-empty"),
-            (0 until 17).map { win(start = it * 2f, end = it * 2f + 1f) } to ("cameraReact has more than" to "camera-too-many"),
+            (0 until CameraReactions.MAX_WINDOWS + 1).map { win(start = it * 2f, end = it * 2f + 1f) } to ("cameraReact has more than" to "camera-too-many"),
             listOf(win(amount = 2f)) to ("cameraReact amount(s) beyond" to "camera-amount")
         )
         for ((windows, expect) in bad) {

@@ -81,7 +81,7 @@ class OverlayTransitionTest {
     @Test
     fun theDurationDefaultsAndIsClamped() {
         assertTrue("default 0.4", OverlayLayer(type = "transition", startSec = 0f, endSec = 1f).duration == 0.4f)
-        assertTrue("long is capped at 3 s", resolve(transition("flash", duration = 100f), 3.9f).size == 1 && resolve(transition("flash", duration = 100f), 4.1f).isEmpty())
+        assertTrue("long is capped at 15 s", resolve(transition("flash", duration = 100f), 15.9f).size == 1 && resolve(transition("flash", duration = 100f), 16.1f).isEmpty())
         assertTrue("short is raised to 0.1 s", resolve(transition("flash", duration = 0f), 1.05f).size == 1 && resolve(transition("flash", duration = 0f), 1.11f).isEmpty())
         assertTrue("NaN reads as 0.4", resolve(transition("flash", duration = Float.NaN), 1.35f).size == 1 && resolve(transition("flash", duration = Float.NaN), 1.45f).isEmpty())
     }
@@ -205,7 +205,7 @@ class OverlayTransitionTest {
     fun everyWayTheNewFieldsDoNothingIsReportedAndClassified() {
         val bad = listOf(
             transition("spin") to "Unknown or missing transition style",
-            transition("flash", duration = 9f) to "Transition duration outside",
+            transition("flash", duration = 20f) to "Transition duration outside",
             OverlayLayer(id = "s", type = "shape", startSec = 0f, endSec = 1f, x = 0.1f, y = 0.1f, style = "flash") to "style is only used by transition layers",
             OverlayLayer(id = "s", type = "shape", startSec = 0f, endSec = 1f, x = 0.1f, y = 0.1f, emit = true) to "emit is only used by particles layers",
             emitter(rate = 200f) to "Emitter emitRate outside",

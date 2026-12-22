@@ -9,7 +9,7 @@ import com.example.data.OverlayLayer
  * when; the engine only executes the motion.
  *
  * `style`: `wipe_left | wipe_right | wipe_up | wipe_down | flash | fade_color`; `color` is the layer's colour; `duration`
- * (default 0.4 s, clamped to 0.1..3) is the length of the whole transition, which runs from `startSec` to `startSec + duration`
+ * (default 0.4 s, clamped to 0.1..15) is the length of the whole transition, which runs from `startSec` to `startSec + duration`
  * ([OverlayLayer.endSec] is not used). The frame is fully covered from 40% to 60% of the duration: put that moment on the cut.
  *
  * Closed form in the progress `p`, no stored state (I2). Pinned to `tools/acting_proto/transition_proto.py`, which is where the
@@ -29,7 +29,7 @@ internal object OverlayTransitions {
 
     const val DEFAULT_DURATION = 0.4f
     const val MIN_DURATION = 0.1f
-    const val MAX_DURATION = 3f
+    const val MAX_DURATION = 15f
 
     /** Extra size on every side so no seam shows at the frame edge. */
     private const val MARGIN = 0.01f

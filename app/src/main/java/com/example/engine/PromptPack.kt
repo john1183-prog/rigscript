@@ -11,7 +11,7 @@ package com.example.engine
  */
 object PromptPack {
     const val MAX_SUGGESTED_MARKERS = 16
-    const val MAX_TRANSCRIPT_CHARS = 30_000
+    const val MAX_TRANSCRIPT_CHARS = 100_000
 
     data class Dialect(val id: String, val text: String) { val title: String get() = id.replace('_', ' ') }
 

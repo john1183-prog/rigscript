@@ -82,16 +82,16 @@ class OverlayBehaviorTest {
     }
 
     @Test
-    fun chainsAreFollowedFourHopsDeepAndThePythonPrototypeAgrees() {
+    fun chainsAreFollowedEightHopsDeepAndThePythonPrototypeAgrees() {
         for (row in CHAIN_REFERENCE) {
             val f = row.split(",")
             val r = OverlayResolver.resolveTimeBased(chain(f[0].toInt()), f[1].toFloat()).first { it.id == "c0" }
             near("head x $row", f[2].toFloat(), r.localX)
         }
-        // four hops reach the oscillating leaf; a fifth hop is cut, so the head stays still, however long the chain is
-        val moves = (1..16).map { OverlayResolver.resolveTimeBased(chain(5), it * 0.37f).first { l -> l.id == "c0" }.localX }
-        assertTrue("a 4-hop chain moves its head", moves.max() - moves.min() > 0.05f)
-        for (n in listOf(6, 8, 40)) {
+        // eight hops reach the oscillating leaf; a ninth hop is cut, so the head stays still, however long the chain is
+        val moves = (1..16).map { OverlayResolver.resolveTimeBased(chain(9), it * 0.37f).first { l -> l.id == "c0" }.localX }
+        assertTrue("an 8-hop chain moves its head", moves.max() - moves.min() > 0.05f)
+        for (n in listOf(10, 12, 40)) {
             for (i in 1..16) {
                 val head = OverlayResolver.resolveTimeBased(chain(n), i * 0.37f).first { it.id == "c0" }
                 assertEquals("head of a $n chain rests", 0.5f, head.localX, 0f)
@@ -267,12 +267,12 @@ class OverlayBehaviorTest {
         assertTrue(has(warnings(plain("a", OverlayBehavior(type = "orbit", periodSec = 0.01f))), "periodSec"))
         assertTrue(has(warnings(plain("a", OverlayBehavior(type = "follow", target = "a"))), "target is missing"))
         assertTrue(has(warnings(plain("a", OverlayBehavior(type = "follow", target = "zzz"))), "matches no layer id"))
-        assertTrue(has(warnings(plain("t", null), plain("a", OverlayBehavior(type = "follow", target = "t", lagSec = 2f))), "lagSec"))
-        assertTrue(has(warnings(plain("t", null), plain("a", OverlayBehavior(type = "follow", target = "t", amount = 5f))), "gain"))
-        assertTrue(has(warnings(*chain(6).toTypedArray()), "hops"))
+        assertTrue(has(warnings(plain("t", null), plain("a", OverlayBehavior(type = "follow", target = "t", lagSec = 6f))), "lagSec"))
+        assertTrue(has(warnings(plain("t", null), plain("a", OverlayBehavior(type = "follow", target = "t", amount = 12f))), "gain"))
+        assertTrue(has(warnings(*chain(10).toTypedArray()), "hops"))
         assertTrue(has(warnings(plain("a", OverlayBehavior(type = "follow", target = "b")), plain("b", OverlayBehavior(type = "follow", target = "a"))), "hops"))
         // negatives: a good script says nothing about behaviors
-        val good = warnings(*chain(5).toTypedArray(), plain("o", OverlayBehavior(type = "oscillate", prop = "scale")),
+        val good = warnings(*chain(9).toTypedArray(), plain("o", OverlayBehavior(type = "oscillate", prop = "scale")),
             plain("d", OverlayBehavior(type = "drift")), plain("q", OverlayBehavior(type = "pulse")), plain("r", OverlayBehavior(type = "orbit")))
         assertTrue("no behavior warning in $good", good.none { it.contains("ehavior") || it.contains("ollow") || it.contains("hops") })
     }
@@ -434,12 +434,12 @@ class OverlayBehaviorTest {
         "5,1.0,0.5951057",
         "5,2.75,0.5891007",
         "5,5.0,0.5951057",
-        "6,1.0,0.5000000",
-        "6,2.75,0.5000000",
-        "6,5.0,0.5000000",
-        "8,1.0,0.5000000",
-        "8,2.75,0.5000000",
-        "8,5.0,0.5000000",
+        "9,1.0,0.5587785",
+        "9,2.75,0.4843566",
+        "9,5.0,0.5587785",
+        "10,1.0,0.5000000",
+        "10,2.75,0.5000000",
+        "10,5.0,0.5000000",
         )
     }
 }

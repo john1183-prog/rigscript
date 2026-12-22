@@ -58,7 +58,7 @@ object KineticText {
     const val DEFAULT_STAGGER_SEC = 0.1f
 
     /** More units than this fall back one step (char to word, word to block): one texture per unit on GLES. */
-    const val MAX_UNITS = 40
+    const val MAX_UNITS = 80
 
     fun isKnownMode(mode: String): Boolean = mode == MODE_BLOCK || mode == MODE_WORD || mode == MODE_CHAR || mode == MODE_COUNTER
 

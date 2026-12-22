@@ -26,10 +26,10 @@ object OverlayBehaviors {
     val PULSE_PROPS = setOf("scale", "opacity")
 
     /** How many follows deep a chain is followed; a longer chain or a cycle is cut there. */
-    const val MAX_FOLLOW_DEPTH = 4
-    const val MAX_LAG_SEC = 1f
+    const val MAX_FOLLOW_DEPTH = 8
+    const val MAX_LAG_SEC = 5f
     const val MIN_PERIOD_SEC = 0.05f
-    const val MAX_FOLLOW_GAIN = 2f
+    const val MAX_FOLLOW_GAIN = 10f
 
     private const val TAU = 2.0 * Math.PI
 
@@ -169,7 +169,7 @@ object OverlayBehaviors {
         }
     }
 
-    /** The follow gain and lag of [b], clamped (gain -2..2, default 1; lag 0..1 s, default 0.25). */
+    /** The follow gain and lag of [b], clamped (gain -10..10, default 1; lag 0..5 s, default 0.25). */
     fun followGain(b: OverlayBehavior): Double =
         clamp(finite(b.amount, 1.0), -MAX_FOLLOW_GAIN.toDouble(), MAX_FOLLOW_GAIN.toDouble())
 

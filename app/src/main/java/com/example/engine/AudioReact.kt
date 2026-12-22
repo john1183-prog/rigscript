@@ -24,7 +24,7 @@ import kotlin.math.floor
  * nothing.
  */
 object AudioReactions {
-    const val MAX_ENTRIES = 3
+    const val MAX_ENTRIES = 8
     val PROPS: List<String> = listOf("scale", "opacity", "x", "y", "rotationDeg", "glowRadius", "width", "height", "radius")
 
     const val DEFAULT_GATE = 0.05

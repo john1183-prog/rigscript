@@ -19,10 +19,10 @@ import com.example.data.OverlayLayer
  * Python twin: `tools/acting_proto/chart_proto.py`.
  */
 internal object OverlayCharts {
-    const val MAX_BARS = 12
+    const val MAX_BARS = 24
     const val DEFAULT_WIDTH = 0.7f
     const val DEFAULT_HEIGHT = 0.4f
-    const val MAX_STAGGER = 2f
+    const val MAX_STAGGER = 10f
     const val DEFAULT_STAGGER = 0.1f
     const val BAR_FILL = 0.6f
     private const val AXIS_THICKNESS = 0.004f

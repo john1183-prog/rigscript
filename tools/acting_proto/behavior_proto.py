@@ -11,8 +11,8 @@ import math, sys, os
 
 TAU = 2.0 * math.pi
 MIN_PERIOD = 0.05
-MAX_LAG = 1.0
-MAX_FOLLOW_DEPTH = 4
+MAX_LAG = 5.0
+MAX_FOLLOW_DEPTH = 8
 
 # default period per type, default amount per (type, prop), clamp per (type, prop)
 DEFAULT_PERIOD = {"oscillate": 2.0, "orbit": 4.0, "drift": 2.5, "pulse": 1.0}
@@ -22,7 +22,7 @@ PULSE_DEFAULT_AMOUNT = {"scale": 0.15, "opacity": 0.3}
 PULSE_LIMIT = {"scale": 2.0, "opacity": 1.0}
 ORBIT_DEFAULT = 0.05
 DRIFT_DEFAULT = 0.02
-FOLLOW_GAIN_LIMIT = 2.0
+FOLLOW_GAIN_LIMIT = 10.0
 
 
 def java_hash(s):
@@ -276,8 +276,8 @@ def checks():
     # before the target's own start (clamped) the follower rests
     assert follow_offset(L, tail, tail["behavior"], 1.5, 0) == (0.0, 0.0)
     # depth guard: 4 hops are followed (head -> c1 -> c2 -> c3 -> c4), a 5th is not; no unbounded recursion either
-    assert abs(position(chain(5), chain(5)[0], 5.0)[0] - 0.5) > 1e-3
-    for n in (6, 8, 40):
+    assert abs(position(chain(9), chain(9)[0], 5.0)[0] - 0.5) > 1e-3
+    for n in (10, 12, 40):
         assert position(chain(n), chain(n)[0], 5.0) == (0.5, 0.5), n
     # self / unknown / missing target = no offset
     own = {"id": "s", "start": 0.0, "end": 5.0, "x": 0.5, "y": 0.5, "behavior": {"type": "follow", "target": "s"}}
@@ -337,7 +337,7 @@ def plot():
     for n, col in ((3, "C0"), (6, "C1"), (9, "C2")):
         ch = chain(n)
         ax[2].plot(ts2, [position(ch, ch[0], t)[0] for t in ts2], col, label="chain of %d" % n)
-    ax[2].legend(); ax[2].set_title("head of a chain: guard stops after 4 hops")
+    ax[2].legend(); ax[2].set_title("head of a chain: guard stops after 8 hops")
     fig.tight_layout(); fig.savefig("out/30_follow.png", dpi=75)
 
 
@@ -357,7 +357,7 @@ def emit():
             x, y = position(FOLLOW_SCENE, L, t)
             print('"%s,%r,%.7f,%.7f",' % (L["id"], t, x, y))
     print("// CHAIN n,t,x  (chain(n) in the test; head layer c0)")
-    for n in (3, 5, 6, 8):
+    for n in (3, 5, 9, 10):
         ch = chain(n)
         for t in (1.0, 2.75, 5.0):
             print('"%d,%r,%.7f",' % (n, t, position(ch, ch[0], t)[0]))

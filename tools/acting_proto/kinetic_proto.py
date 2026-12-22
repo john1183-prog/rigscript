@@ -6,7 +6,7 @@ python3 kinetic_proto.py --emit-reference   rows that KineticTextTest pins the K
 """
 import math, sys, os
 
-MAX_UNITS = 40
+MAX_UNITS = 80
 
 def ease(kind, t):
     if kind == "linear": return t

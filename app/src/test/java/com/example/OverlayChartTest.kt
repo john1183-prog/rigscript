@@ -121,7 +121,7 @@ class OverlayChartTest {
 
     @Test
     fun aChartIsCappedAndReadsBadValuesAsZero() {
-        assertEquals("12 bars at most", 12, resolve(chart(List(20) { 1f }), 4f).count { it.type == "shape" && it.shape == "rect" })
+        assertEquals("24 bars at most", 24, resolve(chart(List(30) { 1f }), 4f).count { it.type == "shape" && it.shape == "rect" })
         val r = resolve(chart(listOf(-3f, Float.NaN, 2f)), 4f).filter { it.type == "shape" && it.shape == "rect" }
         assertEquals("only the real value has a bar", 1, r.size)
         assertTrue("no values draws nothing", resolve(chart(null), 2f).isEmpty() && resolve(chart(emptyList()), 2f).isEmpty())
@@ -151,10 +151,10 @@ class OverlayChartTest {
         assertTrue("a good chart and counter: $good", good.none { it in mine })
         fun has(rule: String, vararg l: OverlayLayer) = assertTrue("$rule in ${rules(*l)}", rule in rules(*l))
         has("chart-values", chart(null))
-        has("chart-too-many", chart(List(13) { 1f }))
+        has("chart-too-many", chart(List(25) { 1f }))
         has("chart-bad-values", chart(listOf(-1f, 2f)))
         has("chart-labels", chart(listOf(1f, 2f), labels = listOf("a")))
-        has("count-duration", chart(listOf(1f), duration = 30f))
+        has("count-duration", chart(listOf(1f), duration = 130f))
         has("count-duration", counter(duration = 0.01f))
         has("count-format", chart(listOf(1f), format = "euro"))
         has("chart-ignored", chart(listOf(1f)).copy(physics = "bounce"))

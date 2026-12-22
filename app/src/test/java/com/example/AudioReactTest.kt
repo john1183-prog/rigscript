@@ -165,9 +165,10 @@ class AudioReactTest {
         for (bad in listOf(e("nope"), e("scale", band = "bas"), e("scale", smooth = "fast"), e("scale", source = "mic"), e(""))) {
             assertEquals("unknown entry $bad", base, at(layer(listOf(bad)), 4f))
         }
-        val four = at(layer(listOf(e("x", 0.1f), e("y", 0.1f), e("rotationDeg", 10f), e("scale", 1f))), 4f)
-        near("the fourth entry is ignored", 1.0, four.localScale.toDouble())
-        near("the third is used", 10.0, four.localRotationDeg.toDouble())
+        val filler = List(AudioReactions.MAX_ENTRIES - 1) { e("x", 0.01f) }
+        val over = at(layer(filler + e("rotationDeg", 10f) + e("scale", 1f)), 4f)
+        near("the entry past the limit is ignored", 1.0, over.localScale.toDouble())
+        near("the last one within it is used", 10.0, over.localRotationDeg.toDouble())
         assertEquals("width on a text layer", at(layer(null, type = "text"), 4f), at(layer(listOf(e("width")), type = "text"), 4f))
         assertEquals("width on a figure layer", at(layer(null, type = "figure"), 4f), at(layer(listOf(e("height")), type = "figure"), 4f))
         val noSize = layer(listOf(e("width"), e("height"), e("radius"))).copy(width = null, height = null, radius = null)
@@ -262,7 +263,7 @@ class AudioReactTest {
         assertTrue(rulesOf(layer(listOf(e("scale", band = "bas")))).contains("unknown-react-band"))
         assertTrue(rulesOf(layer(listOf(e("scale", smooth = "fast")))).contains("unknown-react-smooth"))
         assertTrue(rulesOf(layer(listOf(e("scale", source = "mic")))).contains("unknown-react-source"))
-        assertTrue(rulesOf(layer(listOf(e("x"), e("y"), e("scale"), e("opacity")))).contains("react-too-many"))
+        assertTrue(rulesOf(layer(List(AudioReactions.MAX_ENTRIES + 1) { e("x") })).contains("react-too-many"))
         assertTrue(rulesOf(OverlayLayer(id = "p", type = "particles", startSec = 0f, endSec = 3f, audioReact = listOf(e("scale")))).contains("react-on-particles"))
         assertTrue(rulesOf(layer(listOf(e("scale", 1.8f)))).contains("react-amount"))
         assertTrue(rulesOf(layer(listOf(e("rotationDeg", 500f)))).contains("react-amount"))
@@ -270,7 +271,7 @@ class AudioReactTest {
         assertTrue(rulesOf(layer(listOf(e("glowRadius"))).copy(glow = false)).contains("react-glow-off"))
         assertTrue(rulesOf(layer(listOf(e("width"))).copy(width = null)).contains("react-size-missing"))
         assertTrue(rulesOf(layer(listOf(e("width")), type = "text")).contains("react-size-missing"))
-        assertTrue("the fourth entry is not judged", !rulesOf(layer(listOf(e("x"), e("y"), e("scale"), e("nope")))).contains("unknown-react-prop"))
+        assertTrue("an entry past the limit is not judged", !rulesOf(layer(List(AudioReactions.MAX_ENTRIES) { e("x") } + e("nope"))).contains("unknown-react-prop"))
         for (l in listOf(layer(listOf(e("nope"), e("scale", band = "x"), e("scale", smooth = "y"), e("scale", source = "z"))), layer(listOf(e("scale", 3f, gate = 2f)))))
             assertTrue("no rule falls to 'other'", report(l).findings.none { it.rule == "other" })
         val w = report(layer(listOf(e("nope")))).warnings.single()

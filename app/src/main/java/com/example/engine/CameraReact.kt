@@ -18,7 +18,7 @@ import com.example.data.CameraReactWindow
  * first [MAX_WINDOWS] count. Nothing here can throw or produce NaN.
  */
 object CameraReactions {
-    const val MAX_WINDOWS = 16
+    const val MAX_WINDOWS = 64
     const val RAMP_SEC = 0.25
     const val MIN_ZOOM = 0.1f
     const val MAX_ZOOM = 5f

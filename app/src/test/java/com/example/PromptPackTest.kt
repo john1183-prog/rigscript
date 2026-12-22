@@ -47,7 +47,7 @@ class PromptPackTest {
 
     @Test
     fun aLongTranscriptIsCutWithANote() {
-        val cues = (0 until 2000).map { Transcript.Cue(it.toFloat(), null, "a line of narration number $it") }
+        val cues = (0 until 6000).map { Transcript.Cue(it.toFloat(), null, "a line of narration number $it") }
         val sec = PromptPack.transcriptSection(cues)
         assertTrue("size ${sec.length}", sec.length < PromptPack.MAX_TRANSCRIPT_CHARS + 400 && sec.contains("more lines omitted"))
     }

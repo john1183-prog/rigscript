@@ -44,7 +44,7 @@ class KineticTextTest {
         val many = (1..KineticText.MAX_UNITS + 1).joinToString(" ") { "w" }
         assertTrue(KineticText.unitRanges(many, "word").isEmpty())
         // char falls back to word when there are too many characters but few words
-        val longWords = "abcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz"
+        val longWords = "a".repeat(KineticText.MAX_UNITS) + " " + "b".repeat(KineticText.MAX_UNITS)
         assertEquals(2, KineticText.unitRanges(longWords, "char").size / 2)
     }
 

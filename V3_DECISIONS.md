@@ -92,3 +92,11 @@ None yet.
 - A text apply compares each script item with the current one, written with every field or lean (`engine/doc/TextItems.kt`), and reads only those that differ. Stricter than value equality (numbers must have the same characters), so anything unusual still reaches the decoder. Items added or removed, a change outside the two lists, a marker reference, an unusable marker table or most items rewritten take the whole read. Evidence: one-field text apply on 10,000 layers 424 ms to 59 ms (CI, real codec); 300 random text edits give the whole read's answer. Self-test document group: 105 checks.
 - Registry controls: `ui/common/RegistryControls.kt` with the arithmetic in `engine/doc/ControlModel.kt`. A control shows the true value even outside its range; a drag clamps and snaps. Colour and text controls wait for the first group that needs them.
 - `app.theme` is settable from JSON but nothing in the UI reads it, so it gets no control until the theme is applied.
+
+### 22 Dec 2026, L2.2 done (e492ae6, 2a37b4c; CI runs 50974534801, 50976802080 green, 792 tests; device: NOT TESTED)
+- The editor's Appearance, Export, Music and Reference controls are made from the registry; `ControlScreens` says which groups each place shows and a test fails if a setting has none.
+- Kept by hand because they are not one setting: "Whole figure colour" (sets three), file pickers, sound-effect clips, presets, reset buttons.
+- Nullable numbers (overlay start and duration) are text boxes: a 3,600 s slider is unusable and could not return to null.
+- No control for `export/outputFormat`: no exporter reads it. The sheet's two WebM claims are corrected (I5: never tell the AI about what does not work).
+- LOOK CHANGE (app UI only, no video change): choices are chips, the gradient and ground-line controls always show, 360p is offered for export.
+- Fixed: chips compared `J` values by identity, so none would have lit (no choice control had shipped to a screen yet).

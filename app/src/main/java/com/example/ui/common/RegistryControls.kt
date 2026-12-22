@@ -15,16 +15,24 @@ import com.example.engine.doc.J
 import com.example.engine.doc.SettingDef
 import com.example.engine.doc.SettingType
 import com.example.engine.doc.SettingsRegistry
+import com.example.ui.components.ColorPickerRow
 import com.example.viewmodel.MainViewModel
 
 /**
- * The controls of one registry group (V3, C4, L2.2): a setting added to the registry appears here by itself. Switches, sliders and
- * choices are made; colours and texts are not yet, and are left out until the group that needs them moves over.
+ * The controls of one registry group (V3, C4, L2.2): a setting added to the registry appears here by itself. Switches, sliders,
+ * choices and colours are made; texts are not yet, and are left out until the group that needs them moves over.
  */
 @Composable
 fun RegistryGroup(vm: MainViewModel, group: String) {
     val defs = remember(group) { SettingsRegistry.all.filter { it.group == group && it.aiWritable } }
     for (def in defs) key(def.pointer) { RegistryControl(vm, def) }
+}
+
+/** A group under its own name. */
+@Composable
+fun RegistrySection(vm: MainViewModel, group: String) {
+    Text(group, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    RegistryGroup(vm, group)
 }
 
 @Composable
@@ -36,12 +44,15 @@ private fun RegistryControl(vm: MainViewModel, def: SettingDef) {
             Name(def, Modifier.weight(1f))
             Switch(checked = (value as? J.Bool)?.value == true, onCheckedChange = { vm.setSetting(def, J.Bool.of(it)) })
         }
+        def.type == SettingType.COLOR -> ColorPickerRow(def.label, ControlModel.color(def, value), ControlModel.showAlpha(def)) {
+            vm.setSetting(def, J.num(it), drag = true)
+        }
         def.choices != null -> Column {
             Name(def, Modifier)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (choice in def.choices) {
                     val written = if (def.type == SettingType.INT) J.Num(choice) else J.Str(choice)
-                    FilterChip(selected = value == written, onClick = { vm.setSetting(def, written) }, label = { Text(choice) })
+                    FilterChip(selected = ControlModel.isSelected(def, value, choice), onClick = { vm.setSetting(def, written) }, label = { Text(choice) })
                 }
             }
         }

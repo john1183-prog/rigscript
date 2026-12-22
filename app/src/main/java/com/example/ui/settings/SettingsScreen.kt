@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.engine.doc.ControlScreens
 import com.example.ui.common.RegistryGroup
 import com.example.viewmodel.MainViewModel
 
@@ -44,7 +45,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenSelfTest: () -> 
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
 
             // made from the settings registry (V3, C4): the same list the JSON and the AI use
-            for (group in listOf("Audio-driven motion", "Blinking and fidgets")) {
+            for (group in ControlScreens.MOTION) {
                 SectionHeader(group)
                 RegistryGroup(vm, group)
                 Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))

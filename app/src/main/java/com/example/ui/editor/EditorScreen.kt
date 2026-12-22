@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.engine.doc.ControlScreens
+import com.example.ui.common.RegistrySection
 import com.example.data.AppearanceSettings
 import com.example.data.ExportSettings
 import com.example.data.ScriptEvent
@@ -571,14 +573,13 @@ fun EditorScreen(
                     modifier           = Modifier.fillMaxSize()
                 )
                 1 -> AppearancePanel(
+                    vm                = vm,
                     appearance        = project?.appearance ?: AppearanceSettings(),
-                    ampSettings       = ampSettings,
                     referenceOverlay  = project?.referenceOverlay ?: com.example.data.ReferenceOverlay(),
                     backgroundMusic   = project?.backgroundMusic ?: com.example.data.BackgroundMusicSettings(),
                     soundEffects      = project?.soundEffects ?: emptyList(),
                     presets           = appearancePresets,
                     onAppearance      = { vm.updateAppearance(it) },
-                    onAmplitude       = { vm.updateAmplitudeSettings(it) },
                     onReferenceOverlay = { vm.updateReferenceOverlay(it) },
                     onPickReferenceImage = { referenceImagePicker.launch(arrayOf("image/*")) },
                     onRemoveReferenceImage = { vm.removeReferenceImage(context) },
@@ -831,14 +832,13 @@ private fun ScriptSummaryPanel(
 
 @Composable
 private fun AppearancePanel(
+    vm: MainViewModel,
     appearance: AppearanceSettings,
-    ampSettings: com.example.data.AmplitudeSettings,
     referenceOverlay: com.example.data.ReferenceOverlay,
     backgroundMusic: com.example.data.BackgroundMusicSettings,
     soundEffects: List<com.example.data.SoundEffectClip>,
     presets: List<com.example.data.AppearancePreset>,
     onAppearance: (AppearanceSettings) -> Unit,
-    onAmplitude: (com.example.data.AmplitudeSettings) -> Unit,
     onReferenceOverlay: ((com.example.data.ReferenceOverlay) -> com.example.data.ReferenceOverlay) -> Unit,
     onPickReferenceImage: () -> Unit,
     onRemoveReferenceImage: () -> Unit,
@@ -892,18 +892,9 @@ private fun AppearancePanel(
                 .fillMaxWidth()
         ) {
             when (selectedCategory) {
-                0 -> CharacterCategoryContent(
-                    appearance = appearance,
-                    onAppearance = onAppearance
-                )
-                1 -> SceneCategoryContent(
-                    appearance = appearance,
-                    onAppearance = onAppearance
-                )
-                2 -> MotionCategoryContent(
-                    ampSettings = ampSettings,
-                    onAmplitude = onAmplitude
-                )
+                0 -> CharacterCategoryContent(vm, appearance, onAppearance)
+                1 -> SceneCategoryContent(vm)
+                2 -> MotionCategoryContent(vm)
                 3 -> ReferenceCategoryContent(
                     referenceOverlay = referenceOverlay,
                     onReferenceOverlay = onReferenceOverlay,
@@ -1009,122 +1000,29 @@ private fun PresetsStrip(
     }
 }
 
+// Character, Scene and Motion are made from the settings registry (V3, C4). Only what is not a single setting is written here.
+
+@Composable
+private fun CategoryColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = content
+    )
+}
+
 @Composable
 private fun CharacterCategoryContent(
+    vm: MainViewModel,
     appearance: AppearanceSettings,
-    onAppearance: (AppearanceSettings) -> Unit,
-    modifier: Modifier = Modifier
+    onAppearance: (AppearanceSettings) -> Unit
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text("Colors", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        ColorPickerRow("Figure color", appearance.boneColor) { newColor ->
+    CategoryColumn {
+        // one picker for the whole figure; the three colours are also set one by one below
+        ColorPickerRow("Whole figure colour", appearance.boneColor) { newColor ->
             onAppearance(appearance.copy(boneColor = newColor, headColor = newColor, jointColor = newColor))
         }
-        // F2: Preview and export backgrounds are now independently configurable.
-        // Previously one picker set both. Useful for green-screen export (set
-        // export background to 0xFF00FF00 while keeping a dark preview background).
-        ColorPickerRow("Preview background", appearance.previewBgColor) { newColor ->
-            onAppearance(appearance.copy(previewBgColor = newColor))
-        }
-        ColorPickerRow("Export background", appearance.exportBgColor) { newColor ->
-            onAppearance(appearance.copy(exportBgColor = newColor))
-        }
-
-        Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-        Text("Character", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-
-        LabeledSlider("Scale", appearance.characterScale, 0.5f..2.0f) {
-            onAppearance(appearance.copy(characterScale = it))
-        }
-        LabeledSlider("Stroke width", appearance.boneStrokeNormalized, 0.005f..0.3f) {
-            onAppearance(appearance.copy(boneStrokeNormalized = it))
-        }
-        LabeledSlider("Joint radius", appearance.jointRadiusNormalized, 0.005f..0.03f) {
-            onAppearance(appearance.copy(jointRadiusNormalized = it))
-        }
-        LabeledSlider("Root X", appearance.rootAnchorX, 0.1f..0.9f) {
-            onAppearance(appearance.copy(rootAnchorX = it))
-        }
-        LabeledSlider("Root Y", appearance.rootAnchorY, 0.1f..0.9f) {
-            onAppearance(appearance.copy(rootAnchorY = it))
-        }
-
-        LabeledSwitch("Show joints (preview)", appearance.showJoints) {
-            onAppearance(appearance.copy(showJoints = it))
-        }
-        LabeledSwitch("Show joints in export", appearance.showJointsOnExport) {
-            onAppearance(appearance.copy(showJointsOnExport = it))
-        }
-        // WP5.2: judge whether the figure needs more body; off by default, preview and export
-        LabeledSwitch("Show hands", appearance.showHands) {
-            onAppearance(appearance.copy(showHands = it))
-        }
-        LabeledSwitch("Show feet", appearance.showFeet) {
-            onAppearance(appearance.copy(showFeet = it))
-        }
-
-        LabeledSwitch("Show grid (preview only)", appearance.showGrid) {
-            onAppearance(appearance.copy(showGrid = it))
-        }
-        LabeledSwitch("Show mouth", appearance.showMouth) {
-            onAppearance(appearance.copy(showMouth = it))
-        }
-        ColorPickerRow("Mouth color", appearance.mouthColor) { newColor ->
-            onAppearance(appearance.copy(mouthColor = newColor))
-        }
-        LabeledSlider("Head size", appearance.headScaleMultiplier, 0.5f..2.0f) {
-            onAppearance(appearance.copy(headScaleMultiplier = it))
-        }
-        LabeledSlider("Neck length", appearance.neckLengthMultiplier, 0.8f..2.5f) {
-            onAppearance(appearance.copy(neckLengthMultiplier = it))
-        }
-        LabeledSwitch("Show eyes", appearance.showEyes) {
-            onAppearance(appearance.copy(showEyes = it))
-        }
-        ColorPickerRow("Eye color", appearance.eyeColor) { newColor ->
-            onAppearance(appearance.copy(eyeColor = newColor))
-        }
-        LabeledSlider("Eye spacing", appearance.eyeSpacingNormalized, 0.15f..0.6f) {
-            onAppearance(appearance.copy(eyeSpacingNormalized = it))
-        }
-        // Range extended to include negative values when the default
-        // became -0.03f (AppearanceSettings.kt) — the old 0.0f..0.3f
-        // range would have clamped a new project's own default the
-        // moment anyone touched this slider.
-        LabeledSlider("Eye vertical position", appearance.eyeVerticalOffsetNormalized, -0.1f..0.3f) {
-            onAppearance(appearance.copy(eyeVerticalOffsetNormalized = it))
-        }
-        LabeledSlider("Eye shape (round \u2194 oval)", appearance.eyeAspectRatio, 0.5f..2.0f) {
-            onAppearance(appearance.copy(eyeAspectRatio = it))
-        }
-        ColorPickerRow("Eyebrow color", appearance.eyebrowColor) { newColor ->
-            onAppearance(appearance.copy(eyebrowColor = newColor))
-        }
-        Text("Eyebrows only draw for worried/angry expressions.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-
-        // Acting (WP2.1): the intensity of the acting Craft layer. Stored per project in AppearanceSettings.
-        Text("Acting", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("OFF" to "Off", "SUBTLE" to "Subtle", "NORMAL" to "Normal", "BOLD" to "Bold").forEach { (value, label) ->
-                FilterChip(
-                    selected = com.example.engine.acting.ActingIntensity.parse(appearance.actingIntensity).name == value,
-                    onClick = { onAppearance(appearance.copy(actingIntensity = value)) },
-                    label = { Text(label, fontSize = 11.sp) }
-                )
-            }
-        }
-        Text("Controls the acting layer. Off keeps the exact original motion. Subtle, Normal and Bold add overlap between joints, a small wind-up before a move and a soft settle after it (face and speech acting come later).",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-
+        for (group in ControlScreens.CHARACTER) RegistrySection(vm, group)
         TextButton(onClick = { onAppearance(AppearanceSettings()) }) {
             Text("Reset appearance to defaults")
         }
@@ -1132,104 +1030,20 @@ private fun CharacterCategoryContent(
 }
 
 @Composable
-private fun SceneCategoryContent(
-    appearance: AppearanceSettings,
-    onAppearance: (AppearanceSettings) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text("Scene", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-
-        LabeledSwitch("Gradient background", appearance.backgroundStyle == "gradient") { on ->
-            onAppearance(appearance.copy(backgroundStyle = if (on) "gradient" else "solid"))
-        }
-        if (appearance.backgroundStyle == "gradient") {
-            ColorPickerRow("Gradient bottom color", appearance.backgroundGradientColor) { newColor ->
-                onAppearance(appearance.copy(backgroundGradientColor = newColor))
-            }
-        }
-        LabeledSwitch("Show ground line", appearance.showGroundLine) {
-            onAppearance(appearance.copy(showGroundLine = it))
-        }
-        if (appearance.showGroundLine) {
-            ColorPickerRow("Ground line color", appearance.groundLineColor) { newColor ->
-                onAppearance(appearance.copy(groundLineColor = newColor))
-            }
-            LabeledSlider("Ground line position", appearance.groundLineYFraction, 0.5f..0.95f) {
-                onAppearance(appearance.copy(groundLineYFraction = it))
-            }
-        }
+private fun SceneCategoryContent(vm: MainViewModel) {
+    CategoryColumn {
+        for (group in ControlScreens.SCENE) RegistrySection(vm, group)
     }
 }
 
 @Composable
-private fun MotionCategoryContent(
-    ampSettings: com.example.data.AmplitudeSettings,
-    onAmplitude: (com.example.data.AmplitudeSettings) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text("Audio Response", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text("These apply to every project — edit shared defaults in Settings too.",
+private fun MotionCategoryContent(vm: MainViewModel) {
+    CategoryColumn {
+        Text("These apply to every project; Settings shows the same controls.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-
-        LabeledSwitch("Enable amplitude motion", ampSettings.enabled) {
-            onAmplitude(ampSettings.copy(enabled = it))
-        }
-        LabeledSlider("Silence threshold", ampSettings.silenceThreshold, 0.0f..0.5f) {
-            onAmplitude(ampSettings.copy(silenceThreshold = it))
-        }
-        LabeledSlider("Talk torso amplitude (°)", ampSettings.talkTorsoAmplitude, 0f..8f) {
-            onAmplitude(ampSettings.copy(talkTorsoAmplitude = it))
-        }
-        LabeledSlider("Head nod amplitude (°)", ampSettings.talkHeadNodAmplitude, 0f..7f) {
-            onAmplitude(ampSettings.copy(talkHeadNodAmplitude = it))
-        }
-        LabeledSlider("Talk frequency (Hz)", ampSettings.talkFreqHz, 1f..7f) {
-            onAmplitude(ampSettings.copy(talkFreqHz = it))
-        }
-        LabeledSlider("Smoothing", ampSettings.smoothingFactor, 0.0f..0.9f) {
-            onAmplitude(ampSettings.copy(smoothingFactor = it))
-        }
-        LabeledSwitch("Arm sway", ampSettings.armSwayEnabled) {
-            onAmplitude(ampSettings.copy(armSwayEnabled = it))
-        }
-        LabeledSlider("Idle breath amplitude (°)", ampSettings.idleBreathAmplitude, 0f..8f) {
-            onAmplitude(ampSettings.copy(idleBreathAmplitude = it))
-        }
-
-        Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-        Text("Motion & Face", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-
-        LabeledSwitch("Spring feel on every transition", ampSettings.easeAllWithSpring) {
-            onAmplitude(ampSettings.copy(easeAllWithSpring = it))
-        }
-        LabeledSwitch("Natural idle blinking", ampSettings.naturalBlinkEnabled) {
-            onAmplitude(ampSettings.copy(naturalBlinkEnabled = it))
-        }
-        LabeledSwitch("Idle fidget during pauses", ampSettings.idleFidgetEnabled) {
-            onAmplitude(ampSettings.copy(idleFidgetEnabled = it))
-        }
-        if (ampSettings.idleFidgetEnabled) {
-            LabeledSlider("Fidget amplitude (°)", ampSettings.fidgetAmplitude, 0.5f..8f) {
-                onAmplitude(ampSettings.copy(fidgetAmplitude = it))
-            }
-        }
-
-        TextButton(onClick = { onAmplitude(com.example.data.AmplitudeSettings()) }) {
+        for (group in ControlScreens.MOTION) RegistrySection(vm, group)
+        TextButton(onClick = { vm.updateAmplitudeSettings(com.example.data.AmplitudeSettings()) }) {
             Text("Reset audio response to defaults")
         }
     }

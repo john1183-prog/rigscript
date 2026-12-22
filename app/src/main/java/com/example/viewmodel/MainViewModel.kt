@@ -62,10 +62,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val projectSummaries: StateFlow<List<ProjectSummary>> = repo.observeProjectSummaries()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    /** Full project list — only needed internally (e.g. initial load). Prefer [projectSummaries] for UI. */
-    val projects: StateFlow<List<ProjectDef>> = repo.observeProjects()
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
     private val _navigateToProject = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val navigateToProject: SharedFlow<String> = _navigateToProject.asSharedFlow()
 
@@ -414,7 +410,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val project = docStore.state.project
                 dirtyProject = false
                 val stamp = withContext(Dispatchers.Default) { repo.saveProject(project) }
-                writeHistory(project.id, stamp)
+                withContext(Dispatchers.IO) { writeHistory(project.id, stamp) }
             }
         }
     }

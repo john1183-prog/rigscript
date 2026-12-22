@@ -78,3 +78,4 @@ ControlModelTest.kt
 TimePairsTest.kt
 LiveConsoleTest.kt
 IncrementalPreviewTest.kt
+ChunkedTextTest.kt

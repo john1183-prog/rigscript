@@ -18,16 +18,17 @@ data class ProjectSummary(
 @Dao
 interface ProjectDao {
 
-    /** Full load — only used when a specific project is opened. */
-    @Query("SELECT * FROM projects ORDER BY lastModifiedMs DESC")
-    fun observeAll(): Flow<List<ProjectEntity>>
-
     /** E4: Home screen — reads only the pre-extracted name/date columns, zero JSON parsing. */
     @Query("SELECT id, projectName, lastModifiedMs FROM projects ORDER BY lastModifiedMs DESC")
     fun observeAllSummaries(): Flow<List<ProjectSummary>>
 
-    @Query("SELECT * FROM projects WHERE id = :id LIMIT 1")
-    suspend fun getById(id: String): ProjectEntity?
+    /** The length of a project's JSON in characters; null when there is no such project. */
+    @Query("SELECT length(projectJson) FROM projects WHERE id = :id")
+    suspend fun jsonLength(id: String): Int?
+
+    /** A slice of a project's JSON (L3.3): a whole big row does not fit Android's cursor window. [start] is 1-based. */
+    @Query("SELECT substr(projectJson, :start, :count) FROM projects WHERE id = :id")
+    suspend fun jsonSlice(id: String, start: Int, count: Int): String?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: ProjectEntity)

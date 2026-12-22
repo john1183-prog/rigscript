@@ -10,6 +10,8 @@ on:
       - 'app/src/main/java/com/example/engine/Gles*.kt'
       - 'app/src/main/java/com/example/engine/Audio*.kt'
       - 'app/src/main/java/com/example/engine/Diagnostics*.kt'
+      - 'app/src/main/java/com/example/engine/ChunkedText.kt'
+      - 'app/src/main/java/com/example/db/**'
       - 'app/src/androidTest/**'
       - 'app/build.gradle.kts'
       - '.github/workflows/device-smoke.yml'

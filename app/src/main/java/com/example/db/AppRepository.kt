@@ -1,11 +1,15 @@
 package com.example.db
 
+import androidx.room.withTransaction
 import com.example.data.AppJson
 import com.example.data.PoseDef
 import com.example.data.ProjectDef
+import com.example.engine.ChunkedText
 import com.example.engine.StickFigureRig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
@@ -23,18 +27,17 @@ class AppRepository(private val db: AppDatabase) {
     fun observeProjectSummaries(): Flow<List<ProjectSummary>> =
         db.projectDao().observeAllSummaries()
 
-    /** Full project load — use only when actually opening a project. */
-    fun observeProjects(): Flow<List<ProjectDef>> =
-        db.projectDao().observeAll().map { list ->
-            list.mapNotNull { entity ->
-                runCatching { json.decodeFromString<ProjectDef>(entity.projectJson) }.getOrNull()
-            }
-        }
-
-    suspend fun getProject(id: String): ProjectDef? =
-        db.projectDao().getById(id)?.let { entity ->
-            runCatching { json.decodeFromString<ProjectDef>(entity.projectJson) }.getOrNull()
-        }
+    /**
+     * The whole project. Its JSON is read in slices (see [ChunkedText]) inside one transaction, so a save running at the same
+     * time cannot mix two versions, and it is decoded off the caller's thread (a big one takes seconds).
+     */
+    suspend fun getProject(id: String): ProjectDef? {
+        val text = db.withTransaction {
+            val length = db.projectDao().jsonLength(id) ?: return@withTransaction null
+            ChunkedText.read(length) { start, count -> db.projectDao().jsonSlice(id, start, count) }
+        } ?: return null
+        return withContext(Dispatchers.Default) { runCatching { json.decodeFromString<ProjectDef>(text) }.getOrNull() }
+    }
 
     /** Saves [project] and returns the modification stamp it was saved with (the undo history kept beside it carries the same stamp). */
     suspend fun saveProject(project: ProjectDef): Long {

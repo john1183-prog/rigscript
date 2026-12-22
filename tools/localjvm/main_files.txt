@@ -89,3 +89,4 @@ engine/doc/AiPatch.kt
 engine/doc/DocText.kt
 engine/doc/EditorPresenter.kt
 engine/doc/DocSelfCheck.kt
+engine/ChunkedText.kt

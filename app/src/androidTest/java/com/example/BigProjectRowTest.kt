@@ -33,7 +33,12 @@ class BigProjectRowTest {
             val project = ProjectDef(id = "big", lastModifiedMs = 0L, script = AnimScript(overlayLayers = layers))
             val stamp = repo.saveProject(project)
             val length = db.projectDao().jsonLength("big") ?: 0
-            val plain = runCatching { db.projectDao().getById("big") }
+            val plain = runCatching {
+                db.openHelper.readableDatabase.query("SELECT projectJson FROM projects WHERE id = 'big'").use { c ->
+                    c.moveToFirst()
+                    c.getString(0).length
+                }
+            }
             val t0 = System.nanoTime()
             val back = repo.getProject("big")
             val ms = (System.nanoTime() - t0) / 1_000_000

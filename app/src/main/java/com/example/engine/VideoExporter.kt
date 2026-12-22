@@ -115,6 +115,8 @@ object VideoExporter {
         var muxerStarted       = false
         var encoderReleased    = false
         var muxerReleased      = false
+        /** The encoder's end-of-stream output has been taken. It comes once, and either drain may be the one to take it. */
+        var sawEndOfStream     = false
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -297,7 +299,10 @@ object VideoExporter {
                             t.muxer.writeSampleData(t.videoTrackIdx, t.encoder.getOutputBuffer(outIdx)!!, t.bufferInfo)
                         }
                         t.encoder.releaseOutputBuffer(outIdx, false)
-                        if (t.bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return true
+                        if (t.bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                            t.sawEndOfStream = true
+                            return true
+                        }
                     }
                 }
             }
@@ -305,6 +310,8 @@ object VideoExporter {
 
         /** Blocking variant used only for the final drain, where we must wait for EOS. */
         fun drainUntilEndOfStream(t: ExportTarget) {
+            // The drain after the last frame may already have taken it: waiting again would fail a finished export after 30 s.
+            if (t.sawEndOfStream) return
             var idle = 0
             while (true) {
                 val outIdx = t.encoder.dequeueOutputBuffer(t.bufferInfo, TIMEOUT)

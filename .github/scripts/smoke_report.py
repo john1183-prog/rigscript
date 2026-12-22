@@ -34,6 +34,9 @@ def build(smoke, gradle):
         title = "Device smoke: canvas %d/%d pass | %s (information only) | %s" % (ok, len(canvas), g, outcome)
     text = ["Result lines (SMOKE|cell|PASS or FAIL|time|error|failures|warnings):", ""] + rows
     if not canvas:
+        errors = [l for l in gradle if l.startswith("e: ") or "error:" in l][:40]
+        if errors:
+            text += ["", "Compiler errors:"] + errors
         text += ["", "Gradle log tail:"] + gradle[-80:]
     return title, "\n".join(text)[:60000]
 

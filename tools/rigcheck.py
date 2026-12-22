@@ -1053,6 +1053,8 @@ STEPS = [
     ("73", "AUTO", "perf group of the self-test: the numbers, then against the budgets", "perf perf_report.json; budget perf_report.json --baseline BASE.json"),
     ("74", "MANUAL", "staging build installs, opens, and the self-test passes on it", "the self-test text; diag diagnostics_report.json; perf perf_report.json"),
     ("75", "MANUAL", "document group of the self-test passes (settings, text, patch, history); undo and the kept history in the editor", "the self-test text: the DOCUMENT GROUP line"),
+    ("76", "MANUAL", "whole-document JSON editor: a change elsewhere keeps the cursor; the large script stays usable", "your eyes"),
+    ("77", "MANUAL", "Settings screen made from the registry: 21 controls, kept, seen by playback and the document, one undo per drag", "your eyes"),
 ]
 
 

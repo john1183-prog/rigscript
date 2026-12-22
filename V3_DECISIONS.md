@@ -87,3 +87,8 @@ None yet.
 - A span is replaced alone only when its container stays multi-line (container of 2000+ characters, same kind of value, at most 32 ops); anything doubtful writes the whole text.
 - A view switch never drops typing that cannot be applied: it is refused with a message.
 
+
+### 22 Dec 2026, L2.1 done and L2.2a (6eaa204, 6f23f70; CI runs 50925760585, 50971671426 green, 786 tests; device: NOT TESTED)
+- A text apply compares each script item with the current one, written with every field or lean (`engine/doc/TextItems.kt`), and reads only those that differ. Stricter than value equality (numbers must have the same characters), so anything unusual still reaches the decoder. Items added or removed, a change outside the two lists, a marker reference, an unusable marker table or most items rewritten take the whole read. Evidence: one-field text apply on 10,000 layers 424 ms to 59 ms (CI, real codec); 300 random text edits give the whole read's answer. Self-test document group: 105 checks.
+- Registry controls: `ui/common/RegistryControls.kt` with the arithmetic in `engine/doc/ControlModel.kt`. A control shows the true value even outside its range; a drag clamps and snaps. Colour and text controls wait for the first group that needs them.
+- `app.theme` is settable from JSON but nothing in the UI reads it, so it gets no control until the theme is applied.

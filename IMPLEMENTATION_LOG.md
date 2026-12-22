@@ -12,6 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
+- SESSION 29 (22 Dec 2026, a chat; token in the environment only): L2.1 finished (6eaa204, run 50925760585, 784 tests: a text apply reads only the changed items, 424 to 59 ms on 10,000 layers) and L2.2a done (6f23f70, run 50971671426, 786 tests: the Settings screen is made from the registry). Local suite 743. Checklist step 77 new (next is 78), Self-test document group 105. Stopped at a clean boundary. device: NOT TESTED.
 - SESSION 28 (21 Dec 2026, a chat; token in the environment only): L2.1 editor view done and green (9be926b + 9e72581, main run 50919866655 success, 781 tests; staging run 50919866753 success, 2.1 MB, 19 Kotlin warnings): the Script / Whole document switch, `DocText.kt` (path-to-offset index, only the changed span is replaced, the cursor follows), checklist step 76, Self-test document group 104. CI on 10,000 layers: editor splice 1.44 ms, indexed whole render 39.64 ms. Left of L2.1: a text apply that reads only the changed items. device: NOT TESTED.
 - SESSION 27 (21 Dec 2026, a chat; token in the environment only): L2.0 done in two commits (b3c8716 the incremental element read, dbdcaf5 the validator sweeps), both green: G9 PASSES (one script field on 10,000 layers 0.10 to 0.14 ms in CI, budget 20; appearance change 0.11 to 0.18 ms, budget 1). Stopped at a clean boundary before L2.1. Same rules: every commit says "device: NOT TESTED", the one device checklist is `TEST_CHECKLIST.md` (no new step: step 75 now expects 103 checks; the next new step is 76), the Self-test is the only device gate.
 - SESSION 26 (20 Dec 2026, a chat; token in the environment only): L1.5 done in four commits (d3c201a, e6e7824, d3b37ec, cb5f466), all green: PHASE L1 IS COMPLETE. Stopped at a clean boundary before Phase L2 because the G9 probe FAILS for one script field (761 ms on 10,000 layers in CI, budget 20): the incremental element decode of C2 is the first job of the next session (section 3, item 1). Same rules: every commit says "device: NOT TESTED", the one device checklist is `TEST_CHECKLIST.md` (step 75 is new; the next new step is 76), the Self-test is the only device gate.
@@ -37,7 +38,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - L2.0 incremental element read (session 27, b3c8716 run 50774828681 767 tests, dbdcaf5 run 50775464979 774 tests, staging green 2.1 MB; device: NOT TESTED). `DocCodec` has an optional item path (`itemLists`, `encodeItem`, `decodeItems`; default none). `engine/doc/ScriptItems.kt` (the lists and their time fields, `readableAlone`, `markersClean`, `swap`). `DocStore.applyLocked` reads only the touched items when EVERY operation on a section is a field-level change inside an existing script event or overlay layer, carries the cached tree over with those items re-encoded and its size corrected (`incremental`, `chars(section)`); anything else, a marker reference in a time field, an unusable marker table and every error take the whole-section read, so answers and messages are the old ones. `engine/TimePairs.kt` (a sweep over start times: the first 200 pairs in the order of the old nested loops, plus the exact total) replaced the loops of the overlay clash rule and the text box rule; the crowded-screen rule sweeps with a queue. Tests: `DocIncrementalTest` 10 (counting proofs; a 700-step seeded run against a store that can only read whole sections compares kind, refusals, forward, inverse, state, tree, size, revision and history depths after every step), `TimePairsTest` 7; the Self-test document group has 103 checks. Measured in CI (real codec, 10,000 layers; before to after): one script field 744 ms to 0.10 to 0.14 ms (budget 20), its undo or redo 0.09 to 0.19 ms, a one-field text apply 987 ms to 265 to 475 ms, the validator 1,109 ms to 92 ms, the editor text render 23 to 52 ms; the first script change of a session 384 to 562 ms (one whole encode, cold JIT). Local suite 731.
 
 ### 3. NEXT (in order)
-1. Phase L2 (brief section 5; `python3 tools/brief.py L2.1` and so on). L2.1 remainder: a text apply (whole document or one section) skips the whole decode, now most of its cost: diff the parsed tree (lean text, so a missing key means the default) against the cached canonical tree and let `applyLocked` read only the changed items (a one-field text apply on 10,000 layers was 265 to 475 ms in CI); `DocStore.chars(section)` gives the cached size; V3_DECISIONS.md (L2.0) has the item path. The capped warning list already exists (`EditorLimits.shownWarnings`) and the path-to-offset index is `DocTextView`. Then L2.2 registry-driven controls (group by group; a control calls `store.set(path, value)`; `GestureClock` stays for typed callers; small green commits, `EditorScreen.kt` is about 2,000 lines). L2.3 Live console (history list from `DocStore.history`; undo and redo buttons: `redoPatch` and `canRedo` exist in the view model, no button yet; the AI's JSON goes in through `AiPatch.apply`). L2.4 incremental preview. L2.5 prompt (the Settings Sheet).
+1. L2.2 remainder, group by group, small green commits. Appearance next: add colour and text controls to `RegistryControls.kt` (reuse the editor's colour picker), then replace `CharacterCategoryContent`, `SceneCategoryContent` and `MotionCategoryContent` (the last also duplicates the amplitude controls, through `onAmplitude`); keep the presets strip. Then Export (`ExportPanel`, keep its buttons and dimension text), Music, Reference. Delete each hand-written duplicate in the same commit. Then L2.3 Live console and history, L2.4 incremental preview, L2.5 prompt (Settings Sheet).
 2. Found in L2.0, for L3.3 or earlier if it hurts: see KNOWN ISSUES (the first script change after a load, the shape-near-figure scan, the capped repair line).
 3. LOOK AHEAD, build nothing: after V3 comes a hand-drawn look phase, then a lighter, faster, more intuitive pass including the UI. Keep the registry (C4) the only source of controls, and let strokes reach both renderers as resolved geometry through shared pure functions (I3), so a hand-drawn stroker is later a style layer.
 
@@ -52,6 +53,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - Registry ranges are advisory: a value outside the range is accepted. Default: accept; the L2.2 controls clamp, and the Live console may warn.
 
 ### 5. KNOWN ISSUES (logged, not scheduled)
+- `app.theme` (accent, mode, density) is in the registry and the document but no screen reads it: setting it changes nothing visible. Apply it in `ui/theme` before giving it a control (O1).
 - Dragging the timeline while playing may freeze the picture while the audio goes on (read from the code, NOT reproduced). Cause as read: `AnimationSurfaceView.seekTo` runs `engine.seekTo(t); isPlaying = false` on the render thread, while `EditorScreen.seekPlayback` seeks the audio only `if (isAudioPlaying)` and never resumes the surface, so the button and the sound say "playing" while the render loop no longer ticks. Suggested fix: `seekTo(timeSec, resume: Boolean = false)` that sets `isPlaying = resume` inside the posted lambda, called with `resume = isAudioPlaying` from `seekPlayback`; check that the engine clock (dt-driven) and the audio position agree afterwards.
 - Importing a 447-layer script crashed the app (display fix in session 21: `AppJson.lean`, `EditorLimits`, `MainViewModel.editorText`, capped warning list; NOT device-tested, checklist step 64). Phase L2.1 and L3.3 supersede it.
 - The first script change after a project is loaded builds the cached script tree (one whole encode): 384 to 562 ms in CI on 10,000 layers (cold JIT; steady state is 23 to 52 ms), more on the phone. Fix when it hurts: a background warm-up after load (`DocStore` takes the lock; L3.3).
@@ -88,7 +90,7 @@ Engine and app facts
 
 ### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder)
 ```
-Resume the RigScript V3 campaign (session 28). Token (use only as the repo's
+Resume the RigScript V3 campaign (session 30). Token (use only as the repo's
 tools/ci scripts and docs/V3_BRIEF.md say; environment only, never print or
 store it): <PASTE TOKEN>
 Clone https://github.com/john1183-prog/rigscript.git (branch main). Read
@@ -99,17 +101,15 @@ commit as john1183-prog. Work autonomously; ask only when absolutely necessary,
 batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is this message.
-HANDOFF (the repo at HEAD is authoritative): L0.0 to L0.3, L1.1 to L1.5 and L2.0
-are done, and L2.1's editor view is in (Script / Whole document, DocText index,
-cursor follows changes; CI green, 781 tests; editor splice 1.44 ms on 10,000
-layers). Read CI of HEAD first. NEXT: the L2.1 remainder (a text apply reads
-only the changed items), then L2.2 to L2.5 from RESUME HERE. John tests on the
-device only when the whole roadmap is done (V3, then the hand-drawn look phase,
-then the lighter, faster, more intuitive pass): mark every commit "device: NOT
-TESTED", keep one growing list in TEST_CHECKLIST.md (steps 65 to 76 exist; the
-next new step is 77), keep the self-test current as the only device gate (its
-document group has 104 checks). Device facts (TECNO KL5, Android 14) are in
-RESUME HERE and V3_DECISIONS.md.
+HANDOFF (the repo at HEAD is authoritative): L0.0 to L0.3, L1.1 to L1.5, L2.0,
+L2.1 and L2.2a (Settings screen from the registry) are done (CI green, 786
+tests). NEXT: the rest of L2.2 (Appearance first), then L2.3 to L2.5. John tests
+on the device only when the whole roadmap is done (V3, then the hand-drawn look
+phase, then the lighter, faster, more intuitive pass): mark every commit
+"device: NOT TESTED", keep one growing list in TEST_CHECKLIST.md (steps 65 to 77
+exist; next is 78), keep the self-test current as the only device gate (document
+group: 105 checks). Device facts (TECNO KL5, Android 14) are in RESUME HERE and
+V3_DECISIONS.md.
 LOOK AHEAD, build nothing: a hand-drawn look phase, then a lighter, faster,
 more intuitive pass; keep the registry (C4) and resolved-geometry (I3) seams.
 ```

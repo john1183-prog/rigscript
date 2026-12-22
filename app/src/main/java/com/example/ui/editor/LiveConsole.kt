@@ -63,7 +63,7 @@ fun LiveConsole(vm: MainViewModel, modifier: Modifier = Modifier, onApplied: () 
             onValueChange = { setText(it.take(ScriptPatch.MAX_PATCH_CHARS)) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp, max = 200.dp),
             textStyle = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace),
-            placeholder = { Text("{\\"appearance\\":{\\"characterScale\\":0.5}}\nor [{\\"op\\":\\"replace\\",\\"path\\":\\"/events/0/pose\\",\\"value\\":\\"wave\\"}]", fontSize = 11.sp) }
+            placeholder = { Text("{\"appearance\":{\"characterScale\":0.5}}\nor [{\"op\":\"replace\",\"path\":\"/events/0/pose\",\"value\":\"wave\"}]", fontSize = 11.sp) }
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { apply(text) }, enabled = !busy && text.isNotBlank()) { Text(if (busy) "Applying" else "Apply") }

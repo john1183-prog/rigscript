@@ -76,6 +76,18 @@ class LiveConsoleTest {
     }
 
     @Test
+    fun aSettingsObjectIsNeverReadAsAnEmptyScript() {
+        for (text in listOf("""{"appearance":{"characterScale":0.5}}""", """{"script":{"events":[]}}""", """{"evnts":[]}""")) {
+            val s = store()
+            assertTrue(text, s.applySectionText("script", text) is ApplyResult.Refused)
+            assertEquals(text, base, s.state)
+        }
+        val s = store()
+        assertTrue(s.applySectionText("script", """{"events":[],"note":"x"}""") is ApplyResult.Applied)
+        assertTrue(s.applySectionText("script", "{}") !is ApplyResult.Refused)
+    }
+
+    @Test
     fun aMergeObjectMayNameSections() {
         val s = store()
         val o = AiPatch.apply(s, """{"appearance":{"characterScale":0.5},"transcript":"hi"}""", none)

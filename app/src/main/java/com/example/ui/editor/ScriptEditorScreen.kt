@@ -363,10 +363,10 @@ fun ScriptEditorScreen(
                     dialects = dialects,
                     hasAudio = project?.audioFilePath != null,
                     hasTranscript = transcriptLines > 0,
-                    onCopy = { dialect, markers, withTranscript ->
+                    onCopy = { dialect, markers, withTranscript, appControl ->
                         showPack = false
                         scope.launch {
-                            val text = vm.buildPromptPack(context, dialect, markers, withTranscript)
+                            val text = vm.buildPromptPack(context, dialect, markers, withTranscript, appControl)
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                             clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("RigScript prompt pack", text))
                             vm.notify("Prompt pack copied to clipboard")

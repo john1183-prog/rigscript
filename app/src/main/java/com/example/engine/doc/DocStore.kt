@@ -268,6 +268,7 @@ class DocStore(
                 val tree = try { DocJson.parse(text) } catch (e: JsonParseException) {
                     return@guarded ApplyResult.Refused(listOf("not valid JSON: ${e.message}"), e.line, e.column)
                 }
+                if (section == Sections.SCRIPT) notAScript(tree)?.let { return@guarded ApplyResult.Refused(listOf(it)) }
                 val read = if (section == Sections.SCRIPT) readScriptItems(snap.state, tree) else null
                 val next = read?.state ?: try { ProjectDoc.decodeSection(snap.state, section, tree, codec) } catch (e: DocDecodeException) {
                     return@guarded ApplyResult.Refused(listOf(e.message ?: "the $section section cannot be read"))
@@ -277,6 +278,17 @@ class DocStore(
         }
         deliver()
         return r
+    }
+
+    /**
+     * Why [tree] must not be read as a script, or null. An object with keys but not one script field (a settings object, a whole
+     * document, a typo) would decode as an EMPTY script and replace the real one (I15).
+     */
+    private fun notAScript(tree: J): String? {
+        val keys = (tree as? J.Obj)?.members?.keys ?: return null
+        if (keys.isEmpty() || keys.any { it in Sections.SCRIPT_KEYS }) return null
+        return if (keys.any { it in Sections.ALL }) "this is a settings patch or a whole document, not a script: paste a patch in the Live tab"
+        else "this is not a script: a script has fields like events or overlayLayers"
     }
 
     /**

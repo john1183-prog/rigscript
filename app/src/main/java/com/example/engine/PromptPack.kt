@@ -19,7 +19,9 @@ object PromptPack {
         val dialect: Dialect? = null,
         val includeMarkers: Boolean = true,
         val includeTranscript: Boolean = true,
-        val includeReminders: Boolean = true
+        val includeReminders: Boolean = true,
+        /** L2.5: append the Settings Sheet so the AI may change settings, and say how to reply. Off by default. */
+        val appControl: Boolean = false
     )
 
     /** Leading blank line included: this is appended to the base prompt exactly as the old button did. */
@@ -53,17 +55,36 @@ object PromptPack {
             lines.joinToString("\n") + if (omitted > 0) "\n(... $omitted more lines omitted)" else ""
     }
 
-    fun reminders(): String =
-        "\n\nOUTPUT RULES: reply with ONE JSON object only (no markdown fence, no comments, no text around it); use only the fields, ids and values " +
-            "defined above; times are seconds from the start of the audio and events stay in time order; use only the sound effect ids listed for this project."
+    fun appControlSection(settingsSheet: String): String =
+        if (settingsSheet.isBlank()) "" else "\n\nAPP CONTROL: you may also change the app settings listed in the sheet below, and only those. " +
+            "Change what the request needs and nothing else. Send settings as a merge object holding only the values you change, " +
+            "never as a whole document.\n\n" + settingsSheet.trim()
 
-    fun build(basePrompt: String, sfxIds: List<String>, onsets: List<Onset>, cues: List<Transcript.Cue>, options: Options = Options()): String {
+    fun reminders(appControl: Boolean = false): String {
+        val shape = if (!appControl) "reply with ONE JSON object only (no markdown fence, no comments, no text around it)"
+        else "for a new video reply with the script JSON object; if you also set app settings, add ONE separate merge object after it, " +
+            "such as {\"appearance\":{\"characterScale\":0.8}}, each of the two in its own code block (the script goes into the script " +
+            "editor and the settings into the Live tab). To change an existing project reply with one patch. No comments and no other text"
+        return "\n\nOUTPUT RULES: $shape; use only the fields, ids and values defined above; times are seconds from the start of the " +
+            "audio and events stay in time order; use only the sound effect ids listed for this project."
+    }
+
+    fun build(
+        basePrompt: String,
+        sfxIds: List<String>,
+        onsets: List<Onset>,
+        cues: List<Transcript.Cue>,
+        options: Options = Options(),
+        settingsSheet: String = ""
+    ): String {
         val sb = StringBuilder(basePrompt)
         options.dialect?.let { sb.append("\n\n").append(it.text.trim()) }
         sb.append(sfxSection(sfxIds))
         if (options.includeMarkers) sb.append(markersSection(onsets))
         if (options.includeTranscript) sb.append(transcriptSection(cues))
-        if (options.includeReminders) sb.append(reminders())
+        val control = options.appControl && settingsSheet.isNotBlank()
+        if (control) sb.append(appControlSection(settingsSheet))
+        if (options.includeReminders) sb.append(reminders(control))
         return sb.toString()
     }
 }

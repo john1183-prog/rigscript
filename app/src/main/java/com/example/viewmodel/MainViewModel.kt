@@ -904,7 +904,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         context: Context,
         dialect: com.example.engine.PromptPack.Dialect?,
         includeMarkers: Boolean,
-        includeTranscript: Boolean
+        includeTranscript: Boolean,
+        appControl: Boolean
     ): String = withContext(Dispatchers.IO) {
         val project = _activeProject.value
         val basePrompt = runCatching {
@@ -924,7 +925,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             project?.soundEffects?.map { it.id } ?: emptyList(),
             onsets,
             cues,
-            com.example.engine.PromptPack.Options(dialect = dialect, includeMarkers = includeMarkers, includeTranscript = includeTranscript)
+            com.example.engine.PromptPack.Options(dialect = dialect, includeMarkers = includeMarkers, includeTranscript = includeTranscript, appControl = appControl),
+            if (appControl) runCatching { context.assets.open("prompt/settings_sheet.txt").bufferedReader().use { it.readText() } }.getOrElse { "" } else ""
         )
     }
 

@@ -45,8 +45,11 @@ class PromptSchemaTest {
         val known = classes.flatMap { fieldNames(it) }.toSet()
         val camel = Regex("\\b[a-z]+(?:[A-Z][a-z0-9]*)+\\b").findAll(prompt).map { it.value }.toSet()
         assertTrue("camelCase names that are no field: ${camel - known}", (camel - known).isEmpty())
+        // L2.5: the patch example's keys and the document's section names are not script fields
+        val documentWords = setOf("op", "path", "value") + com.example.engine.doc.Sections.ALL
         val plain = Regex("\"([A-Za-z]+)\"\\s*:").findAll(prompt).map { it.groupValues[1] }.toSet()
-        assertTrue("quoted keys that are no field: ${plain - known - setOf("hook", "problem", "turn")}", (plain - known - setOf("hook", "problem", "turn")).isEmpty())
+        val others = plain - known - documentWords - setOf("hook", "problem", "turn")
+        assertTrue("quoted keys that are no field: $others", others.isEmpty())
     }
 
     @Test
@@ -71,6 +74,13 @@ class PromptSchemaTest {
         val close = fences[1]
         val block = doc.subList(open + 1, close).joinToString("\n")
         assertEquals(prompt.trimEnd('\n'), block)
+    }
+
+    @Test
+    fun theExamplePatchOfTheDocumentSectionIsAPatchTheLiveTabTakes() {
+        val line = prompt.substringAfter("== CHANGING AN EXISTING PROJECT").substringAfter("for example ").substringBefore(" (op is")
+        val parsed = com.example.engine.ScriptPatch.parseChange(line)
+        assertTrue(parsed.errors.toString(), parsed.change != null)
     }
 
     @Test

@@ -75,4 +75,16 @@ class PromptPackTest {
             assertTrue("${f.name}: ${report.warnings.map { it.rule + ": " + it.message }}", report.warnings.isEmpty())
         }
     }
+
+    @Test
+    fun appControlAppendsTheSheetBeforeTheRulesAndChangesTheReplyShape() {
+        val on = PromptPack.build("base", emptyList(), emptyList(), emptyList(), PromptPack.Options(appControl = true), "SHEET-TEXT")
+        assertTrue(on.indexOf("APP CONTROL") in 0 until on.indexOf("SHEET-TEXT"))
+        assertTrue(on.indexOf("SHEET-TEXT") < on.indexOf("OUTPUT RULES"))
+        assertTrue(on.contains("separate merge object"))
+        val off = PromptPack.build("base", emptyList(), emptyList(), emptyList(), PromptPack.Options(), "SHEET-TEXT")
+        assertTrue(!off.contains("SHEET-TEXT") && off.contains("ONE JSON object only"))
+        val noSheet = PromptPack.build("base", emptyList(), emptyList(), emptyList(), PromptPack.Options(appControl = true))
+        assertEquals(off, noSheet)
+    }
 }

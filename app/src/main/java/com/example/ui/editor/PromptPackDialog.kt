@@ -28,12 +28,13 @@ fun PromptPackDialog(
     dialects: List<PromptPack.Dialect>,
     hasAudio: Boolean,
     hasTranscript: Boolean,
-    onCopy: (dialect: PromptPack.Dialect?, markers: Boolean, transcript: Boolean) -> Unit,
+    onCopy: (dialect: PromptPack.Dialect?, markers: Boolean, transcript: Boolean, appControl: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selected by remember { mutableStateOf<String?>(null) }
     var markers by remember { mutableStateOf(hasAudio) }
     var transcript by remember { mutableStateOf(hasTranscript) }
+    var appControl by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Copy prompt pack") },
@@ -59,10 +60,14 @@ fun PromptPackDialog(
                     Checkbox(checked = transcript && hasTranscript, onCheckedChange = { transcript = it }, enabled = hasTranscript)
                     Text("Transcript", fontSize = 13.sp)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = appControl, onCheckedChange = { appControl = it })
+                    Text("App control (the AI may change settings)", fontSize = 13.sp)
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onCopy(dialects.firstOrNull { it.id == selected }, markers && hasAudio, transcript && hasTranscript) }) { Text("Copy") }
+            TextButton(onClick = { onCopy(dialects.firstOrNull { it.id == selected }, markers && hasAudio, transcript && hasTranscript, appControl) }) { Text("Copy") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )

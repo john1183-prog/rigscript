@@ -1058,6 +1058,7 @@ STEPS = [
     ("78", "MANUAL", "Editor tabs made from the registry: values and chips right, one undo per drag, text boxes keep the cursor, the document and controls agree", "your eyes"),
     ("79", "MANUAL", "Live console: patches apply while playing, clipboard apply, undo, redo, tap a history line, the keyboard leaves preview and box visible", "your eyes"),
     ("80", "MANUAL", "Incremental preview: live edits while playing do not restart anything; scrubbing while playing or paused keeps sound and picture together", "your eyes"),
+    ("81", "MANUAL", "App control prompt: the AI's script and settings objects paste where the prompt says; the Script view refuses a settings object", "your eyes"),
 ]
 
 

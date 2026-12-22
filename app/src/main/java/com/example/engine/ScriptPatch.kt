@@ -14,6 +14,7 @@ import com.example.engine.doc.PatchEngine
 import com.example.engine.doc.PatchResult
 import com.example.engine.doc.PatchText
 import com.example.engine.doc.PathPolicy
+import com.example.engine.doc.Sections
 
 /**
  * Applies a patch written by the AI after it reviewed a render to the SCRIPT text. Since V3 (L1.2) this is a thin adapter over the
@@ -58,8 +59,12 @@ object ScriptPatch {
         }
     }
 
-    /** The AI's patch text as a change on the document (the script roots may be merge keys); the errors say why there is none. */
-    fun parseChange(patchText: String): PatchParse = PatchText.parse(patchText, mergeKeys = ROOTS.toSet(), example = EXAMPLE)
+    /**
+     * The patch text of the AI or the Live console as a change on the document; the errors say why there is none. Operations may name any
+     * section (`/appearance/boneColor`); a merge object's keys are the script roots or the section names (L2.3).
+     */
+    fun parseChange(patchText: String): PatchParse =
+        PatchText.parse(patchText, mergeKeys = ROOTS.toSet() + Sections.ALL, example = EXAMPLE)
 
     /** What may be written where: the five roots, an item or a field (not a whole list), one number per marker or blink, and the item shapes. */
     private object Policy : PathPolicy {

@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +60,7 @@ import com.example.ui.components.ColorPickerRow
 import com.example.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EditorScreen(
     projectId: String,
@@ -279,6 +280,9 @@ fun EditorScreen(
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
+    // L2.3: the Live tab makes room for the keyboard; while it is up, the aspect chips and the timeline give way to the preview and the box.
+    val liveTab = selectedTab == LIVE_TAB
+    val liveTyping = liveTab && WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     // F3: Scrubber — current position in seconds, polled every 100ms while playing
     var scrubberPos by remember { mutableStateOf(0f) }
@@ -333,7 +337,10 @@ fun EditorScreen(
         }
     ) { padding ->
 
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(
+            Modifier.fillMaxSize().padding(padding)
+                .then(if (liveTab) Modifier.consumeWindowInsets(padding).imePadding() else Modifier)
+        ) {
 
             // ── Animation canvas ───────────────────────────────────────────────
             // Fixed 38% height across all tabs: script editing now has its own
@@ -342,7 +349,7 @@ fun EditorScreen(
             // Preview aspect toggle — tap-only segmented control, same
             // interaction discipline as every other control added this
             // project (no gestures). Only shown once a project is loaded.
-            if (project != null) {
+            if (project != null && !liveTyping) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.Center
@@ -510,7 +517,7 @@ fun EditorScreen(
 
             // Consolidated interactive timeline combining amplitude waveform,
             // overlay layer spans, event markers, and direct drag/tap playhead scrubbing.
-            ConsolidatedTimeline(
+            if (!liveTyping) ConsolidatedTimeline(
                 envelope      = envelopeArray.toList(),
                 events        = scriptEvents,
                 overlayLayers = overlayLayersList,
@@ -530,25 +537,13 @@ fun EditorScreen(
                 containerColor   = MaterialTheme.colorScheme.surface,
                 contentColor     = MaterialTheme.colorScheme.primary
             ) {
-                val topTabs = listOf(
-                    "Script" to Icons.Default.Code,
-                    "Appearance" to Icons.Default.Palette,
-                    "Export" to Icons.Default.Tune
-                )
-                topTabs.forEachIndexed { index, (label, icon) ->
+                listOf("Script", "Appearance", "Export", "Live").forEachIndexed { index, label ->
                     Tab(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
                         modifier = Modifier.height(42.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(icon, null, Modifier.size(15.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(label, fontSize = 13.sp, maxLines = 1)
-                        }
+                        Text(label, fontSize = 13.sp, maxLines = 1)
                     }
                 }
             }
@@ -610,10 +605,13 @@ fun EditorScreen(
                     onShare      = { shareExport(it) },
                     modifier     = Modifier.fillMaxSize()
                 )
+                LIVE_TAB -> LiveConsole(vm, Modifier.fillMaxSize())
             }
         }
     }
 }
+
+private const val LIVE_TAB = 3
 
 // ── Audio bar ─────────────────────────────────────────────────────────────────
 

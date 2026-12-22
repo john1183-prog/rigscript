@@ -15,7 +15,8 @@ object AiPatch {
         /** The patch was valid and changed nothing. */
         class Unchanged(val warningsAfter: Int) : Outcome()
 
-        class Refused(val errors: List<String>) : Outcome()
+        /** [onlyWarnings] is true when the new validator warnings were the one thing in the way (the Live console can allow them). */
+        class Refused(val errors: List<String>, val onlyWarnings: Boolean = false) : Outcome()
     }
 
     /** Refuses a state that has a warning the state before did not (a warning that was already there is not new). */
@@ -30,14 +31,17 @@ object AiPatch {
             else listOf("the patch would add ${added.size} validator warning${if (added.size == 1) "" else "s"}, so nothing was applied:") + added.take(8)
         }
 
-    fun apply(store: DocStore, patchText: String, warnings: (DocState) -> List<String>, source: Any? = null): Outcome {
+    /** [strict] false (the Live console's "Allow new warnings") applies a patch that adds warnings; every other rule stays. */
+    fun apply(store: DocStore, patchText: String, warnings: (DocState) -> List<String>, source: Any? = null, strict: Boolean = true): Outcome {
         val parsed = ScriptPatch.parseChange(patchText)
         val change = parsed.change ?: return Outcome.Refused(parsed.errors)
         var after = -1
-        val guard = noNewWarnings(warnings) { after = it.size }
+        var warned = false
+        val rule = if (strict) noNewWarnings(warnings) { after = it.size } else null
+        val guard = rule?.let { g -> DocStore.Guard { b, a, o -> g.check(b, a, o).also { warned = it.isNotEmpty() } } }
         val count = if (change is Change.Ops) change.ops.size else -1
         return when (val r = store.apply(change, Origin.AI_PATCH, label = "patch", source = source, guard = guard, policy = ScriptPatch.docPolicy)) {
-            is ApplyResult.Refused -> Outcome.Refused(r.errors)
+            is ApplyResult.Refused -> Outcome.Refused(r.errors, warned)
             is ApplyResult.Unchanged -> Outcome.Unchanged(if (after >= 0) after else warnings(store.state).size)
             is ApplyResult.Applied -> Outcome.Applied(if (count >= 0) count else r.event.forward.size, if (after >= 0) after else warnings(r.event.state).size, r.event.revision)
         }

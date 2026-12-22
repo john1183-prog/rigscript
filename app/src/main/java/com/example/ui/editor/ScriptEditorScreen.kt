@@ -174,9 +174,6 @@ fun ScriptEditorScreen(
             var showPack by remember { mutableStateOf(false) }
             // WP4.6: apply the AI's JSON patch (with one step of undo)
             var showPatch by remember { mutableStateOf(false) }
-            val patchReport by vm.patchReport.collectAsStateWithLifecycle()
-            val canUndoPatch by vm.canUndoPatch.collectAsStateWithLifecycle()
-            LaunchedEffect(project?.id) { vm.refreshPatchUndo(context) }
             val dialects = remember { vm.loadDialects(context) }
 
             // Action button row: moved from ScriptPanel as-is
@@ -380,10 +377,8 @@ fun ScriptEditorScreen(
             }
             if (showPatch) {
                 PatchDialog(
-                    report = patchReport,
-                    canUndo = canUndoPatch,
-                    onApply = { text -> if (vm.applyPatch(context, text)) showPatch = false },
-                    onUndo = { if (vm.undoPatch(context)) showPatch = false },
+                    vm = vm,
+                    onApplied = { vm.consoleStatus.value?.let { vm.notify(it) }; showPatch = false },
                     onDismiss = { showPatch = false }
                 )
             }

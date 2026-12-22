@@ -1056,6 +1056,7 @@ STEPS = [
     ("76", "MANUAL", "whole-document JSON editor: a change elsewhere keeps the cursor; the large script stays usable", "your eyes"),
     ("77", "MANUAL", "Settings screen made from the registry: 21 controls, kept, seen by playback and the document, one undo per drag", "your eyes"),
     ("78", "MANUAL", "Editor tabs made from the registry: values and chips right, one undo per drag, text boxes keep the cursor, the document and controls agree", "your eyes"),
+    ("79", "MANUAL", "Live console: patches apply while playing, clipboard apply, undo, redo, tap a history line, the keyboard leaves preview and box visible", "your eyes"),
 ]
 
 

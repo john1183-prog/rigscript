@@ -66,6 +66,17 @@ class HistoryEntry(
     val label: String?
 )
 
+/** One line of the history as a view shows it: what the step did and who made it. */
+class HistoryItem(val text: String, val origin: Origin)
+
+/**
+ * The history for a view (L2.3): [done] holds the newest steps, newest first (undo takes the first one back), [undone] the steps that
+ * redo would do again, next one first. The depths count every step, also those beyond the listed ones.
+ */
+class HistoryView(val done: List<HistoryItem>, val undone: List<HistoryItem>, val undoDepth: Int, val redoDepth: Int) {
+    companion object { val EMPTY = HistoryView(emptyList(), emptyList(), 0, 0) }
+}
+
 /**
  * The one live document (V3, L1.3). The typed state is canonical; JSON trees of its sections are built on demand and cached. Every
  * change, from a control, the JSON editor or the AI, goes through [apply]: atomic (a change that fails in any way leaves everything as
@@ -582,6 +593,30 @@ class DocStore(
     /** The label of the step [undo] would take back, or null. */
     val undoLabel: String? get() = synchronized(lock) { undoStack.lastOrNull()?.label }
     val redoLabel: String? get() = synchronized(lock) { redoStack.lastOrNull()?.label }
+
+    /** The newest [limit] steps each way, as lines a view can show (L2.3). Cheap: a large value is named by its size, never written out. */
+    fun historyView(limit: Int = 30): HistoryView = synchronized(lock) {
+        fun items(stack: List<HistoryEntry>) = stack.asReversed().take(limit).map { HistoryItem(HistoryText.line(it.forward), it.origin) }
+        HistoryView(items(undoStack), items(redoStack), undoStack.size, redoStack.size)
+    }
+
+    /**
+     * Undoes or redoes until [depth] steps can be undone (a tap on a line of the history, L2.3). Each step is an ordinary change with its
+     * own event. A step that is refused stops the walk and is returned; [ApplyResult.Unchanged] when there was nowhere to go.
+     */
+    fun stepTo(depth: Int): ApplyResult {
+        var result: ApplyResult = ApplyResult.Unchanged(revision)
+        while (undoDepth != depth) {
+            val back = undoDepth > depth
+            if (!back && redoDepth == 0) break
+            val before = undoDepth
+            val r = if (back) undo() else redo()
+            if (r is ApplyResult.Refused) return r
+            if (r is ApplyResult.Applied) result = r
+            if (undoDepth == before) break
+        }
+        return result
+    }
 
     /** Takes back the last step (skipping any that would change nothing). Refused when there is nothing to undo. */
     fun undo(): ApplyResult = step(fromUndo = true)

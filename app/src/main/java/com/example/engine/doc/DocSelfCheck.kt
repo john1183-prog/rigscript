@@ -135,6 +135,15 @@ object DocSelfCheck {
             val b = DocStore(s.state, codec)
             b.importHistory(s.exportHistory()) && b.canUndo && b.undo() is ApplyResult.Applied && b.state.project.projectName == "Self-test"
         }
+        check("the history is listed and jumps both ways") {
+            val s = DocStore(base, codec)
+            s.update { it.copy(project = it.project.copy(projectName = "One")) }
+            val o = AiPatch.apply(s, """{"markers":{"probe":1.5}}""", DocValidation::warnings)
+            val v = s.historyView()
+            o is AiPatch.Outcome.Applied && v.done.size == 2 && v.done[0].origin == Origin.AI_PATCH && v.done[1].text == "project/name = \"One\"" &&
+                s.stepTo(0) is ApplyResult.Applied && s.state == base && s.historyView().undone.size == 2 &&
+                s.stepTo(2) is ApplyResult.Applied && s.state.project.script.markers["probe"] == 1.5f && s.state.project.projectName == "One"
+        }
         return Result(total, failures)
     }
 }

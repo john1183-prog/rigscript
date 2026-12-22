@@ -14,6 +14,7 @@ import com.example.db.AppRepository
 import com.example.db.ProjectSummary
 import com.example.engine.*
 import com.example.engine.doc.AiPatch
+import com.example.engine.doc.HistoryView
 import com.example.engine.doc.ApplyResult
 import com.example.engine.doc.DocEvent
 import com.example.engine.doc.DocState
@@ -458,7 +459,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (Sections.APP in e.sections) scheduleAppSave()
         }
         if (hasProject && (e.reset || e.sections.any { it in validatedSections })) scheduleValidation(s)
-        publishHistoryFlags()
+        publishHistory()
     }
 
     /** What the editor shows, as the presenter reports it. */
@@ -480,9 +481,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun publishHistoryFlags() {
-        _canUndoPatch.value = docStore.canUndo
-        _canRedo.value = docStore.canRedo
+    private fun publishHistory() {
+        _history.value = docStore.historyView()
     }
 
     private fun scheduleAmplitudeSave() {
@@ -548,12 +548,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             compileJob?.cancel()
+            if (docStore.state.project.id != project.id) clearConsole()
             hasProject = true
             dirtyProject = false
             // the store tells the flows and the editor (a reset), then the kept history comes back
             docStore.load(DocState(project, docStore.state.amplitude, docStore.state.app))
             restoreHistory(project)
-            publishHistoryFlags()
+            publishHistory()
             _audioFileName.value = project.audioFilePath?.let { File(it).name }
             _exportedFile.value  = emptyList()
         }
@@ -705,53 +706,88 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _patchReport = MutableStateFlow<List<String>>(emptyList())
     /** Why the last patch was refused (empty when it was applied or none was tried). */
     val patchReport: StateFlow<List<String>> = _patchReport.asStateFlow()
-    private val _canUndoPatch = MutableStateFlow(false)
-    val canUndoPatch: StateFlow<Boolean> = _canUndoPatch.asStateFlow()
+    // ── Live console (V3, L2.3) ───────────────────────────────────────────────
+    private val _history = MutableStateFlow(HistoryView.EMPTY)
+    /** The steps that can be undone and redone, newest first. */
+    val history: StateFlow<HistoryView> = _history.asStateFlow()
 
-    private val _canRedo = MutableStateFlow(false)
-    val canRedo: StateFlow<Boolean> = _canRedo.asStateFlow()
+    /** What the last patch, undo, redo or jump did, or null. */
+    private val _consoleStatus = MutableStateFlow<String?>(null)
+    val consoleStatus: StateFlow<String?> = _consoleStatus.asStateFlow()
 
-    /** The history lives in the document store and is kept with the project (J5); this refreshes what the screen shows. */
-    fun refreshPatchUndo(context: Context) { publishHistoryFlags() }
+    private val _patchBusy = MutableStateFlow(false)
+    val patchBusy: StateFlow<Boolean> = _patchBusy.asStateFlow()
 
-    /** Applies the AI's patch to the document as ONE change (checked on a copy first), one undo step. True when applied. */
-    fun applyPatch(context: Context, patchText: String): Boolean =
-        try {
-            applyPatchChecked(patchText)
-        } catch (e: Exception) {
-            _patchReport.value = listOf("the patch could not be applied: ${e.message?.take(100)}")
-            false
-        }
+    private val _patchOnlyWarnings = MutableStateFlow(false)
+    /** True when the last patch was refused only because it adds validator warnings. */
+    val patchOnlyWarnings: StateFlow<Boolean> = _patchOnlyWarnings.asStateFlow()
 
-    private fun applyPatchChecked(patchText: String): Boolean {
-        if (!hasProject) return false
+    /** The console's typed text and its switch, kept while the tab or dialog is closed. */
+    var consoleDraft: String = ""
+    var consoleAllowWarnings: Boolean = false
+
+    private fun clearConsole() {
+        consoleDraft = ""
+        _consoleStatus.value = null
+        _patchReport.value = emptyList()
+        _patchOnlyWarnings.value = false
+    }
+
+    /**
+     * Applies a patch (the AI's or typed in the Live console) to the document as ONE change, one undo step, while the preview keeps
+     * running. It is checked on a copy first, off the main thread; [onResult] (on the main thread) says whether it was applied.
+     */
+    fun applyPatch(patchText: String, allowWarnings: Boolean = false, onResult: (Boolean) -> Unit = {}) {
+        if (!hasProject || _patchBusy.value) return
+        _patchBusy.value = true
+        _consoleStatus.value = null
+        _patchOnlyWarnings.value = false
         // what the user typed counts: the draft is applied first, and a draft that cannot be read stops the patch
         compileJob?.cancel()
-        val flushed = activeEditor.commit()
+        val target = activeEditor
+        viewModelScope.launch {
+            val applied = try {
+                withContext(Dispatchers.Default) { applyPatchChecked(target, patchText, allowWarnings) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _patchReport.value = listOf("the patch could not be applied: ${e.message?.take(100)}")
+                false
+            } finally {
+                _patchBusy.value = false
+            }
+            onResult(applied)
+        }
+    }
+
+    private fun applyPatchChecked(target: EditorPresenter, patchText: String, allowWarnings: Boolean): Boolean {
+        val flushed = target.commit()
         if (flushed is ApplyResult.Refused) {
             _patchReport.value = listOf("the script text in the editor cannot be read, so the patch was not applied:") + flushed.errors.take(2)
             return false
         }
-        return when (val outcome = AiPatch.apply(docStore, patchText, DocValidation::warnings)) {
+        return when (val outcome = AiPatch.apply(docStore, patchText, DocValidation::warnings, strict = !allowWarnings)) {
             is AiPatch.Outcome.Refused -> {
                 _patchReport.value = outcome.errors
+                _patchOnlyWarnings.value = outcome.onlyWarnings
                 false
             }
             is AiPatch.Outcome.Unchanged -> {
                 _patchReport.value = emptyList()
-                viewModelScope.launch { _message.emit("The patch changed nothing") }
+                _consoleStatus.value = "The patch changed nothing"
                 true
             }
             is AiPatch.Outcome.Applied -> {
                 _patchReport.value = emptyList()
-                viewModelScope.launch { _message.emit("Patch applied: ${outcome.opCount} op(s). Undo is in the Patch dialog.") }
+                _consoleStatus.value = "Patch applied: ${outcome.opCount} op(s)" +
+                    if (allowWarnings && outcome.warningsAfter > 0) ", ${outcome.warningsAfter} warning(s)" else ""
                 true
             }
         }
     }
 
     /** Takes back the last change of the document, whoever made it (one history for controls, the editor and the AI). True when done. */
-    fun undoPatch(context: Context): Boolean = stepHistory(redo = false)
+    fun undoPatch(): Boolean = stepHistory(redo = false)
 
     /** Does the change that was taken back again. True when done. */
     fun redoPatch(): Boolean = stepHistory(redo = true)
@@ -764,11 +800,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 when (if (redo) docStore.redo() else docStore.undo()) {
                     is ApplyResult.Applied -> {
                         _patchReport.value = emptyList()
-                        viewModelScope.launch { _message.emit((if (redo) "Redone: " else "Undone: ") + (label ?: "change")) }
+                        _consoleStatus.value = (if (redo) "Redone: " else "Undone: ") + (label ?: "change")
                         true
                     }
                     else -> {
-                        viewModelScope.launch { _message.emit(if (redo) "Nothing to redo" else "Nothing to undo") }
+                        _consoleStatus.value = if (redo) "Nothing to redo" else "Nothing to undo"
                         false
                     }
                 }
@@ -777,6 +813,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _patchReport.value = listOf("the ${if (redo) "redo" else "undo"} could not run: ${e.message?.take(100)}")
             false
         }
+
+    /** A tap on a line of the history: undo or redo until [depth] steps are left to undo. */
+    fun jumpHistory(depth: Int) {
+        if (!hasProject) return
+        try {
+            flushEditor()
+            when (val r = docStore.stepTo(depth)) {
+                is ApplyResult.Refused -> _patchReport.value = r.errors
+                else -> {
+                    _patchReport.value = emptyList()
+                    _consoleStatus.value = "${docStore.undoDepth} step(s) to undo, ${docStore.redoDepth} to redo"
+                }
+            }
+        } catch (e: Exception) {
+            _patchReport.value = listOf("the history step could not run: ${e.message?.take(100)}")
+        }
+    }
 
     // F1: Import a .json animation script from a file URI.
     fun importScript(context: Context, uri: Uri) {

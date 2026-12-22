@@ -81,6 +81,7 @@ engine/TimePairs.kt
 engine/doc/DocPatch.kt
 engine/doc/PatchEngine.kt
 engine/doc/DocStore.kt
+engine/doc/HistoryText.kt
 engine/doc/SettingsRegistry.kt
 engine/doc/DocValidation.kt
 engine/doc/GestureClock.kt

@@ -1057,6 +1057,7 @@ STEPS = [
     ("77", "MANUAL", "Settings screen made from the registry: 21 controls, kept, seen by playback and the document, one undo per drag", "your eyes"),
     ("78", "MANUAL", "Editor tabs made from the registry: values and chips right, one undo per drag, text boxes keep the cursor, the document and controls agree", "your eyes"),
     ("79", "MANUAL", "Live console: patches apply while playing, clipboard apply, undo, redo, tap a history line, the keyboard leaves preview and box visible", "your eyes"),
+    ("80", "MANUAL", "Incremental preview: live edits while playing do not restart anything; scrubbing while playing or paused keeps sound and picture together", "your eyes"),
 ]
 
 

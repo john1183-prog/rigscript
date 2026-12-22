@@ -314,6 +314,9 @@ class PlaybackEngine {
             applyActing(currentTimeSec)
         }
 
+    /** L2.4: applies the acting layer again at the current time, after a paused preview swapped something a verb aims at (a layer). */
+    fun refreshActing() = applyActing(currentTimeSec)
+
     /** I11: the first fault inside the acting layer (the layer then falls back to the base state). Read by tests and diagnostics. */
     val actingFault = ActingFault()
 

@@ -77,3 +77,4 @@ DocTextApplyTest.kt
 ControlModelTest.kt
 TimePairsTest.kt
 LiveConsoleTest.kt
+IncrementalPreviewTest.kt

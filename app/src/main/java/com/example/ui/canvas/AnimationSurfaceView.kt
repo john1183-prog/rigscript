@@ -24,7 +24,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
     private val engine     = PlaybackEngine()
     private val renderer   = RigRenderer()
     private var appearance = AppearanceSettings()
-    private var isPlaying  = false
+    @Volatile private var isPlaying  = false
 
     // V2 — manual reference overlay. Bitmap is decoded once here (not per
     // frame, not inside RigRenderer, which must stay allocation-free in its
@@ -94,27 +94,44 @@ class AnimationSurfaceView @JvmOverloads constructor(
 
     // ── Playback API ──────────────────────────────────────────────────────────
 
-    fun loadTimeline(
-        keyframes: List<BakedKeyframe>,
-        blinkTimes: List<Float> = emptyList(),
-        durationSec: Float = 0f,
-        fidgetEnvelope: FloatArray = FloatArray(0),
-        captionCues: List<CaptionCue> = emptyList(),
-        soundEffectCues: List<SoundEffectCue> = emptyList(),
-        overlayLayers: List<com.example.data.OverlayLayer> = emptyList(),
-        cameraReact: List<com.example.data.CameraReactWindow>? = null
-    ) {
+    // L2.4 incremental preview: each part of the script is handed over on its own and only when its object changed, so an edit of a
+    // layer neither restarts the pose timeline nor anything else, and playback goes on undisturbed. These fields are UI thread only.
+    private var loadedKeyframes: List<BakedKeyframe>? = null
+    private var loadedCaptions: List<CaptionCue>? = null
+    private var loadedSoundCues: List<SoundEffectCue>? = null
+    private var loadedOverlays: List<com.example.data.OverlayLayer>? = null
+    private var loadedCameraReact: List<com.example.data.CameraReactWindow>? = null
+
+    /** The compiled pose timeline. While paused the figure jumps to the new pose; while playing it eases there. */
+    fun loadTimeline(keyframes: List<BakedKeyframe>) {
+        if (keyframes === loadedKeyframes) return
+        loadedKeyframes = keyframes
         val snap = !isPlaying
-        actingEnvelope = fidgetEnvelope
-        pushActing()
-        renderHandler.post {
-            engine.loadTimeline(keyframes, snapToCurrentTime = snap)
-            engine.loadBlinkSchedule(blinkTimes, durationSec)
-            engine.loadFidgetSchedule(fidgetEnvelope, AmplitudeAnalyzer.AMPLITUDE_ANALYSIS_FPS)
-            engine.loadCaptions(captionCues)
-            engine.loadSoundEffectCues(soundEffectCues)
-            engine.loadOverlayLayers(overlayLayers)
-            engine.loadCameraReact(cameraReact)
+        renderHandler.post { engine.loadTimeline(keyframes, snapToCurrentTime = snap) }
+    }
+
+    /** Captions, sound-effect cues, overlay layers and camera windows: whichever of them is a new object is loaded. */
+    fun setScriptParts(
+        captions: List<CaptionCue>,
+        soundCues: List<SoundEffectCue>,
+        overlays: List<com.example.data.OverlayLayer>,
+        cameraReact: List<com.example.data.CameraReactWindow>?
+    ) {
+        if (captions !== loadedCaptions) {
+            loadedCaptions = captions
+            renderHandler.post { engine.loadCaptions(captions) }
+        }
+        if (soundCues !== loadedSoundCues) {
+            loadedSoundCues = soundCues
+            renderHandler.post { engine.loadSoundEffectCues(soundCues) }
+        }
+        if (overlays !== loadedOverlays) {
+            loadedOverlays = overlays
+            renderHandler.post { engine.loadOverlayLayers(overlays); engine.refreshActing() }
+        }
+        if (cameraReact !== loadedCameraReact) {
+            loadedCameraReact = cameraReact
+            renderHandler.post { engine.loadCameraReact(cameraReact) }
         }
     }
 
@@ -145,23 +162,33 @@ class AnimationSurfaceView @JvmOverloads constructor(
     }
 
     /**
-     * Re-derives the blink/fidget schedules from their current inputs
-     * without touching the pose timeline. Needed because
-     * [com.example.data.AmplitudeSettings] can change (e.g. via the inline
-     * settings panel) while the SAME script/audio stays loaded — loadTimeline
-     * alone wouldn't re-run in that case, since it's correctly gated on the
-     * KEYFRAMES actually changing. Without this, toggling
-     * idleFidgetEnabled/naturalBlinkEnabled mid-session would silently keep
-     * using whatever schedule was computed under the OLD settings until some
-     * unrelated script edit happened to reload the timeline too.
+     * Derives the blink and fidget schedules from their inputs, apart from the pose timeline: the scripted blinks, the narration's
+     * length and envelope (which the acting layer reads too) and the amplitude settings, set here so the order of updates cannot matter.
      */
-    fun refreshBlinkAndFidgetSchedules(blinkTimes: List<Float>, durationSec: Float, fidgetEnvelope: FloatArray) {
+    fun refreshBlinkAndFidgetSchedules(blinkTimes: List<Float>, durationSec: Float, fidgetEnvelope: FloatArray, settings: AmplitudeSettings) {
+        if (fidgetEnvelope !== actingEnvelope) {
+            actingEnvelope = fidgetEnvelope
+            pushActing()
+        }
         renderHandler.post {
+            engine.amplitudeSettings = settings
             engine.loadBlinkSchedule(blinkTimes, durationSec)
             engine.loadFidgetSchedule(fidgetEnvelope, AmplitudeAnalyzer.AMPLITUDE_ANALYSIS_FPS)
         }
     }
-    fun setAppearance(a: AppearanceSettings) { appearance = a; pushActing() }
+
+    fun setAppearance(a: AppearanceSettings) {
+        // the acting stage depends on where and how big the figure stands; a colour change does not rebuild it
+        val moved = a.rootAnchorX != appearance.rootAnchorX || a.rootAnchorY != appearance.rootAnchorY ||
+            a.characterScale != appearance.characterScale
+        appearance = a
+        if (moved) pushActing()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        pushActing()
+    }
 
     // ── Acting (WP2.1) ────────────────────────────────────────────────────────
     private var actingIntensityName: String? = null
@@ -206,8 +233,9 @@ class AnimationSurfaceView @JvmOverloads constructor(
     fun pause() { isPlaying = false }
     fun stop()  { isPlaying = false; renderHandler.post { engine.reset() } }
 
+    /** Jumps to [timeSec]. Playing stays playing and paused stays paused (L2.4: a scrub during playback used to freeze the picture). */
     fun seekTo(timeSec: Float) {
-        renderHandler.post { engine.seekTo(timeSec); isPlaying = false }
+        renderHandler.post { engine.seekTo(timeSec) }
     }
 
     /** Current playback position in seconds. Read from the UI thread for the scrubber. */

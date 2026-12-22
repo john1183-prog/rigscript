@@ -105,21 +105,16 @@ fun EditorScreen(
         messages.collect { msg -> snackState.showSnackbar(msg) }
     }
 
-    // ── Compiled timeline ──────────────────────────────────────────────────────
+    // ── Compiled timeline and script parts (L2.4) ──────────────────────────────
+    // Each derived list is rebuilt only when what it reads changed, so a live edit reloads only its part of the preview.
     var keyframes by remember { mutableStateOf<List<BakedKeyframe>>(emptyList()) }
-    // Tracks which keyframes list has already been pushed into the surface view's
-    // engine, by REFERENCE. compileTimeline always returns a fresh list/arrays,
-    // so reference inequality reliably means "the script actually changed" —
-    // letting us call loadTimeline exactly once per change, from inside the
-    // AndroidView `update` lambda (which is guaranteed to run after `factory`,
-    // unlike a bare LaunchedEffect which can race ahead of view creation).
-    var lastLoadedKeyframes by remember { mutableStateOf<List<BakedKeyframe>?>(null) }
     var surfaceView by remember { mutableStateOf<AnimationSurfaceView?>(null) }
 
     // WP3.7: audio-reactive overlays read the analysed loudness of the narration/music. Analysed lazily (only when a layer has an
     // audioReact entry), cached on disk and in memory; until it is ready the preview shows no reaction. Exports wait for it themselves.
     var audioBands by remember { mutableStateOf<com.example.engine.AudioReactSource?>(null) }
-    val reactSources = project?.script?.let { com.example.engine.AudioReactions.sourcesUsed(it) }
+    val script = project?.script
+    val reactSources = remember(script?.overlayLayers, script?.cameraReact) { script?.let { com.example.engine.AudioReactions.sourcesUsed(it) } }
     LaunchedEffect(project?.id, project?.audioFilePath, project?.backgroundMusic, reactSources) {
         val p = project
         audioBands = if (p == null || reactSources.isNullOrEmpty()) null else com.example.engine.BandProvider.ensureOrNull(context, p)
@@ -127,9 +122,14 @@ fun EditorScreen(
     // Acting A/B (WP2.1): preview-only bypass that shows the exact legacy motion; exports always use the stored setting.
     var actingBypass by remember { mutableStateOf(false) }
 
-    LaunchedEffect(project?.script) {
-        project?.script?.let { script -> keyframes = vm.compileTimeline(script) }
+    val poses by vm.poses.collectAsStateWithLifecycle()
+    LaunchedEffect(script?.events, poses) {
+        script?.let { keyframes = vm.compileTimeline(it) }
     }
+    val captionCues = remember(script?.events) { script?.let { com.example.engine.TimelineCompiler.extractCaptions(it) } ?: emptyList() }
+    val soundCues = remember(script?.events) { script?.let { com.example.engine.TimelineCompiler.extractSoundEffectCues(it) } ?: emptyList() }
+    // emotes on events become overlay layers, so this one reads both
+    val overlayCues = remember(script?.events, script?.overlayLayers) { script?.let { com.example.engine.TimelineCompiler.extractOverlayLayers(it) } ?: emptyList() }
 
     // Single source of truth for the amplitude envelope — read from
     // EnvelopeStore (falling back to the deprecated inline field for a
@@ -161,7 +161,8 @@ fun EditorScreen(
         surfaceView?.refreshBlinkAndFidgetSchedules(
             project?.script?.blinkEvents ?: emptyList(),
             project?.audioDurationSec ?: 0f,
-            envelopeArray
+            envelopeArray,
+            ampSettings
         )
     }
 
@@ -401,19 +402,8 @@ fun EditorScreen(
                         }
                     },
                     update = { sv ->
-                        if (keyframes !== lastLoadedKeyframes) {
-                            sv.loadTimeline(
-                                keyframes,
-                                blinkTimes      = project?.script?.blinkEvents ?: emptyList(),
-                                durationSec     = project?.audioDurationSec ?: 0f,
-                                fidgetEnvelope  = envelopeArray,
-                                captionCues     = project?.script?.let { com.example.engine.TimelineCompiler.extractCaptions(it) } ?: emptyList(),
-                                soundEffectCues = project?.script?.let { com.example.engine.TimelineCompiler.extractSoundEffectCues(it) } ?: emptyList(),
-                                overlayLayers   = project?.script?.let { com.example.engine.TimelineCompiler.extractOverlayLayers(it) } ?: emptyList(),
-                                cameraReact     = project?.script?.cameraReact
-                            )
-                            lastLoadedKeyframes = keyframes
-                        }
+                        sv.loadTimeline(keyframes)
+                        sv.setScriptParts(captionCues, soundCues, overlayCues, script?.cameraReact)
                         project?.appearance?.let { sv.setAppearance(it) }
                         sv.setActing(if (actingBypass) "OFF" else (project?.appearance?.actingIntensity ?: "NORMAL"), project?.id ?: "")
                         sv.setAmplitudeSettings(ampSettings)
@@ -506,19 +496,20 @@ fun EditorScreen(
             val seekPlayback: (Float) -> Unit = { pos ->
                 scrubberPos = pos
                 surfaceView?.seekTo(pos)
-                if (isAudioPlaying) {
-                    audioPlayer.seekTo((pos * 1000).toInt())
-                    seekMusicForTimelinePos(musicPlayer, pos, project?.backgroundMusic?.loop == true)
-                }
+                // also while paused, so that Play goes on from the scrubbed place with sound and picture together
+                audioPlayer.seekTo((pos * 1000).toInt())
+                seekMusicForTimelinePos(musicPlayer, pos, project?.backgroundMusic?.loop == true, resume = isAudioPlaying)
             }
 
+            // boxed once per envelope, not on every tick of the playhead
+            val envelopeList = remember(envelopeArray) { envelopeArray.toList() }
             val scriptEvents = project?.script?.events ?: emptyList()
             val overlayLayersList = project?.script?.overlayLayers ?: emptyList()
 
             // Consolidated interactive timeline combining amplitude waveform,
             // overlay layer spans, event markers, and direct drag/tap playhead scrubbing.
             if (!liveTyping) ConsolidatedTimeline(
-                envelope      = envelopeArray.toList(),
+                envelope      = envelopeList,
                 events        = scriptEvents,
                 overlayLayers = overlayLayersList,
                 scrubberPos   = scrubberPos,
@@ -1342,7 +1333,7 @@ private fun LabeledSlider(
  * (scrubbing, tapping a timeline strip), which is exactly [seekPlayback]
  * and every place that calls it.
  */
-private fun seekMusicForTimelinePos(musicPlayer: com.example.engine.BackgroundMusicPlayer, timelineSec: Float, loop: Boolean) {
+private fun seekMusicForTimelinePos(musicPlayer: com.example.engine.BackgroundMusicPlayer, timelineSec: Float, loop: Boolean, resume: Boolean) {
     val musicDurMs = musicPlayer.durationMs
     val rawMs = (timelineSec * 1000).toInt()
     when {
@@ -1351,6 +1342,8 @@ private fun seekMusicForTimelinePos(musicPlayer: com.example.engine.BackgroundMu
         rawMs < musicDurMs -> musicPlayer.seekTo(rawMs)
         else             -> musicPlayer.pause() // past the track's own end and not looping — correctly nothing to play here
     }
+    // music that had run out (and paused) plays again after a jump back into the track
+    if (resume && (loop || musicDurMs <= 0 || rawMs < musicDurMs)) musicPlayer.play()
 }
 
 /**

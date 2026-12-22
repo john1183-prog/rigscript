@@ -99,7 +99,7 @@ Engine and app facts
 
 ### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder)
 ```
-Resume the RigScript V3 campaign (session 31). Token (use only as the repo's
+Resume the RigScript V3 campaign (session 32). Token (use only as the repo's
 tools/ci scripts and docs/V3_BRIEF.md say; environment only, never print or
 store it): <PASTE TOKEN>
 Clone https://github.com/john1183-prog/rigscript.git (branch main). Read
@@ -110,14 +110,15 @@ commit as john1183-prog. Work autonomously; ask only when absolutely necessary,
 batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is this message.
-HANDOFF (the repo at HEAD is authoritative): L0.0 to L0.3, L1.1 to L1.5 and
-L2.0 to L2.2 are done (CI green, 792 tests). NEXT: L2.3 (Live console and
-history), then L2.4 and L2.5. John tests on the device only when the whole
-roadmap is done (V3, then the hand-drawn look phase, then the lighter, faster,
-more intuitive pass): mark every commit "device: NOT TESTED", keep one growing
-list in TEST_CHECKLIST.md (steps 65 to 78 exist; next is 79), keep the
-self-test current as the only device gate (document group: 105 checks). Device
-facts (TECNO KL5, Android 14) are in RESUME HERE and V3_DECISIONS.md.
+HANDOFF (the repo at HEAD is authoritative): L0.0 to L0.3, L1.1 to L1.5, L2.0
+to L2.5 and L3.1 are done (CI green, 806 tests). NEXT: L3.3 (big documents),
+then L3.2 (only what CI or JVM numbers justify; the device baselines are null),
+then the L4.0 design note, and stop there for John. John tests on the device only
+when the whole roadmap is done (V3, then the hand-drawn look phase, then the
+lighter, faster, more intuitive pass): mark every commit "device: NOT TESTED",
+keep one growing list in TEST_CHECKLIST.md (steps 65 to 81 exist; next is 82),
+keep the self-test current as the only device gate (document group: 106 checks).
+Device facts (TECNO KL5, Android 14) are in RESUME HERE and V3_DECISIONS.md.
 LOOK AHEAD, build nothing: a hand-drawn look phase, then a lighter, faster,
 more intuitive pass; keep the registry (C4) and resolved-geometry (I3) seams.
 ```

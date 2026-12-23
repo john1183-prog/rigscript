@@ -92,3 +92,6 @@ engine/doc/DocSelfCheck.kt
 engine/ChunkedText.kt
 engine/doc/TextPager.kt
 engine/TimelineBars.kt
+engine/audio/SynthModel.kt
+engine/audio/SynthRender.kt
+engine/audio/SynthSongs.kt

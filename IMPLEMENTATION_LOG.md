@@ -12,6 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
+- SESSION 33 (23 Dec 2026, a chat; token in the environment only): L4 design SIGNED OFF; L4.1 synth core done (`engine/audio/SynthModel.kt`, `SynthRender.kt`, `SynthSongs.kt`, `SynthTest` 11; local suite 791). Nothing in the app calls it yet, so no new checklist step (next is 83) and the Self-test document group stays 108. Stopped at a clean boundary before L4.2. device: NOT TESTED.
 - SESSION 32 (23 Dec 2026, a chat; token in the environment only): L3.3 COMPLETE (b619432, 9e70457, 55923a4), a Canvas export end-of-stream bug FIXED (cd19154, emulator 14/14), L3.2 done as far as numbers justify (756c03e, debug APK 11.2 MB, staging 2.1 MB), L4.0 design note written (`docs/L4_DESIGN.md`). STOPPED FOR JOHN'S SIGN-OFF. CI 823 tests, local 780. Checklist step 82 new (next is 83), Self-test document group 108. device: NOT TESTED.
 - SESSION 31, last (22 Dec 2026): L3.1 cap review COMPLETE (table in V3_DECISIONS.md; 12 creative caps raised, tests and prompt follow). No new checklist step (next is 82). device: NOT TESTED.
 - SESSION 31, later (22 Dec 2026): L2.4 (991e89f) and L2.5 (490008d) COMPLETE: PHASE L2 IS COMPLETE (run 51030741137 green, 806 tests; local suite 763). Checklist steps 80 and 81 new (next is 82). device: NOT TESTED.
@@ -43,12 +44,12 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - L2.0 incremental element read (session 27, b3c8716 run 50774828681 767 tests, dbdcaf5 run 50775464979 774 tests, staging green 2.1 MB; device: NOT TESTED). `DocCodec` has an optional item path (`itemLists`, `encodeItem`, `decodeItems`; default none). `engine/doc/ScriptItems.kt` (the lists and their time fields, `readableAlone`, `markersClean`, `swap`). `DocStore.applyLocked` reads only the touched items when EVERY operation on a section is a field-level change inside an existing script event or overlay layer, carries the cached tree over with those items re-encoded and its size corrected (`incremental`, `chars(section)`); anything else, a marker reference in a time field, an unusable marker table and every error take the whole-section read, so answers and messages are the old ones. `engine/TimePairs.kt` (a sweep over start times: the first 200 pairs in the order of the old nested loops, plus the exact total) replaced the loops of the overlay clash rule and the text box rule; the crowded-screen rule sweeps with a queue. Tests: `DocIncrementalTest` 10 (counting proofs; a 700-step seeded run against a store that can only read whole sections compares kind, refusals, forward, inverse, state, tree, size, revision and history depths after every step), `TimePairsTest` 7; the Self-test document group has 103 checks. Measured in CI (real codec, 10,000 layers; before to after): one script field 744 ms to 0.10 to 0.14 ms (budget 20), its undo or redo 0.09 to 0.19 ms, a one-field text apply 987 ms to 265 to 475 ms, the validator 1,109 ms to 92 ms, the editor text render 23 to 52 ms; the first script change of a session 384 to 562 ms (one whole encode, cold JIT). Local suite 731.
 
 ### 3. NEXT (in order)
-1. WAIT for John's answer to `docs/L4_DESIGN.md` section 7. No L4 product code before it.
-2. After sign-off: L4.1 synth core (pure Kotlin, `engine/audio/`), then L4.2, L4.3, L4.4, L4.6, L4.5 (or the brief's J7 order if John says so).
+1. L4.2: recipes and music in the document (`audio` section, `@Serializable` or codec support for `engine/audio` types, unused defaults stay lean), cues by name through preview, export and `ExportAudioPlan`, rigcheck and prompt pack. Add a Self-test check that renders a fixed recipe on the device and compares its checksum (the only proof of bit-exactness on a phone).
+2. Then L4.3, L4.4, L4.6, L4.5.
 3. LOOK AHEAD, build nothing: after V3 comes a hand-drawn look phase, then a lighter, faster, more intuitive pass including the UI. Keep the registry (C4) the only source of controls, and let strokes reach both renderers as resolved geometry through shared pure functions (I3).
 
 ### 4. OPEN QUESTIONS (only the first blocks)
-- L4 sign-off (BLOCKS L4): `docs/L4_DESIGN.md` section 7. Recommended: yes to all four.
+- Nothing blocks. Proposed for after L4.5, because John's goal is editing audio and visuals without app limits and the note does not cover it: speed, reverse, fades and filters on imported audio; colour adjust on pictures and video; a step grid to edit music patterns by hand. Default: add as L4.7.
 - Make the amplitude-smoothing step frame-rate independent? Default: leave; reconsider only if L3.2 needs it, as a logged LOOK CHANGE (I1').
 - Answered by John (Dec 2026): the hand-drawn look is a planned phase after V3, not part of V3.
 - J1 to J9 of the brief (section 8) stand at their defaults.
@@ -79,7 +80,7 @@ Sandbox and tools
 - Unauthenticated `api.github.com` answers 403: always send the token (env only). The repo is public, so `git clone` works without it. dl.google.com and Maven are unreachable: no Gradle, no Android SDK; CI is the compiler (3 to 4 minutes a run). Stack: AGP 8.7.2, Kotlin 2.0.21, KSP 2.0.21-1.0.27, Room 2.6.1, serialization 1.7.3, namespace `com.example`.
 - `ci_poll.py` can say "no run yet" although the run exists: poll `/actions/runs/<id>` yourself. `push_and_wait.sh` with a long wait can exceed the tool limit: use 90, then `ci_poll.py <sha> 120 --text`.
 - The repo tracks `app/debug.keystore` (never touch it or its signing config). Stage explicit paths. After a Python edit script run `git diff --stat`; use a `rep(old, new)` helper that asserts `count == 1`.
-Local tests (`tools/localjvm/run.sh [Class ...]`, about 100 s on this sandbox's single CPU; the first run fetches kotlinc 2.0.21 from GitHub into `/tmp/kotlinc`)
+Local tests (`tools/localjvm/run.sh [Class ...]`, compile about 160 s on this sandbox's single CPU, so the full run can pass the 300 s tool limit: run one class to compile, then run `localjvm.LocalRunnerKt` on the class list from `run.sh`; the first run fetches kotlinc 2.0.21 from GitHub into `/tmp/kotlinc`)
 - New pure sources go into `main_files.txt` (with the `engine/` prefix), new test files into `test_files.txt`, and the default class list in `run.sh`. Running only some classes deletes `golden-actual`: run the FULL suite before copying goldens. Regenerate goldens only for an INTENDED change: full run, diff `/tmp/localjvm-out/run/build/golden-actual/*.txt` against `app/src/test/resources/golden/`, confirm the diff is exactly the intended change, copy, justify in the decisions file.
 - The JUnit stub has fewer overloads than real JUnit: no `assertNull(message, x)` / `assertNotNull(message, x)` (use `assertTrue(label, x == null)`), no `assertEquals(message, float, float, float)` or `assertEquals(double, double, delta)` without a helper (`near(...)`), no `assertArrayEquals(IntArray, IntArray)`. kotlinx.serialization is stubbed: a test that needs `AppJson` is CI-only (`...JsonTest`, not in `test_files.txt`); `Fixtures.scriptFromText` decodes in both. Test stdout reaches the report only through `CAPTURE|` lines.
 - JVM-safe: data classes, `StickFigureRig`, `ScriptValidator`, `PlaybackEngine`, `TimelineCompiler`, `OverlayResolver`, the acting math, `ExportBackendPlan`, `ExportAudioPlan` and other pure objects. NOT on the JVM (CI compiles them, nothing runs them): renderers (`RigRenderer`, `Gles*`), `VideoExporter`, `GlesExporter`, `ExportRouter`, `ExportAudio`, `AmplitudeAnalyzer`, Room, Compose. A pure function that must be tested goes in its own file outside the renderers; a renderer edit is VERIFIED-BY-READING plus the CI compile.
@@ -102,22 +103,22 @@ Engine and app facts
 
 ### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder and fill in the answer)
 ```
-Resume the RigScript V3 campaign (session 33). Token (use only as the repo's
+Resume the RigScript V3 campaign (session 34). Token (use only as the repo's
 tools/ci scripts and docs/V3_BRIEF.md say; environment only, never print or
 store it): <PASTE TOKEN>
 Clone https://github.com/john1183-prog/rigscript.git (branch main). Read
 docs/V3_BRIEF.md in full, then IMPLEMENTATION_LOG.md ("RESUME HERE", "OPEN
 QUESTIONS") and docs/L4_DESIGN.md. Verify the handoff against git log and CI.
-My answer to the L4 design (section 7): <yes to all | changes>
 Authorization: push to main fast-forward only, never force-push, tags allowed;
 commit as john1183-prog. Work autonomously; ask only when absolutely necessary,
 batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
-whose last item is this message.
-HANDOFF (the repo at HEAD is authoritative): V3 is done up to the L4.0 design
-note (L0 to L3; CI 823 tests). NEXT, if signed off: L4.1 the synth core, then
-in the note's order. I test on the device only when the whole roadmap is done:
-mark every commit "device: NOT TESTED", keep one list in TEST_CHECKLIST.md
-(next step is 83), keep the self-test current (document group: 108 checks).
-Read the "Device smoke" check after every push that triggers it.
+whose last item is the next session's message.
+HANDOFF (the repo at HEAD is authoritative): L4 design signed off; L4.1 synth
+core done. NEXT: L4.2 (recipes and music in the document, preview and export),
+then L4.3, L4.4, L4.6, L4.5. I test on the device only when the whole roadmap
+is done: mark every commit "device: NOT TESTED", keep one list in
+TEST_CHECKLIST.md (next step is 83), keep the self-test current (document
+group: 108 checks). Read the "Device smoke" check after every push that
+triggers it.
 ```

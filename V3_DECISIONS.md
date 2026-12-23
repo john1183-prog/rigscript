@@ -130,3 +130,11 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - Export fix: the Canvas per-frame drain could take the end-of-stream buffer, so the final drain failed a finished export after 30 s. Emulator 12/14 before, 14/14 after. The failures dated from at least d3b37ec and had gone unread: read "Device smoke" after every push that triggers it.
 - L3.2: material-icons-extended replaced by 10 paths (`ui/AppIcons.kt`, rendered and looked at). Debug APK 17.7 to 11.2 MB; staging stays 2.1 MB. Left until device numbers exist: per-frame allocations, the envelope drawn per sample on the timeline, follow-target lookup by scan.
 - L4.0: the note is `docs/L4_DESIGN.md` (one new document, because the brief asks for a note and it is too long for this file). Proposes drawing before video (a change to J7, needs John). The emulator probe was removed after its run.
+
+## 23 Dec 2026, session 33: L4.1 synth core
+
+- John signed off `docs/L4_DESIGN.md`, all of section 7 (so drawing, L4.6, comes before video).
+- `engine/audio/`: recipes to 44.1 kHz stereo, bit-exact (32-bit integer phase, StrictMath sine table and tan, local xorshift); checksum pinned in `SynthTest`, voices pinned to `tools/acting_proto/synth_proto.py`. Centre pan plays both sides at full level, as a mono import does. Recipes and songs share the export limiter.
+- Beyond the note, to limit less: a pitch may be Hz written as a number, a pattern token may be a chord (C4+E4), a recipe without `len` keeps its echo tail, songs may run 600 s.
+- Numbers (sandbox JVM, not a phone): low-pass -27 dB, square alias -44 dB, 16 filtered saw voices 47x real time.
+

@@ -1,6 +1,6 @@
 # L4.0 design note: audio, drawing, media, removing the built-ins
 
-Status: waiting for John's sign-off (section 7). No product code exists for any of this.
+Status: SIGNED OFF by John, 23 Dec 2026 ("Yes to all"). L4.1 is built (`engine/audio/`); the rest is not.
 
 ## 0. Measured first (L4.0 experiments)
 

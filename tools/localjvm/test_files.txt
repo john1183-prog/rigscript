@@ -82,3 +82,4 @@ ChunkedTextTest.kt
 TextPagerTest.kt
 TimelineBarsTest.kt
 RepairPromptSizeTest.kt
+SynthTest.kt

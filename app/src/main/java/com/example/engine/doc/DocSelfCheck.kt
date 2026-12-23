@@ -1,5 +1,11 @@
 package com.example.engine.doc
 
+import com.example.engine.audio.SynthDelay
+import com.example.engine.audio.SynthFilter
+import com.example.engine.audio.SynthLfo
+import com.example.engine.audio.SynthRecipe
+import com.example.engine.audio.SynthRender
+import com.example.engine.audio.SynthVoice
 import com.example.data.AnimScript
 import com.example.data.OverlayLayer
 import com.example.data.ProjectDef
@@ -43,6 +49,8 @@ object DocSelfCheck {
         }
     }
 
+    private const val SYNTH_CRC = 3474387809L
+
     fun run(codec: DocCodec): Result {
         val failures = ArrayList<String>()
         var total = 0
@@ -62,6 +70,27 @@ object DocSelfCheck {
             val s = DocStore(base, codec)
             s.set(d.pointer, v) is ApplyResult.Applied && DocJson.equal(v, d.valueIn(s.state)) &&
                 s.undo() is ApplyResult.Applied && DocJson.equal(d.default, d.valueIn(s.state))
+        }
+
+        check("a synthesized sound renders the reference samples on this device") {
+            val recipe = SynthRecipe(
+                "check", seed = 7,
+                voices = listOf(
+                    SynthVoice("saw", "C3", dur = 0.3, filter = SynthFilter("low", 1200.0), lfo = SynthLfo("cutoff", 4.0, 1.0)),
+                    SynthVoice("noise", "A4", at = 0.1, dur = 0.2, gain = 0.2), SynthVoice("sine", "C5", dur = 0.3, slideTo = "C6")
+                ),
+                delay = SynthDelay(0.1, 0.4, 0.3)
+            )
+            val crc = java.util.zip.CRC32()
+            for (s in SynthRender.render(recipe).samples) { crc.update(s.toInt() and 0xFF); crc.update((s.toInt() shr 8) and 0xFF) }
+            if (crc.value != SYNTH_CRC) println("CAPTURE|selfcheck:crc|${crc.value}")
+            crc.value == SYNTH_CRC
+        }
+        check("an audio cue reads back as written") {
+            val tree = DocJson.parse("{\"cues\":[{\"recipe\":\"a\",\"at\":2.5},{\"music\":\"b\",\"at\":\"@intro\"}]}")
+            val s = DocStore(base, codec)
+            s.applySectionText(Sections.AUDIO, DocJson.compact(tree)) is ApplyResult.Applied &&
+                DocJson.equal(tree, codec.encode(s.state, Sections.AUDIO, true))
         }
 
         check("the full document text reads back as no change") {

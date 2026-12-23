@@ -129,6 +129,7 @@ object LocalDocCodec : DocCodec {
         is Double -> J.num(value)
         is List<*> -> J.Arr(value.map { toJ(it, lean) })
         is Map<*, *> -> J.Obj(LinkedHashMap<String, J>().also { m -> for ((k, v) in value) m[k as String] = toJ(v, lean) })
+        is com.example.engine.audio.CueTime -> value.ref?.let { J.Str(it) } ?: J.num(value.sec)
         else -> dataClass(value, lean)
     }
 

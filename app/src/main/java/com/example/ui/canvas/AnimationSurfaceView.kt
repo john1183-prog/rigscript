@@ -36,6 +36,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
     // V2 — sound effects. See SoundEffectPlayer's doc comment for why this
     // is a live-preview-only concern, separate from export's AudioMixer path.
     private val soundEffectPlayer = SoundEffectPlayer()
+    private val synthPlayer = com.example.engine.SynthPreviewPlayer()
 
     // B1: Use SystemClock.elapsedRealtime() — monotonic, never jumps backward
     // on clock sync or forward on DST. System.currentTimeMillis() could produce
@@ -64,6 +65,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
                 engine.tick(dt.coerceIn(0f, 0.05f), amp)
                 soundEffectPlayer.playTriggered(engine.pollTriggeredSoundEffects())
             }
+            synthPlayer.sync(engine.currentTimeSec, isPlaying)
 
             drawFrame()
             renderHandler.postDelayed(this, 16)
@@ -88,6 +90,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
     }
     override fun surfaceChanged(h: SurfaceHolder, fmt: Int, w: Int, h2: Int) {}
     override fun surfaceDestroyed(h: SurfaceHolder) {
+        renderHandler.post { synthPlayer.sync(engine.currentTimeSec, false) }
         surfaceReady = false
         renderHandler.removeCallbacks(frameRunnable)
     }
@@ -99,6 +102,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
     private var loadedKeyframes: List<BakedKeyframe>? = null
     private var loadedCaptions: List<CaptionCue>? = null
     private var loadedSoundCues: List<SoundEffectCue>? = null
+    private var loadedSynth: List<Any>? = null
     private var loadedOverlays: List<com.example.data.OverlayLayer>? = null
     private var loadedCameraReact: List<com.example.data.CameraReactWindow>? = null
 
@@ -138,6 +142,17 @@ class AnimationSurfaceView @JvmOverloads constructor(
     /** Loads the project's sound-effect clip library. Cheap to call redundantly — see SoundEffectPlayer.loadClips. */
     fun setSoundEffectLibrary(clips: List<com.example.data.SoundEffectClip>) {
         renderHandler.post { soundEffectPlayer.loadClips(clips) }
+    }
+
+    /** The synthesized sounds (L4.2b). Planning is cheap; the player renders off the render thread. */
+    fun setSynth(cues: List<SoundEffectCue>, clips: List<com.example.data.SoundEffectClip>, bank: com.example.engine.audio.SynthBank, markers: Map<String, Float>) {
+        val args = listOf<Any>(cues, clips, bank, markers)
+        if (loadedSynth?.let { old -> old.indices.all { old[it] === args[it] } } == true) return
+        loadedSynth = args
+        renderHandler.post {
+            val plan = com.example.engine.audio.SynthCues.plan(cues, clips.mapTo(HashSet()) { it.id }, bank, markers)
+            synthPlayer.load(plan.placements, bank)
+        }
     }
 
     /**
@@ -244,6 +259,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
     fun release() {
         renderHandler.removeCallbacks(frameRunnable)
         soundEffectPlayer.release()
+        synthPlayer.release()
         renderThread.quitSafely()
     }
 

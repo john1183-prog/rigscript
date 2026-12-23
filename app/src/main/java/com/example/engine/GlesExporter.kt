@@ -207,6 +207,8 @@ object GlesExporter {
                 music         = project.backgroundMusic,
                 cues          = TimelineCompiler.extractSoundEffectCues(project.script),
                 library       = project.soundEffects,
+                bank          = project.audio,
+                markers       = project.script.markers,
                 totalSec      = totalSec,
                 stillActive   = { isActive }
             )

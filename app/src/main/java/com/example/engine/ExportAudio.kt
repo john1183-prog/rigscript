@@ -7,6 +7,9 @@ import android.media.MediaMuxer
 import android.util.Log
 import com.example.data.BackgroundMusicSettings
 import com.example.data.SoundEffectClip
+import com.example.engine.audio.SynthBank
+import com.example.engine.audio.SynthCache
+import com.example.engine.audio.SynthCues
 import java.nio.ByteBuffer
 import kotlinx.coroutines.CancellationException
 
@@ -92,14 +95,22 @@ object ExportAudio {
         cues: List<SoundEffectCue>,
         library: List<SoundEffectClip>,
         totalSec: Float,
-        stillActive: () -> Boolean = { true }
+        stillActive: () -> Boolean = { true },
+        bank: SynthBank = SynthBank(),
+        markers: Map<String, Float> = emptyMap()
     ): PreparedAudio {
         if (!embedAudio) return PreparedAudio(ExportAudioPlan.Mode.NONE, emptyList(), null, null, null)
 
-        val resolution = ExportAudioPlan.resolveCues(cues, library)
-        val warnings = ArrayList<String>(resolution.warnings)
+        // Synthesized sounds (L4.2b) are rendered here and handed to the mixer as samples; a failure leaves them out.
+        val plan = SynthCues.plan(cues, library.map { it.id }.toSet(), bank, markers)
+        val resolution = ExportAudioPlan.resolveCues(plan.clipCues, library)
+        val warnings = ArrayList<String>(resolution.warnings + plan.warnings)
+        val rendered = runCatching { SynthCues.render(plan.placements, bank, SynthCache(), warnings) }.getOrElse {
+            warnings += "The synthesized sounds could not be made (${ExportAudioPlan.reasonOf(it)}) and were left out."
+            emptyList()
+        }
         val hasNarration = narrationPath != null
-        var planned = ExportAudioPlan.decideMode(true, hasNarration, music.musicFilePath != null, resolution.resolved.size)
+        var planned = ExportAudioPlan.decideMode(true, hasNarration, music.musicFilePath != null, resolution.resolved.size + rendered.size)
 
         // A narration the MP4 container cannot take as it is (WAV, MP3, ...) is decoded and AAC-encoded instead of copied.
         if (planned == ExportAudioPlan.Mode.PASSTHROUGH && narrationPath != null) {
@@ -120,7 +131,8 @@ object ExportAudio {
                     loopMusic       = music.loop,
                     totalSec        = totalSec,
                     soundEffects    = resolution.resolved.map { AudioMixer.SoundEffectTrigger(it.timeSec, it.filePath, it.volume) },
-                    stillActive     = stillActive
+                    stillActive     = stillActive,
+                    rendered        = rendered
                 )
             }
             // A cancelled export must stop, not be reported as a failed mix with a fallback.

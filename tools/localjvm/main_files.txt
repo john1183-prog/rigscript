@@ -93,5 +93,6 @@ engine/ChunkedText.kt
 engine/doc/TextPager.kt
 engine/TimelineBars.kt
 engine/audio/SynthModel.kt
+engine/audio/SynthCues.kt
 engine/audio/SynthRender.kt
 engine/audio/SynthSongs.kt

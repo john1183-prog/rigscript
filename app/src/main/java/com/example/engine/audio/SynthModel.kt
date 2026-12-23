@@ -62,9 +62,25 @@ data class SynthMusic(
 @Serializable
 data class SynthTrack(val recipe: String = "", val pattern: String = "", val gain: Double = 1.0, val pan: Double = 0.0)
 
-/** The `audio` section of the document: the project's own sounds and music, by id. */
+/**
+ * When a cue plays: a number of seconds, or any text the writer used ("@intro", "@intro+0.5"). The text is kept
+ * as written, so the document reads back exactly; [SynthCues] resolves it against the script's markers. In JSON this
+ * is a bare number or a string (CueTimeSerializer).
+ */
+@Serializable(with = CueTimeSerializer::class)
+data class CueTime(val sec: Double = 0.0, val ref: String? = null)
+
+/** One placement on the timeline: a recipe id or a music id (recipe wins when both are written). [gain] is 0 to 1. */
 @Serializable
-data class SynthBank(val recipes: List<SynthRecipe> = emptyList(), val music: List<SynthMusic> = emptyList())
+data class SynthCue(val recipe: String = "", val music: String = "", val at: CueTime = CueTime(), val gain: Double = 1.0)
+
+/** The `audio` section of the document: the project's own sounds and music by id, and when they play. */
+@Serializable
+data class SynthBank(
+    val recipes: List<SynthRecipe> = emptyList(),
+    val music: List<SynthMusic> = emptyList(),
+    val cues: List<SynthCue> = emptyList()
+)
 
 /** Guards, not creative limits: each is named in a warning when it is hit. */
 object SynthLimits {

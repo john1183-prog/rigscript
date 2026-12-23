@@ -412,6 +412,7 @@ fun EditorScreen(
                         sv.setAudioBands(audioBands)
                         project?.referenceOverlay?.let { sv.setReferenceOverlay(it) }
                         sv.setSoundEffectLibrary(project?.soundEffects ?: emptyList())
+                        sv.setSynth(soundCues, project?.soundEffects ?: emptyList(), project?.audio ?: com.example.engine.audio.SynthBank(), script?.markers ?: emptyMap())
                     },
                     onRelease = { it.release() }
                 )

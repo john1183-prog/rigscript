@@ -119,6 +119,8 @@ object LocalJson {
             String::class -> v as String
             List::class -> (v as List<Any?>).map { convert(type.arguments[0].type!!, it) }
             Map::class -> (v as Map<String, Any?>).mapValues { convert(type.arguments[1].type!!, it.value) }
+            com.example.engine.audio.CueTime::class -> if (v is String) com.example.engine.audio.CueTime(ref = v)
+                else com.example.engine.audio.CueTime((v as Num).raw.toDouble())
             else -> decode(cls, v)
         }
     }

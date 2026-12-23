@@ -85,17 +85,24 @@ object SynthSongs {
 
 /** Rendered recipes kept by value (equal recipes share one render), least recently used dropped beyond the budget. */
 class SynthCache(private val budgetBytes: Long = 20L * 1024 * 1024) {
-    private val entries = LinkedHashMap<SynthRecipe, SynthPcm>(16, 0.75f, true)
+    private val entries = LinkedHashMap<Any, SynthPcm>(16, 0.75f, true)
     var bytes = 0L
         private set
 
     @Synchronized
-    fun get(recipe: SynthRecipe): SynthPcm {
-        entries[recipe]?.let { return it }
-        val pcm = SynthRender.render(recipe)
+    fun get(recipe: SynthRecipe): SynthPcm = keep(recipe) { SynthRender.render(recipe) }
+
+    /** A song depends on itself and on the recipes its tracks name, nothing else. */
+    @Synchronized
+    fun music(song: SynthMusic, recipes: Map<String, SynthRecipe>): SynthPcm =
+        keep(song to song.tracks.map { recipes[it.recipe] }) { SynthSongs.render(song, recipes) }
+
+    private fun keep(key: Any, render: () -> SynthPcm): SynthPcm {
+        entries[key]?.let { return it }
+        val pcm = render()
         val size = pcm.samples.size * 2L
         if (size <= budgetBytes) {
-            entries[recipe] = pcm
+            entries[key] = pcm
             bytes += size
             val oldest = entries.values.iterator()
             while (bytes > budgetBytes && oldest.hasNext()) {

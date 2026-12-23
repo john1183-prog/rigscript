@@ -84,7 +84,8 @@ object AudioMixer {
         loopMusic: Boolean,
         totalSec: Float,
         soundEffects: List<SoundEffectTrigger> = emptyList(),
-        stillActive: () -> Boolean = { true }
+        stillActive: () -> Boolean = { true },
+        rendered: List<AudioMath.PlacedEffect> = emptyList()
     ): MixResult {
         val warnings = ArrayList<String>()
 
@@ -124,7 +125,7 @@ object AudioMixer {
             if (clip != null) convertedEffects += trigger to clip
         }
 
-        if (narrationConverted == null && musicConverted == null && convertedEffects.isEmpty()) {
+        if (narrationConverted == null && musicConverted == null && convertedEffects.isEmpty() && rendered.isEmpty()) {
             return MixResult(null, warnings)
         }
 
@@ -133,7 +134,7 @@ object AudioMixer {
             narration = narrationConverted, narrationVol = narrationVolume,
             music = musicConverted, musicVol = musicVolume,
             loopMusic = loopMusic, totalFrames = totalFrames, channels = MIX_CHANNELS,
-            soundEffects = convertedEffects, stillActive = stillActive
+            soundEffects = convertedEffects, stillActive = stillActive, rendered = rendered
         )
         return MixResult(track, if (track.note != null) warnings + track.note else warnings)
     }
@@ -322,7 +323,8 @@ object AudioMixer {
         loopMusic: Boolean, totalFrames: Int, channels: Int,
         soundEffects: List<Pair<SoundEffectTrigger, ShortArray>>,
         stillActive: () -> Boolean,
-        sampleRate: Int = MIX_SAMPLE_RATE
+        sampleRate: Int = MIX_SAMPLE_RATE,
+        rendered: List<AudioMath.PlacedEffect> = emptyList()
     ): EncodedAudioTrack {
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels).apply {
             setInteger(MediaFormat.KEY_BIT_RATE, AAC_BITRATE)
@@ -338,7 +340,7 @@ object AudioMixer {
             val effects = soundEffects.map { (trigger, clip) ->
                 val startSample = (trigger.timeSec * sampleRate).toInt().coerceAtLeast(0) * channels
                 AudioMath.PlacedEffect(startSample, clip, trigger.volume)
-            }
+            } + rendered
 
             val chunkFrames = 4096
             val bytesPerFrame = 2 * channels

@@ -142,3 +142,9 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 ## 23 Dec 2026, L4.2a: the audio section
 - `ProjectDef.audio` (default empty, no Room change) is the document section `audio`, saved and patched like every other section.
 - Cues are left out until playback exists, so the `at` format is not fixed early.
+
+## 23 Dec 2026 (session 35): L4.2b, cues by name
+- `audio.cues`: `{recipe|music, at, gain}`. `at` is a number or "@marker+0.3", kept as written (`CueTime`, its own serializer; the harness has a stand-in). Rejected: two fields (changes the signed-off JSON), lenient decoding (turns numbers into strings).
+- A `soundEffect` name is an imported clip first, then a recipe. Gain is clamped 0..1 like clip volume, so preview and export agree.
+- One pure planner (`SynthCues`). Export gives the rendered samples to the existing mixer; preview streams the same samples through `AudioMath.mixChunk`, so a scrub into a long sound plays from there. Rejected: WAV files through SoundPool (cuts long sounds, no seek).
+- The self-test renders one recipe against a checksum pinned from the JVM, and reads a cue back. Its document group is 109 checks (it was 107; the documented 108 was wrong).

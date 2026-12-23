@@ -12,6 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
+- SESSION 32 (23 Dec 2026, a chat; token in the environment only): L3.3 COMPLETE (b619432, 9e70457, 55923a4), a Canvas export end-of-stream bug FIXED (cd19154, emulator 14/14), L3.2 done as far as numbers justify (756c03e, debug APK 11.2 MB, staging 2.1 MB), L4.0 design note written (`docs/L4_DESIGN.md`). STOPPED FOR JOHN'S SIGN-OFF. CI 823 tests, local 780. Checklist step 82 new (next is 83), Self-test document group 108. device: NOT TESTED.
 - SESSION 31, last (22 Dec 2026): L3.1 cap review COMPLETE (table in V3_DECISIONS.md; 12 creative caps raised, tests and prompt follow). No new checklist step (next is 82). device: NOT TESTED.
 - SESSION 31, later (22 Dec 2026): L2.4 (991e89f) and L2.5 (490008d) COMPLETE: PHASE L2 IS COMPLETE (run 51030741137 green, 806 tests; local suite 763). Checklist steps 80 and 81 new (next is 82). device: NOT TESTED.
 - SESSION 31 (22 Dec 2026, a chat; token in the environment only): L2.3 COMPLETE (78b8469 failed to compile on one placeholder string, fixed by 4c0df6f, run 51024358813 green, 800 tests; local suite 757). Live tab, shared console, history with jump; checklist step 79 new (next is 80); Self-test document group 106. device: NOT TESTED.
@@ -42,11 +43,12 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - L2.0 incremental element read (session 27, b3c8716 run 50774828681 767 tests, dbdcaf5 run 50775464979 774 tests, staging green 2.1 MB; device: NOT TESTED). `DocCodec` has an optional item path (`itemLists`, `encodeItem`, `decodeItems`; default none). `engine/doc/ScriptItems.kt` (the lists and their time fields, `readableAlone`, `markersClean`, `swap`). `DocStore.applyLocked` reads only the touched items when EVERY operation on a section is a field-level change inside an existing script event or overlay layer, carries the cached tree over with those items re-encoded and its size corrected (`incremental`, `chars(section)`); anything else, a marker reference in a time field, an unusable marker table and every error take the whole-section read, so answers and messages are the old ones. `engine/TimePairs.kt` (a sweep over start times: the first 200 pairs in the order of the old nested loops, plus the exact total) replaced the loops of the overlay clash rule and the text box rule; the crowded-screen rule sweeps with a queue. Tests: `DocIncrementalTest` 10 (counting proofs; a 700-step seeded run against a store that can only read whole sections compares kind, refusals, forward, inverse, state, tree, size, revision and history depths after every step), `TimePairsTest` 7; the Self-test document group has 103 checks. Measured in CI (real codec, 10,000 layers; before to after): one script field 744 ms to 0.10 to 0.14 ms (budget 20), its undo or redo 0.09 to 0.19 ms, a one-field text apply 987 ms to 265 to 475 ms, the validator 1,109 ms to 92 ms, the editor text render 23 to 52 ms; the first script change of a session 384 to 562 ms (one whole encode, cold JIT). Local suite 731.
 
 ### 3. NEXT (in order)
-1. L3.3 big documents (JVM-measurable now), then L3.2 optimization. L3.2 is driven only by L0.2 numbers and the device baselines are still null: do the changes CI or JVM numbers can justify (APK size, dependencies, allocations) and list the rest for after the device pass.
-2. Found in L2.0, for L3.3 or earlier if it hurts: see KNOWN ISSUES (the first script change after a load, the shape-near-figure scan, the capped repair line).
-3. LOOK AHEAD, build nothing: after V3 comes a hand-drawn look phase, then a lighter, faster, more intuitive pass including the UI. Keep the registry (C4) the only source of controls, and let strokes reach both renderers as resolved geometry through shared pure functions (I3), so a hand-drawn stroker is later a style layer.
+1. WAIT for John's answer to `docs/L4_DESIGN.md` section 7. No L4 product code before it.
+2. After sign-off: L4.1 synth core (pure Kotlin, `engine/audio/`), then L4.2, L4.3, L4.4, L4.6, L4.5 (or the brief's J7 order if John says so).
+3. LOOK AHEAD, build nothing: after V3 comes a hand-drawn look phase, then a lighter, faster, more intuitive pass including the UI. Keep the registry (C4) the only source of controls, and let strokes reach both renderers as resolved geometry through shared pure functions (I3).
 
-### 4. OPEN QUESTIONS (none blocks; defaults stand until John answers)
+### 4. OPEN QUESTIONS (only the first blocks)
+- L4 sign-off (BLOCKS L4): `docs/L4_DESIGN.md` section 7. Recommended: yes to all four.
 - Make the amplitude-smoothing step frame-rate independent? Default: leave; reconsider only if L3.2 needs it, as a logged LOOK CHANGE (I1').
 - Answered by John (Dec 2026): the hand-drawn look is a planned phase after V3, not part of V3.
 - J1 to J9 of the brief (section 8) stand at their defaults.
@@ -65,8 +67,9 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - `app.theme` (accent, mode, density) is in the registry and the document but no screen reads it: setting it changes nothing visible. Apply it in `ui/theme` before giving it a control (O1).
 - A partial document pasted into Whole document sets every section it leaves out to its defaults (by design: the lean text omits defaults), so it can drop settings or the script; undo restores. The prompt asks the AI never to send one. Consider a confirmation when a whole section would disappear.
 - Importing a 447-layer script crashed the app (display fix in session 21: `AppJson.lean`, `EditorLimits`, `MainViewModel.editorText`, capped warning list; NOT device-tested, checklist step 64). Phase L2.1 and L3.3 supersede it.
-- The first script change after a project is loaded builds the cached script tree (one whole encode): 384 to 562 ms in CI on 10,000 layers (cold JIT; steady state is 23 to 52 ms), more on the phone. Fix when it hurts: a background warm-up after load (`DocStore` takes the lock; L3.3).
-- `ScriptValidator`'s shape-near-figure check scans all events for every shape layer (`lastCarryForwardValue`: O(shape layers x events)). Not measured; fine until both are in the thousands (L3.3).
+- The first script change after a project is loaded builds the cached script tree (one whole encode, about 0.4 to 0.6 s in CI on 10,000 layers). It happens off the main thread for typing and patches; left.
+- A follow behavior finds its target by scanning all layers each frame; fine until thousands of layers follow others. The timeline draws one bar per amplitude sample. Both wait for device numbers.
+- `stress --noisy` (10,000 layers, 2,000 events): validation about 0.4 s on the JVM, off the main thread; the repair prompt takes about 0.2 s on the main thread when its button is tapped.
 - A validator rule that lists its first 200 pairs and then one summary line (`TimePairs.MAX_LISTED`) is not merged by `ValidationReport` into one grouped repair line (the summary does not match the rule's pattern), so a script with more than 200 clashing pairs lists them one by one in the repair prompt. Only that capped case; scripts with 200 pairs or fewer read exactly as before.
 - The view model is Android-only, so no JVM test covers it; `DocSingleWriterTest` guards the single-writer rule by reading its source, and the device checks are step 75 (Self-test document group and the editor behaviours it lists).
 
@@ -97,28 +100,24 @@ Engine and app facts
 - (session 26) The CI report prints every test line that starts with `CAPTURE|`: use it for measurements that only CI can make (the real kotlinx codec); read it with `ci_poll.py <sha> 200 --text`. The view model (1,400 lines) compiled on the first CI run because it was edited with exact block replacements after reading each block; a standalone `kotlinc` pass over it only prints cascade noise (no Android or coroutines on the classpath), so do not bother. A section's typed value is compared with `==` before it is encoded: identical objects make that free, which is why a control change never touches the script.
 - (session 27) To time or profile a pure function, compile a scratch Kotlin file against `/tmp/localjvm-out/main` and `/tmp/localjvm-out/test` (`/tmp/kotlinc/bin/kotlinc -cp ... -d out X.kt`, then `java -cp ...`); a sampler thread that prints the top frames of `main.stackTrace` every 2 ms found the validator's hot rule in one run, and a second run found the next. HotSpot drops the message of an implicit exception (cast, null, index) once a site keeps throwing it, so never compare such messages from one call to the next (the harness codec names the class alone). Splitting a mixed work tree into two commits: copy the full files to `/tmp`, write the first commit's version, `git add`, copy the full files back; the index keeps the first commit. `ci_poll.py <sha> 30 --text` printed the CAPTURE lines of the finished run; `--check "Staging build"` read the R8 build (green, 2.1 MB, 19 Kotlin warnings).
 
-### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder)
+### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder and fill in the answer)
 ```
-Resume the RigScript V3 campaign (session 32). Token (use only as the repo's
+Resume the RigScript V3 campaign (session 33). Token (use only as the repo's
 tools/ci scripts and docs/V3_BRIEF.md say; environment only, never print or
 store it): <PASTE TOKEN>
 Clone https://github.com/john1183-prog/rigscript.git (branch main). Read
 docs/V3_BRIEF.md in full, then IMPLEMENTATION_LOG.md ("RESUME HERE", "OPEN
-QUESTIONS"). Verify the handoff against git log and CI, then continue.
+QUESTIONS") and docs/L4_DESIGN.md. Verify the handoff against git log and CI.
+My answer to the L4 design (section 7): <yes to all | changes>
 Authorization: push to main fast-forward only, never force-push, tags allowed;
 commit as john1183-prog. Work autonomously; ask only when absolutely necessary,
 batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is this message.
-HANDOFF (the repo at HEAD is authoritative): L0.0 to L0.3, L1.1 to L1.5, L2.0
-to L2.5 and L3.1 are done (CI green, 806 tests). NEXT: L3.3 (big documents),
-then L3.2 (only what CI or JVM numbers justify; the device baselines are null),
-then the L4.0 design note, and stop there for John. John tests on the device only
-when the whole roadmap is done (V3, then the hand-drawn look phase, then the
-lighter, faster, more intuitive pass): mark every commit "device: NOT TESTED",
-keep one growing list in TEST_CHECKLIST.md (steps 65 to 81 exist; next is 82),
-keep the self-test current as the only device gate (document group: 106 checks).
-Device facts (TECNO KL5, Android 14) are in RESUME HERE and V3_DECISIONS.md.
-LOOK AHEAD, build nothing: a hand-drawn look phase, then a lighter, faster,
-more intuitive pass; keep the registry (C4) and resolved-geometry (I3) seams.
+HANDOFF (the repo at HEAD is authoritative): V3 is done up to the L4.0 design
+note (L0 to L3; CI 823 tests). NEXT, if signed off: L4.1 the synth core, then
+in the note's order. I test on the device only when the whole roadmap is done:
+mark every commit "device: NOT TESTED", keep one list in TEST_CHECKLIST.md
+(next step is 83), keep the self-test current (document group: 108 checks).
+Read the "Device smoke" check after every push that triggers it.
 ```

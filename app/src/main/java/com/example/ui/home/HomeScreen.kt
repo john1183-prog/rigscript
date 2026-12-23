@@ -1,5 +1,6 @@
 package com.example.ui.home
 
+import com.example.ui.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -40,7 +41,7 @@ fun HomeScreen(
                 title = { Text("RigScript", fontWeight = FontWeight.Bold, fontSize = 22.sp) },
                 actions = {
                     IconButton(onClick = onOpenPoses) {
-                        Icon(Icons.Default.AccessibilityNew, contentDescription = "Pose Library")
+                        Icon(AppIcons.AccessibilityNew, contentDescription = "Pose Library")
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings")
@@ -151,7 +152,7 @@ private fun ProjectCard(summary: ProjectSummary, onClick: () -> Unit, onDelete: 
 private fun EmptyState(modifier: Modifier = Modifier, onCreate: () -> Unit) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Default.AccessibilityNew, null, modifier = Modifier.size(64.dp),
+            Icon(AppIcons.AccessibilityNew, null, modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
             Spacer(Modifier.height(16.dp))
             Text("No projects yet", style = MaterialTheme.typography.titleMedium,

@@ -1,5 +1,6 @@
 package com.example.ui.poses
 
+import com.example.ui.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -272,7 +273,7 @@ private fun PoseListItem(pose: PoseDef, isSelected: Boolean, onClick: () -> Unit
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            if (pose.isBuiltIn) Icons.Default.Stars else Icons.Default.Person,
+            if (pose.isBuiltIn) AppIcons.Stars else Icons.Default.Person,
             null,
             modifier = Modifier.size(14.dp),
             tint = if (isSelected) MaterialTheme.colorScheme.primary

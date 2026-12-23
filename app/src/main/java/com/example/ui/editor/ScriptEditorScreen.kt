@@ -1,5 +1,6 @@
 package com.example.ui.editor
 
+import com.example.ui.AppIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -194,7 +195,7 @@ fun ScriptEditorScreen(
                     },
                     modifier = Modifier.height(32.dp)
                 ) {
-                    Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp))
+                    Icon(AppIcons.ContentCopy, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Prompt", fontSize = 12.sp)
                 }
@@ -204,7 +205,7 @@ fun ScriptEditorScreen(
                     onClick = { showPack = true },
                     modifier = Modifier.height(32.dp)
                 ) {
-                    Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp))
+                    Icon(AppIcons.ContentCopy, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Pack", fontSize = 12.sp)
                 }
@@ -233,7 +234,7 @@ fun ScriptEditorScreen(
                     },
                     modifier = Modifier.height(32.dp)
                 ) {
-                    Icon(Icons.Default.FileOpen, null, Modifier.size(14.dp))
+                    Icon(AppIcons.FileOpen, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Review", fontSize = 12.sp)
                 }
@@ -258,7 +259,7 @@ fun ScriptEditorScreen(
                     },
                     modifier = Modifier.height(32.dp)
                 ) {
-                    Icon(Icons.Default.FileOpen, null, Modifier.size(14.dp))
+                    Icon(AppIcons.FileOpen, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("SRT", fontSize = 12.sp)
                 }
@@ -268,7 +269,7 @@ fun ScriptEditorScreen(
                     onClick = { scriptPicker.launch(arrayOf("application/json", "*/*")) },
                     modifier = Modifier.height(32.dp)
                 ) {
-                    Icon(Icons.Default.FileOpen, null, Modifier.size(14.dp))
+                    Icon(AppIcons.FileOpen, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Import", fontSize = 12.sp)
                 }

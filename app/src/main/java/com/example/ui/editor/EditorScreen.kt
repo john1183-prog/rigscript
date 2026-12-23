@@ -1,5 +1,6 @@
 package com.example.ui.editor
 
+import com.example.ui.AppIcons
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -326,11 +327,11 @@ fun EditorScreen(
                 },
                 actions = {
                     IconButton(onClick = onOpenPoseLibrary) {
-                        Icon(Icons.Default.AccessibilityNew, "Pose Library")
+                        Icon(AppIcons.AccessibilityNew, "Pose Library")
                     }
                     if (exportProg == null) {
                         IconButton(onClick = { triggerExport() }) {
-                            Icon(Icons.Default.Movie, "Export")
+                            Icon(AppIcons.Movie, "Export")
                         }
                     }
                 },
@@ -622,7 +623,7 @@ private fun AudioBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         OutlinedButton(onClick = onPickAudio, modifier = Modifier.height(36.dp)) {
-            Icon(Icons.Default.MusicNote, null, Modifier.size(16.dp))
+            Icon(AppIcons.MusicNote, null, Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(if (audioName != null) audioName.take(20) else "Import Audio", fontSize = 12.sp)
         }
@@ -634,10 +635,10 @@ private fun AudioBar(
         // Playback (and the pose timeline preview) doesn't require audio — useful
         // for checking script timing before audio is imported.
         IconButton(onClick = onStop, enabled = !isAnalysing, modifier = Modifier.size(width = 44.dp, height = 36.dp)) {
-            Icon(Icons.Default.Stop, "Stop")
+            Icon(AppIcons.Stop, "Stop")
         }
         IconButton(onClick = onPlayPause, enabled = !isAnalysing, modifier = Modifier.size(width = 44.dp, height = 36.dp)) {
-            Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            Icon(if (isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
                 if (isPlaying) "Pause" else "Play")
         }
     }
@@ -696,12 +697,12 @@ private fun ScriptSummaryPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedButton(onClick = onCopyPrompt, modifier = Modifier.height(30.dp)) {
-                Icon(Icons.Default.ContentCopy, null, Modifier.size(13.dp))
+                Icon(AppIcons.ContentCopy, null, Modifier.size(13.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Prompt", fontSize = 11.sp)
             }
             OutlinedButton(onClick = onImport, modifier = Modifier.height(30.dp)) {
-                Icon(Icons.Default.FileOpen, null, Modifier.size(13.dp))
+                Icon(AppIcons.FileOpen, null, Modifier.size(13.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Import", fontSize = 11.sp)
             }
@@ -1050,7 +1051,7 @@ private fun ReferenceCategoryContent(
         if (referenceOverlay.type == com.example.data.ReferenceOverlay.OverlayType.IMAGE) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onPickReferenceImage) {
-                    Icon(Icons.Default.Image, null, Modifier.size(16.dp))
+                    Icon(AppIcons.Image, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(if (referenceOverlay.imagePath != null) "Change image" else "Choose image", fontSize = 12.sp)
                 }
@@ -1092,7 +1093,7 @@ private fun AudioCategoryContent(
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onPickBackgroundMusic) {
-                Icon(Icons.Default.MusicNote, null, Modifier.size(16.dp))
+                Icon(AppIcons.MusicNote, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(if (backgroundMusic.musicFilePath != null) "Change music" else "Choose music", fontSize = 12.sp)
             }
@@ -1258,7 +1259,7 @@ private fun ExportPanel(
 
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onExportPreview, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Visibility, null, Modifier.size(16.dp))
+            Icon(AppIcons.Visibility, null, Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text("Quick Preview (360p)", fontSize = 13.sp)
         }
@@ -1268,7 +1269,7 @@ private fun ExportPanel(
 
         Spacer(Modifier.height(4.dp))
         Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Movie, null, Modifier.size(18.dp))
+            Icon(AppIcons.Movie, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Export Video")
         }

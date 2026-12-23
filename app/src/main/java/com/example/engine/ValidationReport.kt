@@ -67,10 +67,21 @@ data class ValidationReport(val findings: List<Finding>) {
     companion object {
         /** The script goes into the repair prompt up to this size (20 KB). */
         const val DEFAULT_MAX_SCRIPT_BYTES = 20 * 1024
+
+        /** One merged item names at most this many layers, events or pairs; the rest are counted (L3.3). */
+        const val MAX_NAMED = 200
+        /** The numbered problems stop here: the prompt goes to the clipboard, which fails near 1 MB (L3.3). */
+        const val MAX_LIST_CHARS = 100_000
     }
 
     private fun appendList(sb: StringBuilder, list: List<Finding>) {
-        for ((i, item) in groupedItems(list).withIndex()) {
+        val items = groupedItems(list)
+        val from = sb.length
+        for ((i, item) in items.withIndex()) {
+            if (sb.length - from >= MAX_LIST_CHARS) {
+                sb.append("(${items.size - i} more problems are not listed; correct these first and check again.)\n")
+                break
+            }
             sb.append(i + 1).append(". ").append(item.first).append('\n')
             sb.append("   Fix: ").append(item.second).append('\n')
         }
@@ -105,25 +116,29 @@ data class ValidationReport(val findings: List<Finding>) {
 
     private class Groupable(val pattern: Regex, val merge: (List<List<String>>) -> String)
 
-    private fun quoted(ids: List<String>) = ids.joinToString { "'$it'" }
+    private fun <T> named(all: List<T>, separator: String = ", ", one: (T) -> String): String =
+        if (all.size <= MAX_NAMED) all.joinToString(separator, transform = one)
+        else all.take(MAX_NAMED).joinToString(separator, transform = one) + " and ${all.size - MAX_NAMED} more like these"
+
+    private fun quoted(ids: List<String>) = named(ids) { "'$it'" }
 
     private val GROUPABLE: Map<String, Groupable> = mapOf(
         "overlay-over-figure" to Groupable(Regex("^Overlay layer '(.*)' may overlap the figure")) { p ->
             "Overlay layers ${quoted(p.map { it[0] })} may overlap the figure during their active windows (approximate check)."
         },
         "figure-off-screen" to Groupable(Regex("^Event at (.+)s: figureX")) { p ->
-            "Events at ${p.joinToString { it[0] + "s" }}: figureX/figureY/figureScale combination will likely crop the figure off-screen (approximate check, not exact)."
+            "Events at ${named(p) { it[0] + "s" }}: figureX/figureY/figureScale combination will likely crop the figure off-screen (approximate check, not exact)."
         },
         "parent-cycle" to Groupable(Regex("^Overlay layer '(.*)' has a parentLayer cycle")) { p ->
             "Overlay layers ${quoted(p.map { it[0] })} have a parentLayer cycle (directly or through a chain), treated as unparented to avoid an infinite loop."
         },
         "overlay-collision" to Groupable(Regex("^Overlay layers '(.*?)' and '(.*?)' overlap in both time and position")) { p ->
             "These overlay layer pairs overlap in both time and position, so they may visually collide on screen: " +
-                p.joinToString("; ") { "'${it[0]}' and '${it[1]}'" } + "."
+                named(p, "; ") { "'${it[0]}' and '${it[1]}'" } + "."
         },
         "text-box-overlap" to Groupable(Regex("^Text layers '(.*?)' and '(.*?)' overlap by about (\\d+)% of the smaller box")) { p ->
             "These text layer pairs overlap while both are visible (approximate check): " +
-                p.joinToString("; ") { "'${it[0]}' and '${it[1]}' (about ${it[2]}%)" } + "."
+                named(p, "; ") { "'${it[0]}' and '${it[1]}' (about ${it[2]}%)" } + "."
         }
     )
 }

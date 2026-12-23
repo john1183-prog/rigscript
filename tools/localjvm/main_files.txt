@@ -91,3 +91,4 @@ engine/doc/EditorPresenter.kt
 engine/doc/DocSelfCheck.kt
 engine/ChunkedText.kt
 engine/doc/TextPager.kt
+engine/TimelineBars.kt

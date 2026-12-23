@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.engine.TimelineBars
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -1397,6 +1398,11 @@ private fun ConsolidatedTimeline(
         label = "ConsolidatedTimelineHeight"
     )
 
+    // Read once per change of the lists, not on every scrub frame (L3.3)
+    val spanStarts = remember(overlayLayers) { FloatArray(overlayLayers.size) { overlayLayers[it].startSec } }
+    val spanEnds = remember(overlayLayers) { FloatArray(overlayLayers.size) { overlayLayers[it].endSec } }
+    val eventTimes = remember(events) { FloatArray(events.size) { events[it].timeSec } }
+
     val currentEvents by rememberUpdatedState(events)
     val currentLayers by rememberUpdatedState(overlayLayers)
     val currentDuration by rememberUpdatedState(totalDuration)
@@ -1584,7 +1590,16 @@ private fun ConsolidatedTimeline(
                 val spanY = h * 0.26f
                 val spanStroke = (h * 0.20f).coerceIn(4.dp.toPx(), 10.dp.toPx())
                 val minSpanW = 3.dp.toPx()
-                overlayLayers.forEach { layer ->
+                if (overlayLayers.size > TimelineBars.ONE_BY_ONE) {
+                    val bars = TimelineBars.covered(spanStarts, spanEnds, safeDuration, w, minSpanW)
+                    for (i in bars.indices step 2) drawLine(
+                        color = accent.copy(alpha = 0.82f),
+                        start = Offset(bars[i], spanY),
+                        end = Offset(bars[i + 1], spanY),
+                        strokeWidth = spanStroke,
+                        cap = StrokeCap.Round
+                    )
+                } else overlayLayers.forEach { layer ->
                     val x0 = timeToX(layer.startSec)
                     val x1 = timeToX(layer.endSec)
                     drawLine(
@@ -1602,8 +1617,9 @@ private fun ConsolidatedTimeline(
                 val tickTop = h * 0.14f
                 val tickBottom = h * 0.94f
                 val pipRadius = if (isInteracting) 3.2.dp.toPx() else 2.4.dp.toPx()
-                events.forEach { ev ->
-                    val x = timeToX(ev.timeSec)
+                val xs = if (events.size > TimelineBars.ONE_BY_ONE) TimelineBars.ticks(eventTimes, safeDuration, w, 4f)
+                    else FloatArray(events.size) { timeToX(events[it].timeSec) }
+                for (x in xs) {
                     drawLine(
                         color = primary.copy(alpha = 0.90f),
                         start = Offset(x, tickTop),

@@ -80,3 +80,5 @@ LiveConsoleTest.kt
 IncrementalPreviewTest.kt
 ChunkedTextTest.kt
 TextPagerTest.kt
+TimelineBarsTest.kt
+RepairPromptSizeTest.kt

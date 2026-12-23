@@ -1,5 +1,7 @@
 package com.example.data
 
+import com.example.engine.audio.SynthBank
+
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
@@ -52,5 +54,7 @@ data class ProjectDef(
     val soundEffects: List<SoundEffectClip> = emptyList(),
     /** Optional timed transcript as pasted or imported (WP4.1, parsed by [com.example.engine.Transcript]); empty for an older project. Never changes rendering. */
     val transcript: String = "",
+    /** Synthesized sounds and music as data (L4.2); empty for an older project. */
+    val audio: SynthBank = SynthBank(),
     val lastModifiedMs: Long = System.currentTimeMillis()
 )

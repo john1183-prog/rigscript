@@ -12,6 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
+- SESSION 34 (23 Dec 2026, a chat; token in the environment only): L4.2a done: the document has an `audio` section (`SynthBank`: recipes and music, stored in `ProjectDef.audio`, lean when empty). Nothing plays it yet and it has no cues. No new checklist step (next is 83), Self-test document group 108. Handoff verified first (63fdd0d, run 51358804043, 834 tests). Local: 112 document tests pass (full suite not run; CI covers it). device: NOT TESTED.
 - SESSION 33 (23 Dec 2026, a chat; token in the environment only): L4 design SIGNED OFF; L4.1 synth core done (`engine/audio/SynthModel.kt`, `SynthRender.kt`, `SynthSongs.kt`, `SynthTest` 11; local suite 791). Nothing in the app calls it yet, so no new checklist step (next is 83) and the Self-test document group stays 108. Stopped at a clean boundary before L4.2. device: NOT TESTED.
 - SESSION 32 (23 Dec 2026, a chat; token in the environment only): L3.3 COMPLETE (b619432, 9e70457, 55923a4), a Canvas export end-of-stream bug FIXED (cd19154, emulator 14/14), L3.2 done as far as numbers justify (756c03e, debug APK 11.2 MB, staging 2.1 MB), L4.0 design note written (`docs/L4_DESIGN.md`). STOPPED FOR JOHN'S SIGN-OFF. CI 823 tests, local 780. Checklist step 82 new (next is 83), Self-test document group 108. device: NOT TESTED.
 - SESSION 31, last (22 Dec 2026): L3.1 cap review COMPLETE (table in V3_DECISIONS.md; 12 creative caps raised, tests and prompt follow). No new checklist step (next is 82). device: NOT TESTED.
@@ -44,7 +45,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - L2.0 incremental element read (session 27, b3c8716 run 50774828681 767 tests, dbdcaf5 run 50775464979 774 tests, staging green 2.1 MB; device: NOT TESTED). `DocCodec` has an optional item path (`itemLists`, `encodeItem`, `decodeItems`; default none). `engine/doc/ScriptItems.kt` (the lists and their time fields, `readableAlone`, `markersClean`, `swap`). `DocStore.applyLocked` reads only the touched items when EVERY operation on a section is a field-level change inside an existing script event or overlay layer, carries the cached tree over with those items re-encoded and its size corrected (`incremental`, `chars(section)`); anything else, a marker reference in a time field, an unusable marker table and every error take the whole-section read, so answers and messages are the old ones. `engine/TimePairs.kt` (a sweep over start times: the first 200 pairs in the order of the old nested loops, plus the exact total) replaced the loops of the overlay clash rule and the text box rule; the crowded-screen rule sweeps with a queue. Tests: `DocIncrementalTest` 10 (counting proofs; a 700-step seeded run against a store that can only read whole sections compares kind, refusals, forward, inverse, state, tree, size, revision and history depths after every step), `TimePairsTest` 7; the Self-test document group has 103 checks. Measured in CI (real codec, 10,000 layers; before to after): one script field 744 ms to 0.10 to 0.14 ms (budget 20), its undo or redo 0.09 to 0.19 ms, a one-field text apply 987 ms to 265 to 475 ms, the validator 1,109 ms to 92 ms, the editor text render 23 to 52 ms; the first script change of a session 384 to 562 ms (one whole encode, cold JIT). Local suite 731.
 
 ### 3. NEXT (in order)
-1. L4.2: recipes and music in the document (`audio` section, `@Serializable` or codec support for `engine/audio` types, unused defaults stay lean), cues by name through preview, export and `ExportAudioPlan`, rigcheck and prompt pack. Add a Self-test check that renders a fixed recipe on the device and compares its checksum (the only proof of bit-exactness on a phone).
+1. L4.2b: cues. Add `cues` to `SynthBank` (decide how `at` holds seconds or a marker name), resolve `soundEffect` names (imported clip first, then recipe), render with a cache, play through preview, export and `ExportAudioPlan`; then rigcheck, prompt pack, Sounds tab and audition (L4.2c). The settings sheet already lists `audio`, so tell the AI about it only once it plays. Add a Self-test check that renders a fixed recipe on the device and compares its checksum (the only proof of bit-exactness on a phone).
 2. Then L4.3, L4.4, L4.6, L4.5.
 3. LOOK AHEAD, build nothing: after V3 comes a hand-drawn look phase, then a lighter, faster, more intuitive pass including the UI. Keep the registry (C4) the only source of controls, and let strokes reach both renderers as resolved geometry through shared pure functions (I3).
 
@@ -103,7 +104,7 @@ Engine and app facts
 
 ### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder and fill in the answer)
 ```
-Resume the RigScript V3 campaign (session 34). Token (use only as the repo's
+Resume the RigScript V3 campaign (session 35). Token (use only as the repo's
 tools/ci scripts and docs/V3_BRIEF.md say; environment only, never print or
 store it): <PASTE TOKEN>
 Clone https://github.com/john1183-prog/rigscript.git (branch main). Read
@@ -115,7 +116,7 @@ batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is the next session's message.
 HANDOFF (the repo at HEAD is authoritative): L4 design signed off; L4.1 synth
-core done. NEXT: L4.2 (recipes and music in the document, preview and export),
+core and L4.2a (audio section in the document) done. NEXT: L4.2b (cues by name through preview and export), L4.2c (UI),
 then L4.3, L4.4, L4.6, L4.5. I test on the device only when the whole roadmap
 is done: mark every commit "device: NOT TESTED", keep one list in
 TEST_CHECKLIST.md (next step is 83), keep the self-test current (document

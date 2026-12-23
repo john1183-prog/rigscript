@@ -38,6 +38,7 @@ object LocalDocCodec : DocCodec {
             Sections.MUSIC -> p.backgroundMusic
             Sections.REFERENCE -> p.referenceOverlay
             Sections.SFX -> p.soundEffects
+            Sections.AUDIO -> p.audio
             Sections.AMPLITUDE -> state.amplitude
             Sections.APP -> state.app
             else -> throw DocDecodeException("not a typed section: $section")
@@ -95,6 +96,7 @@ object LocalDocCodec : DocCodec {
                     val list = plain(tree) as? List<*> ?: error("sfx must be a list")
                     state.copy(project = p.copy(soundEffects = list.map { LocalJson.decode(SoundEffectClip::class, it) }))
                 }
+                Sections.AUDIO -> state.copy(project = p.copy(audio = LocalJson.decode(com.example.engine.audio.SynthBank::class, plain(tree))))
                 Sections.AMPLITUDE -> state.copy(amplitude = LocalJson.decode(AmplitudeSettings::class, plain(tree)))
                 Sections.APP -> state.copy(app = LocalJson.decode(AppSettings::class, plain(tree)))
                 else -> throw DocDecodeException("not a typed section: $section")

@@ -61,15 +61,16 @@ object Sections {
     const val MUSIC = "music"
     const val REFERENCE = "reference"
     const val SFX = "sfx"
+    const val AUDIO = "audio"
     const val AMPLITUDE = "amplitude"
     const val APP = "app"
     const val TRANSCRIPT = "transcript"
 
-    val ORDER: List<String> = listOf(PROJECT, SCRIPT, APPEARANCE, EXPORT, MUSIC, REFERENCE, SFX, AMPLITUDE, APP, TRANSCRIPT)
+    val ORDER: List<String> = listOf(PROJECT, SCRIPT, APPEARANCE, EXPORT, MUSIC, REFERENCE, SFX, AUDIO, AMPLITUDE, APP, TRANSCRIPT)
     val ALL: Set<String> = ORDER.toSet()
 
     /** The sections a [DocCodec] handles (the typed classes); the other two are plain fields of [ProjectDef]. */
-    val TYPED: Set<String> = setOf(SCRIPT, APPEARANCE, EXPORT, MUSIC, REFERENCE, SFX, AMPLITUDE, APP)
+    val TYPED: Set<String> = setOf(SCRIPT, APPEARANCE, EXPORT, MUSIC, REFERENCE, SFX, AUDIO, AMPLITUDE, APP)
 
     /** The top-level keys of a script written on its own (the legacy form): the fields of the script class. */
     val SCRIPT_KEYS: Set<String> = setOf("version", "events", "blinkEvents", "overlayLayers", "markers", "cameraReact")

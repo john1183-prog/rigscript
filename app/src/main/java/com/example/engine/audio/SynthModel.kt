@@ -1,9 +1,12 @@
 package com.example.engine.audio
 
+import kotlinx.serialization.Serializable
+
 /**
  * Sound and music as data (docs/L4_DESIGN.md section 2). Every field has a default. Values outside what the maths
  * can use are clamped by the renderer; unknown words degrade with a warning (I4).
  */
+@Serializable
 data class SynthRecipe(
     val id: String = "",
     /** Seconds of output; 0 or less means "as long as the voices". */
@@ -13,6 +16,7 @@ data class SynthRecipe(
     val delay: SynthDelay? = null
 )
 
+@Serializable
 data class SynthVoice(
     /** sine, triangle, saw, square or noise. */
     val wave: String = "sine",
@@ -31,13 +35,17 @@ data class SynthVoice(
 )
 
 /** type: low, high or band. */
+@Serializable
 data class SynthFilter(val type: String = "low", val hz: Double = 2000.0, val q: Double = 0.707)
 
 /** target: pitch (depth in semitones), gain (depth 0..1) or cutoff (depth in octaves). */
+@Serializable
 data class SynthLfo(val target: String = "pitch", val hz: Double = 5.0, val depth: Double = 0.3)
 
+@Serializable
 data class SynthDelay(val time: Double = 0.25, val feedback: Double = 0.35, val mix: Double = 0.35)
 
+@Serializable
 data class SynthMusic(
     val id: String = "",
     val bpm: Double = 100.0,
@@ -51,7 +59,12 @@ data class SynthMusic(
  * repeats until the bars are full. The note replaces the pitch of the recipe's first voice; the other voices keep
  * their interval to it.
  */
+@Serializable
 data class SynthTrack(val recipe: String = "", val pattern: String = "", val gain: Double = 1.0, val pan: Double = 0.0)
+
+/** The `audio` section of the document: the project's own sounds and music, by id. */
+@Serializable
+data class SynthBank(val recipes: List<SynthRecipe> = emptyList(), val music: List<SynthMusic> = emptyList())
 
 /** Guards, not creative limits: each is named in a warning when it is hit. */
 object SynthLimits {

@@ -328,4 +328,16 @@ class ProjectDocTest {
         }
         assertTrue("the text is plain JSON", DocJson.parse(text) is J.Obj)
     }
+
+    @Test
+    fun theAudioSectionRoundTripsAndIsLeftOutWhenEmpty() {
+        val text = """{"audio":{"recipes":[{"id":"chime","voices":[{"note":"C5","adsr":[0.01,0.2,0.5,0.3],"filter":{"hz":900.0}}]}],"music":[{"id":"bed","tracks":[{"recipe":"chime","pattern":"C4 . E4"}]}]}}"""
+        val parsed = ProjectDoc.parse(text, busy(), codec) as DocParse.Ok
+        val bank = parsed.state.project.audio
+        assertEquals("C5", bank.recipes[0].voices[0].note)
+        assertEquals("C4 . E4", bank.music[0].tracks[0].pattern)
+        val again = ProjectDoc.parse(ProjectDoc.text(parsed.state, codec), busy(), codec) as DocParse.Ok
+        assertEquals(bank, again.state.project.audio)
+        assertFalse(ProjectDoc.tree(busy(), codec, lean = true).members.containsKey(Sections.AUDIO))
+    }
 }

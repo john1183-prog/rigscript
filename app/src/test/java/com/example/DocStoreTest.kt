@@ -490,7 +490,7 @@ class DocStoreTest {
         assertTrue(e.reset)
         assertEquals(Origin.LOAD, e.origin)
         assertTrue(e.touches(listOf("anything", "at", "all")))
-        assertEquals(setOf("project", "script", "appearance", "export", "music", "reference", "sfx", "amplitude", "app", "transcript"), e.sections)
+        assertEquals(setOf("project", "script", "appearance", "export", "music", "reference", "sfx", "audio", "amplitude", "app", "transcript"), e.sections)
         assertEquals("the trees were rebuilt", "\"hello\"", DocJson.compact(s.tree("transcript")))
         assertTrue(s.undo() is ApplyResult.Refused)
     }

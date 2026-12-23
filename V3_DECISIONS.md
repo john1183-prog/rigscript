@@ -138,3 +138,7 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - Beyond the note, to limit less: a pitch may be Hz written as a number, a pattern token may be a chord (C4+E4), a recipe without `len` keeps its echo tail, songs may run 600 s.
 - Numbers (sandbox JVM, not a phone): low-pass -27 dB, square alias -44 dB, 16 filtered saw voices 47x real time.
 
+
+## 23 Dec 2026, L4.2a: the audio section
+- `ProjectDef.audio` (default empty, no Room change) is the document section `audio`, saved and patched like every other section.
+- Cues are left out until playback exists, so the `at` format is not fixed early.

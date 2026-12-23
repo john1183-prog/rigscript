@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.engine.audio.SynthBank
 import com.example.engine.doc.DocCodec
 import com.example.engine.doc.DocDecodeException
 import com.example.engine.doc.DocJson
@@ -31,6 +32,7 @@ object KotlinxDocCodec : DocCodec {
             Sections.MUSIC -> json.encodeToString(p.backgroundMusic)
             Sections.REFERENCE -> json.encodeToString(p.referenceOverlay)
             Sections.SFX -> json.encodeToString(p.soundEffects)
+            Sections.AUDIO -> json.encodeToString(p.audio)
             Sections.AMPLITUDE -> json.encodeToString(state.amplitude)
             Sections.APP -> json.encodeToString(state.app)
             else -> throw DocDecodeException("not a typed section: $section")
@@ -88,6 +90,7 @@ object KotlinxDocCodec : DocCodec {
                 Sections.MUSIC -> state.copy(project = p.copy(backgroundMusic = AppJson.storage.decodeFromString<BackgroundMusicSettings>(text)))
                 Sections.REFERENCE -> state.copy(project = p.copy(referenceOverlay = AppJson.storage.decodeFromString<ReferenceOverlay>(text)))
                 Sections.SFX -> state.copy(project = p.copy(soundEffects = AppJson.storage.decodeFromString<List<SoundEffectClip>>(text)))
+                Sections.AUDIO -> state.copy(project = p.copy(audio = AppJson.storage.decodeFromString<SynthBank>(text)))
                 Sections.AMPLITUDE -> state.copy(amplitude = AppJson.storage.decodeFromString<AmplitudeSettings>(text))
                 Sections.APP -> state.copy(app = AppJson.storage.decodeFromString<AppSettings>(text))
                 else -> throw DocDecodeException("not a typed section: $section")

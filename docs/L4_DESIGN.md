@@ -1,6 +1,6 @@
 # L4.0 design note: audio, drawing, media, removing the built-ins
 
-Status: SIGNED OFF by John, 23 Dec 2026 ("Yes to all"). L4.1 and L4.2 are built (`engine/audio/`, the Sounds tab); the rest is not.
+Status: SIGNED OFF by John, 23 Dec 2026 ("Yes to all"). L4.1 and L4.2 are built (`engine/audio/`, the Sounds tab); so is L4.3 (the presets are generated Kotlin, not JSON text); the rest is not.
 
 ## 0. Measured first (L4.0 experiments)
 

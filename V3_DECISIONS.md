@@ -2,6 +2,13 @@
 
 Dated entries: decision, reason, rejected alternatives, evidence. At most 12 lines an entry, newest last. V2 decisions are in git only: `git show v2-final:V2_DECISIONS.md`; the P0 entries written after that tag: `git show pre-v3-diet:V2_DECISIONS.md`. The plan is `docs/V3_BRIEF.md` (its section 3 holds the verified facts the plan stands on).
 
+## 24 Dec 2026: L4.3, the built-in sounds become recipes
+
+- Presets are Kotlin objects made by `synth_presets.py` (voice gains solved by least squares against each WAV; open and close set from the measured envelope), not the JSON text the design note named: typed, no parsing, the same on the local harness.
+- Name order: imported clip, project recipe, preset. A project cannot lose a sound of its own to a preset.
+- The music guard now counts notes (one rendered clip each), not voices: an 18-voice preset could otherwise play one note at a time.
+- Evidence: 12 sounds spectral error 0.21 to 0.64; open and close match in pitch path and level, not in the originals' aliasing. Plot: `python3 tools/acting_proto/synth_presets.py` (originals read from git c817cce). John's ear is the judge (step 85).
+
 ## LOOK CHANGES protocol (I1')
 
 A look change is any change to what a stored project or script draws or sounds like (frames, timing, audio), apart from a feature the script itself switches on. It is allowed only when a work package says so, or an optimization needs it. Never silently, never as a side effect.
@@ -156,3 +163,4 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - The Sounds tab makes `SettingDef` rows per list index (`engine/doc/SoundItems.kt`) and reuses the registry's controls; list buttons are typed bank changes, one undo step each. Ids are not editable there.
 - One item is open at a time, so control count does not grow with the bank.
 
+- L4.3 (24 Dec 2026, a15a4e1): sound only. A script naming one of the 14 ids with no imported clip was silent with a warning; it now plays the preset. Imported clips are unchanged. No golden changed. Before and after plot: `synth_presets.py`.

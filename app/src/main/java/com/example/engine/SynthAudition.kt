@@ -7,6 +7,7 @@ import android.util.Log
 import com.example.engine.audio.SynthBank
 import com.example.engine.audio.SynthCache
 import com.example.engine.audio.SynthLimits
+import com.example.engine.audio.sounds
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -22,7 +23,7 @@ class SynthAudition {
         Thread({
             var track: AudioTrack? = null
             try {
-                val recipes = bank.recipes.associateBy { it.id }
+                val recipes = bank.sounds()
                 val pcm = synchronized(cache) {
                     if (music) bank.music.firstOrNull { it.id == id }?.let { cache.music(it, recipes) }
                     else recipes[id]?.let { cache.get(it) }

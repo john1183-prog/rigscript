@@ -14,14 +14,21 @@ data class SynthPlacement(val timeSec: Float, val id: String, val music: Boolean
  */
 data class SynthPlan(val clipCues: List<SoundEffectCue>, val placements: List<SynthPlacement>, val warnings: List<String>)
 
+/** Every sound a name can reach: the presets, then the project's own recipes, which win over a preset of the same id. */
+fun SynthBank.sounds(): Map<String, SynthRecipe> = LinkedHashMap<String, SynthRecipe>().also { all ->
+    for (r in SynthPresets.ALL) all[r.id] = r
+    for (r in recipes) all[r.id] = r
+}
+
 /**
  * Cues by name (L4.2b), shared by preview and export. A script event's `soundEffect` names an imported clip first,
- * then a recipe. The document's `audio.cues` place recipes and music by seconds or by marker.
+ * then a recipe of the project, then a
+ * preset (L4.3). The document's `audio.cues` place recipes and music by seconds or by marker.
  */
 object SynthCues {
 
     fun plan(cues: List<SoundEffectCue>, clipIds: Set<String>, bank: SynthBank, markers: Map<String, Float>): SynthPlan {
-        val recipes = bank.recipes.associateBy { it.id }
+        val recipes = bank.sounds()
         val music = bank.music.associateBy { it.id }
         val clipCues = ArrayList<SoundEffectCue>()
         val placements = ArrayList<SynthPlacement>()
@@ -67,7 +74,7 @@ object SynthCues {
     fun render(
         placements: List<SynthPlacement>, bank: SynthBank, cache: SynthCache, warnings: MutableList<String>
     ): List<AudioMath.PlacedEffect> {
-        val recipes = bank.recipes.associateBy { it.id }
+        val recipes = bank.sounds()
         val music = bank.music.associateBy { it.id }
         val songs = HashMap<String, SynthPcm?>()
         val out = ArrayList<AudioMath.PlacedEffect>(placements.size)

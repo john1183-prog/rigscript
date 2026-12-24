@@ -14,11 +14,14 @@ class PromptPackTest {
     private val base = "BASE PROMPT"
     private val allOff = PromptPack.Options(includeMarkers = false, includeTranscript = false, includeReminders = false)
 
+    private val builtIn = "\n\nBUILT-IN SOUNDS (valid for soundEffect and audio cues in every project): " +
+        "click, confirm, error, glitch, drop, tick, toggle, bong, switch, pluck, question, select, open, close"
+
     @Test
     fun withEveryOptionOffItIsTheOldPromptButtonText() {
-        assertEquals(base + "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: none yet \u2014 use the soundEffect field only for a recipe you define yourself.",
+        assertEquals(base + builtIn + "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: nothing beyond the built-in sounds and recipes you define yourself.",
             PromptPack.build(base, emptyList(), emptyList(), emptyList(), allOff))
-        assertEquals(base + "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (valid for soundEffect, as are recipes you define yourself): ding, whoosh",
+        assertEquals(base + builtIn + "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (valid for soundEffect, as are built-in sounds and recipes you define yourself): ding, whoosh",
             PromptPack.build(base, listOf("ding", "whoosh"), emptyList(), emptyList(), allOff))
     }
 

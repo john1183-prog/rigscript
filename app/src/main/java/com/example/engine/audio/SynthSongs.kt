@@ -60,12 +60,12 @@ object SynthSongs {
             }
             if (clip == null) continue
             while (ringing.isNotEmpty() && ringing.peek()!! <= hit.start) ringing.poll()
-            val voices = recipe.voices.size.coerceIn(1, SynthLimits.MAX_VOICES_AT_ONCE)
-            if (ringing.size + voices > SynthLimits.MAX_VOICES_AT_ONCE) {
-                warnings.add("$name: more than ${SynthLimits.MAX_VOICES_AT_ONCE} voices at once, some notes are silent")
+            // A note is one rendered clip to mix, however many voices its sound has: the guard counts notes.
+            if (ringing.size >= SynthLimits.MAX_VOICES_AT_ONCE) {
+                warnings.add("$name: more than ${SynthLimits.MAX_VOICES_AT_ONCE} notes at once, some are silent")
                 continue
             }
-            repeat(voices) { ringing.add(hit.start + clip.size / 2) }
+            ringing.add(hit.start + clip.size / 2)
             val gain = if (track.gain.isNaN()) 0.0 else track.gain.coerceIn(0.0, 8.0)
             val pan = if (track.pan.isNaN()) 0.0 else track.pan.coerceIn(-1.0, 1.0)
             val left = gain * minOf(1.0, 1.0 - pan)

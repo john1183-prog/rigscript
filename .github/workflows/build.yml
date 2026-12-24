@@ -21,6 +21,11 @@ jobs:
         run: |
           set -o pipefail
           gradle testDebugUnitTest assembleDebug 2>&1 | tee build.log
+      - name: No audio files in the APK (I16, G12)
+        shell: bash
+        run: |
+          unzip -l app/build/outputs/apk/debug/app-debug.apk > apk_files.txt
+          if grep -Ei '\.(wav|mp3|ogg|m4a|aac|flac|opus|mid)$' apk_files.txt; then echo "the APK bundles audio"; exit 1; fi
       - name: Publish CI report
         if: always()
         shell: bash

@@ -1,7 +1,7 @@
 package com.example
 
 import com.example.data.AnimScript
-import com.example.data.BuiltInSoundEffects
+import com.example.engine.audio.SynthPresets
 import com.example.engine.BakedKeyframe
 import com.example.engine.PlaybackEngine
 import com.example.engine.ScriptValidator
@@ -35,7 +35,7 @@ object GoldenSnapshot {
     private const val MAX_OVERLAY_LINES = 14
     private const val CHUNK_CHARS = 20000
 
-    private val libraryIds: Set<String> = BuiltInSoundEffects.ALL.map { it.id }.toSet() + "custom_boom"
+    private val libraryIds: Set<String> = SynthPresets.IDS.toSet() + "custom_boom"
 
     fun num(v: Float): String = num(v.toDouble())
 

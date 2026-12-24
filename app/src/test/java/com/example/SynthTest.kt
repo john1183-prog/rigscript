@@ -1,5 +1,10 @@
 package com.example
 
+import com.example.engine.SoundEffectCue
+import com.example.engine.audio.sounds
+import com.example.engine.audio.SynthCues
+import com.example.engine.audio.SynthBank
+import com.example.engine.audio.SynthPresets
 import com.example.engine.AudioMath
 import com.example.engine.audio.SynthCache
 import com.example.engine.audio.SynthDelay
@@ -211,4 +216,29 @@ class SynthTest {
     }
 
     private companion object { const val PINNED_CRC = 2428156233L }
+
+    @Test
+    fun everyPresetRendersCleanlyAndAProjectRecipeWinsOverIt() {
+        assertEquals(SynthPresets.IDS, SynthPresets.ALL.map { it.id })
+        for (r in SynthPresets.ALL) {
+            val pcm = SynthRender.render(r)
+            assertTrue("${r.id}: ${pcm.warnings}", pcm.warnings.isEmpty())
+            val peak = pcm.samples.maxOf { kotlin.math.abs(it.toInt()) }
+            assertTrue("${r.id} peak $peak", peak in 9000..32000)
+            assertTrue("${r.id} length", pcm.samples.size in 1000..(44100 * 2))
+        }
+        val mine = SynthRecipe("click", voices = listOf(SynthVoice(dur = 0.2)))
+        assertTrue(SynthBank(listOf(mine)).sounds()["click"] === mine)
+        assertEquals(14, SynthBank(listOf(mine)).sounds().size)
+        val cue = SoundEffectCue(1f, "bong", 1f)
+        assertEquals(1, SynthCues.plan(listOf(cue), emptySet(), SynthBank(), emptyMap()).placements.size)
+        assertEquals("an imported clip wins", listOf(cue), SynthCues.plan(listOf(cue), setOf("bong"), SynthBank(), emptyMap()).clipCues)
+    }
+
+    @Test
+    fun aManyVoicedInstrumentStillPlaysChords() {
+        val song = SynthMusic("m", bpm = 120.0, bars = 1, tracks = listOf(SynthTrack("pluck", "A4+C5+E5 .")))
+        val r = SynthSongs.render(song, SynthBank().sounds())
+        assertTrue(r.warnings.toString(), r.warnings.isEmpty())
+    }
 }

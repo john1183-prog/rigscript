@@ -12,6 +12,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.engine.audio.SynthBank
 import com.example.engine.audio.SynthMusic
+import com.example.engine.audio.SynthPresets
+import com.example.engine.audio.sounds
 import com.example.engine.audio.SynthRecipe
 import com.example.engine.doc.SettingDef
 import com.example.engine.doc.SoundItems
@@ -39,13 +41,23 @@ fun SoundsPanel(vm: MainViewModel, bank: SynthBank, playheadSec: () -> Float, mo
                 onAt = { vm.editAudio { SoundItems.addCue(it, r.id, false, playheadSec()) } }
             ) { RecipeRows(vm, i, r) }
         }
+        item {
+            ItemCard(title = "Built-in sounds", open = open == "presets", onToggle = { flip("presets") }) {
+                for (id in SynthPresets.IDS) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(id, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TextButton(onClick = { vm.audition(id, false) }) { Text("Play") }
+                    TextButton(onClick = { vm.editAudio { SoundItems.addCue(it, id, false, playheadSec()) } }) { Text("At playhead") }
+                    TextButton(enabled = bank.recipes.none { it.id == id }, onClick = { vm.editAudio { SoundItems.copyPreset(it, id) } }) { Text("Edit") }
+                }
+            }
+        }
         item { Header("Music", "Add music") { vm.editAudio(SoundItems::addMusic) } }
         itemsIndexed(bank.music) { i, m ->
             ItemCard(
                 title = m.id.ifBlank { "(no id)" }, open = open == "m$i", onToggle = { flip("m$i") },
                 onPlay = { vm.audition(m.id, true) },
                 onAt = { vm.editAudio { SoundItems.addCue(it, m.id, true, playheadSec()) } }
-            ) { MusicRows(vm, i, m, bank.recipes.map { it.id }) }
+            ) { MusicRows(vm, i, m, bank.sounds().keys.toList()) }
         }
         item {
             Text("Cues (when they play)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

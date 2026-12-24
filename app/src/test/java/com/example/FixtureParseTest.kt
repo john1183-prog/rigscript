@@ -1,7 +1,7 @@
 package com.example
 
 import com.example.data.AnimScript
-import com.example.data.BuiltInSoundEffects
+import com.example.engine.audio.SynthPresets
 import com.example.data.OverlayLayer
 import com.example.data.ScriptEvent
 import com.example.engine.Expression
@@ -21,7 +21,7 @@ import org.junit.Test
 class FixtureParseTest {
 
     /** Ids a real project library would hold for these fixtures: the built-ins plus one custom clip. */
-    private val libraryIds: Set<String> = BuiltInSoundEffects.ALL.map { it.id }.toSet() + "custom_boom"
+    private val libraryIds: Set<String> = SynthPresets.IDS.toSet() + "custom_boom"
 
     private fun warnings(name: String): List<String> =
         ScriptValidator.validate(Fixtures.script(name), libraryIds)

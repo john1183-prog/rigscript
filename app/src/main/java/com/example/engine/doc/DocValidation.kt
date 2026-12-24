@@ -4,6 +4,7 @@ import com.example.engine.Finding
 import com.example.engine.ScriptValidator
 import com.example.engine.Severity
 import com.example.engine.audio.SynthCues
+import com.example.engine.audio.sounds
 import com.example.engine.ValidationReport
 
 /**
@@ -16,7 +17,7 @@ object DocValidation {
         val p = state.project
         val clips = p.soundEffects.map { it.id }.toSet()
         val report = ScriptValidator.report(
-            p.script, clips + p.audio.recipes.map { it.id },
+            p.script, clips + p.audio.sounds().keys,
             p.audioFilePath != null, p.backgroundMusic.musicFilePath != null, p.transcript
         )
         val cueWarnings = SynthCues.plan(emptyList(), clips, p.audio, p.script.markers).warnings

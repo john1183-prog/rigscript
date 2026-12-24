@@ -14,7 +14,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -577,8 +576,6 @@ fun EditorScreen(
                     onRemoveSoundEffect = { vm.removeSoundEffect(it) },
                     onSoundEffectVolume = { id, v -> vm.updateSoundEffectVolume(id, v) },
                     onRenameSoundEffect = { oldId, newId -> vm.renameSoundEffect(oldId, newId) },
-                    onPickBuiltInSoundEffect = { vm.importBuiltInSoundEffect(context, it) },
-                    onAddAllBuiltInSoundEffects = { vm.addAllBuiltInSoundEffects(context) },
                     onSavePreset      = { vm.saveCurrentAppearanceAsPreset(it) },
                     onApplyPreset     = { vm.applyAppearancePreset(it) },
                     onDeletePreset    = { vm.deleteAppearancePreset(it) },
@@ -839,8 +836,6 @@ private fun AppearancePanel(
     onRemoveSoundEffect: (String) -> Unit,
     onSoundEffectVolume: (String, Float) -> Unit,
     onRenameSoundEffect: (String, String) -> Unit,
-    onPickBuiltInSoundEffect: (com.example.data.BuiltInSoundEffect) -> Unit,
-    onAddAllBuiltInSoundEffects: () -> Unit,
     onSavePreset: (String) -> Unit,
     onApplyPreset: (com.example.data.AppearancePreset) -> Unit,
     onDeletePreset: (String) -> Unit,
@@ -901,8 +896,6 @@ private fun AppearancePanel(
                     onRemoveSoundEffect = onRemoveSoundEffect,
                     onSoundEffectVolume = onSoundEffectVolume,
                     onRenameSoundEffect = onRenameSoundEffect,
-                    onPickBuiltInSoundEffect = onPickBuiltInSoundEffect,
-                    onAddAllBuiltInSoundEffects = onAddAllBuiltInSoundEffects
                 )
             }
         }
@@ -1078,8 +1071,6 @@ private fun AudioCategoryContent(
     onRemoveSoundEffect: (String) -> Unit,
     onSoundEffectVolume: (String, Float) -> Unit,
     onRenameSoundEffect: (String, String) -> Unit,
-    onPickBuiltInSoundEffect: (com.example.data.BuiltInSoundEffect) -> Unit,
-    onAddAllBuiltInSoundEffects: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -1109,7 +1100,7 @@ private fun AudioCategoryContent(
 
         Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
         Text("Sound Effects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text("Import clips here, then trigger them by id from the script (soundEffect field on an event).",
+        Text("Import clips here, then trigger them by id from the script (soundEffect field on an event). Built-in sounds need no import: see the Sounds tab.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
 
@@ -1139,23 +1130,6 @@ private fun AudioCategoryContent(
             Text("Add sound effect", fontSize = 12.sp)
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Or add from the bundled starter library (CC0):",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                modifier = Modifier.weight(1f))
-            TextButton(onClick = onAddAllBuiltInSoundEffects, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text("Add all", fontSize = 12.sp)
-            }
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(com.example.data.BuiltInSoundEffects.ALL) { builtIn ->
-                AssistChip(
-                    onClick = { onPickBuiltInSoundEffect(builtIn) },
-                    label = { Text(builtIn.label, fontSize = 12.sp) }
-                )
-            }
-        }
     }
 }
 

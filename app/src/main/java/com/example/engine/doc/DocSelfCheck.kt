@@ -3,6 +3,7 @@ package com.example.engine.doc
 import com.example.engine.audio.SynthDelay
 import com.example.engine.audio.SynthFilter
 import com.example.engine.audio.SynthLfo
+import com.example.engine.audio.SynthPresets
 import com.example.engine.audio.SynthRecipe
 import com.example.engine.audio.SynthRender
 import com.example.engine.audio.SynthVoice
@@ -85,6 +86,12 @@ object DocSelfCheck {
             for (s in SynthRender.render(recipe).samples) { crc.update(s.toInt() and 0xFF); crc.update((s.toInt() shr 8) and 0xFF) }
             if (crc.value != SYNTH_CRC) println("CAPTURE|selfcheck:crc|${crc.value}")
             crc.value == SYNTH_CRC
+        }
+        check("every built-in sound renders on this device without a warning") {
+            SynthPresets.ALL.size == 14 && SynthPresets.ALL.all { recipe ->
+                val pcm = SynthRender.render(recipe)
+                pcm.warnings.isEmpty() && pcm.samples.any { it.toInt() > 3000 }
+            }
         }
         check("an audio cue reads back as written") {
             val tree = DocJson.parse("{\"cues\":[{\"recipe\":\"a\",\"at\":2.5},{\"music\":\"b\",\"at\":\"@intro\"}]}")

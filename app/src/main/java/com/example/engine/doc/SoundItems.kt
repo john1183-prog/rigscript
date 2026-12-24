@@ -1,6 +1,8 @@
 package com.example.engine.doc
 
 import com.example.engine.audio.SynthBank
+import com.example.engine.audio.SynthPresets
+import com.example.engine.audio.sounds
 import com.example.engine.audio.SynthCue
 import com.example.engine.audio.SynthDelay
 import com.example.engine.audio.SynthFilter
@@ -103,7 +105,7 @@ object SoundItems {
     fun cue(i: Int, bank: SynthBank): List<SettingDef> = Rows("audio/cues/$i", "Cue", { it.cues.getOrNull(i) }, SynthCue()).apply {
         val c = bank.cues.getOrNull(i) ?: SynthCue()
         if (c.recipe.isBlank()) choice("music", "Music", bank.music.map { it.id }) { it.music }
-        else choice("recipe", "Sound", bank.recipes.map { it.id }) { it.recipe }
+        else choice("recipe", "Sound", bank.sounds().keys.toList()) { it.recipe }
         text("at", "Plays at", "Seconds, or a marker like @intro") { it.at.ref ?: it.at.sec.toString().removeSuffix(".0") }
         num("gain", "Level", 0.0, 1.0, 0.01) { it.gain }
     }.out
@@ -123,6 +125,12 @@ object SoundItems {
 
     fun copyRecipe(b: SynthBank, i: Int) =
         b.recipes.getOrNull(i)?.let { b.copy(recipes = b.recipes + it.copy(id = freshId(b, it.id.ifBlank { "sound" }))) } ?: b
+
+    /** A preset copied into the project keeps its name, so the copy is what that name plays from then on. */
+    fun copyPreset(b: SynthBank, id: String): SynthBank {
+        val preset = SynthPresets.ALL.firstOrNull { it.id == id }
+        return if (preset == null || b.recipes.any { it.id == id }) b else b.copy(recipes = b.recipes + preset)
+    }
 
     fun removeRecipe(b: SynthBank, i: Int) = b.copy(recipes = b.recipes.without(i))
 
@@ -152,7 +160,7 @@ object SoundItems {
         music.getOrNull(i)?.let { m -> copy(music = music.toMutableList().also { it[i] = change(m) }) } ?: this
 
     fun addTrack(b: SynthBank, i: Int) =
-        b.withMusic(i) { it.copy(tracks = it.tracks + SynthTrack(b.recipes.firstOrNull()?.id ?: "", "C3 . . . G3 . . .")) }
+        b.withMusic(i) { it.copy(tracks = it.tracks + SynthTrack(b.recipes.firstOrNull()?.id ?: "pluck", "C3 . . . G3 . . .")) }
 
     fun removeTrack(b: SynthBank, i: Int, j: Int) = b.withMusic(i) { it.copy(tracks = it.tracks.without(j)) }
 

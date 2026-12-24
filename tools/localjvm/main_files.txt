@@ -3,7 +3,6 @@ data/OverlayLayer.kt
 data/AmplitudeSettings.kt
 data/BoneDef.kt
 data/PoseDef.kt
-data/BuiltInSoundEffect.kt
 engine/PlaybackEngine.kt
 engine/TimelineCompiler.kt
 engine/OverlayResolver.kt
@@ -93,6 +92,7 @@ engine/ChunkedText.kt
 engine/doc/TextPager.kt
 engine/TimelineBars.kt
 engine/audio/SynthModel.kt
+engine/audio/SynthPresets.kt
 engine/audio/SynthCues.kt
 engine/audio/SynthRender.kt
 engine/audio/SynthSongs.kt

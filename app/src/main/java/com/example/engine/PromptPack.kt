@@ -1,5 +1,7 @@
 package com.example.engine
 
+import com.example.engine.audio.SynthPresets
+
 /**
  * The prompt pack (WP4.2): everything the AI that writes the script should be given, as one clipboard text. Pure code: the view
  * model reads the assets, the envelope and the project and hands the pieces here.
@@ -30,9 +32,10 @@ object PromptPack {
      */
     fun sfxSection(ids: List<String>, recipeIds: List<String> = emptyList(), musicIds: List<String> = emptyList()): String {
         val all = (ids + recipeIds).filter { it.isNotBlank() }.distinct()
-        val library =
-            if (all.isEmpty()) "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: none yet \u2014 use the soundEffect field only for a recipe you define yourself."
-            else "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (valid for soundEffect, as are recipes you define yourself): " + all.joinToString()
+        val builtIn = "\n\nBUILT-IN SOUNDS (valid for soundEffect and audio cues in every project): " + SynthPresets.IDS.joinToString()
+        val library = builtIn +
+            if (all.isEmpty()) "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: nothing beyond the built-in sounds and recipes you define yourself."
+            else "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (valid for soundEffect, as are built-in sounds and recipes you define yourself): " + all.joinToString()
         val songs = musicIds.filter { it.isNotBlank() }.distinct()
         return if (songs.isEmpty()) library else library + "\nMUSIC this project already has (for audio cues): " + songs.joinToString()
     }
@@ -75,7 +78,7 @@ object PromptPack {
             "editor and the settings into the Live tab). To change an existing project reply with one patch. No comments and no other text"
         val sounds = "; sounds you define yourself go in the audio merge object, in its own code block after the script"
         return "\n\nOUTPUT RULES: $shape$sounds; use only the fields, ids and values defined above; times are seconds from the start of the " +
-            "audio and events stay in time order; use only the sound effect ids listed for this project or recipes you define."
+            "audio and events stay in time order; use only built-in sounds, ids listed for this project or recipes you define."
     }
 
     fun build(

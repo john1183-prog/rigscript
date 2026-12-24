@@ -24,10 +24,18 @@ object PromptPack {
         val appControl: Boolean = false
     )
 
-    /** Leading blank line included: this is appended to the base prompt exactly as the old button did. */
-    fun sfxSection(ids: List<String>): String =
-        if (ids.isEmpty()) "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: none imported yet \u2014 do not use the soundEffect field."
-        else "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (only these ids are valid for soundEffect): " + ids.joinToString()
+    /**
+     * The sounds `soundEffect` may name: imported clips and the project's own recipes (L4.2c). Leading blank line
+     * included: this is appended to the base prompt.
+     */
+    fun sfxSection(ids: List<String>, recipeIds: List<String> = emptyList(), musicIds: List<String> = emptyList()): String {
+        val all = (ids + recipeIds).filter { it.isNotBlank() }.distinct()
+        val library =
+            if (all.isEmpty()) "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: none yet \u2014 use the soundEffect field only for a recipe you define yourself."
+            else "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (valid for soundEffect, as are recipes you define yourself): " + all.joinToString()
+        val songs = musicIds.filter { it.isNotBlank() }.distinct()
+        return if (songs.isEmpty()) library else library + "\nMUSIC this project already has (for audio cues): " + songs.joinToString()
+    }
 
     /** The strongest [MAX_SUGGESTED_MARKERS] onsets in time order, named b1, b2, ... */
     fun markerSuggestions(onsets: List<Onset>): List<Pair<String, Float>> =
@@ -65,8 +73,9 @@ object PromptPack {
         else "for a new video reply with the script JSON object; if you also set app settings, add ONE separate merge object after it, " +
             "such as {\"appearance\":{\"characterScale\":0.8}}, each of the two in its own code block (the script goes into the script " +
             "editor and the settings into the Live tab). To change an existing project reply with one patch. No comments and no other text"
-        return "\n\nOUTPUT RULES: $shape; use only the fields, ids and values defined above; times are seconds from the start of the " +
-            "audio and events stay in time order; use only the sound effect ids listed for this project."
+        val sounds = "; sounds you define yourself go in the audio merge object, in its own code block after the script"
+        return "\n\nOUTPUT RULES: $shape$sounds; use only the fields, ids and values defined above; times are seconds from the start of the " +
+            "audio and events stay in time order; use only the sound effect ids listed for this project or recipes you define."
     }
 
     fun build(
@@ -75,11 +84,13 @@ object PromptPack {
         onsets: List<Onset>,
         cues: List<Transcript.Cue>,
         options: Options = Options(),
-        settingsSheet: String = ""
+        settingsSheet: String = "",
+        recipeIds: List<String> = emptyList(),
+        musicIds: List<String> = emptyList()
     ): String {
         val sb = StringBuilder(basePrompt)
         options.dialect?.let { sb.append("\n\n").append(it.text.trim()) }
-        sb.append(sfxSection(sfxIds))
+        sb.append(sfxSection(sfxIds, recipeIds, musicIds))
         if (options.includeMarkers) sb.append(markersSection(onsets))
         if (options.includeTranscript) sb.append(transcriptSection(cues))
         val control = options.appControl && settingsSheet.isNotBlank()

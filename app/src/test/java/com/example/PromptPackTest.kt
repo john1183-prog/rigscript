@@ -16,9 +16,9 @@ class PromptPackTest {
 
     @Test
     fun withEveryOptionOffItIsTheOldPromptButtonText() {
-        assertEquals(base + "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: none imported yet \u2014 do not use the soundEffect field.",
+        assertEquals(base + "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: none yet \u2014 use the soundEffect field only for a recipe you define yourself.",
             PromptPack.build(base, emptyList(), emptyList(), emptyList(), allOff))
-        assertEquals(base + "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (only these ids are valid for soundEffect): ding, whoosh",
+        assertEquals(base + "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (valid for soundEffect, as are recipes you define yourself): ding, whoosh",
             PromptPack.build(base, listOf("ding", "whoosh"), emptyList(), emptyList(), allOff))
     }
 
@@ -74,6 +74,12 @@ class PromptPackTest {
             val report = ScriptValidator.report(script, emptySet())
             assertTrue("${f.name}: ${report.warnings.map { it.rule + ": " + it.message }}", report.warnings.isEmpty())
         }
+    }
+
+    @Test
+    fun theLibraryListsClipsAndRecipesOnceAndNamesTheMusic() {
+        val t = PromptPack.build("base", listOf("ding"), emptyList(), emptyList(), recipeIds = listOf("chime", "ding"), musicIds = listOf("bed"))
+        assertTrue(t, t.contains("yourself): ding, chime\nMUSIC this project already has (for audio cues): bed"))
     }
 
     @Test

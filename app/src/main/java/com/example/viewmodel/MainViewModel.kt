@@ -874,15 +874,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             context.assets.open("prompt/system_prompt.txt").bufferedReader().readText()
         }.getOrElse { "" }
 
-        val soundEffects = _activeProject.value?.soundEffects ?: emptyList()
-        val sfxSection = if (soundEffects.isEmpty()) {
-            "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY: none imported yet — do not use the soundEffect field."
-        } else {
-            "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (only these ids are valid for soundEffect): " +
-                soundEffects.joinToString { it.id }
-        }
-
-        basePrompt + sfxSection
+        val project = _activeProject.value
+        basePrompt + com.example.engine.PromptPack.sfxSection(
+            project?.soundEffects?.map { it.id } ?: emptyList(),
+            project?.audio?.recipes?.map { it.id } ?: emptyList(),
+            project?.audio?.music?.map { it.id } ?: emptyList()
+        )
     }
 
     /** WP4.3: the bundled dialect snippets (the .txt files in assets/prompt/dialects), sorted by file name; empty when the folder is missing. */
@@ -922,7 +919,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             onsets,
             cues,
             com.example.engine.PromptPack.Options(dialect = dialect, includeMarkers = includeMarkers, includeTranscript = includeTranscript, appControl = appControl),
-            if (appControl) runCatching { context.assets.open("prompt/settings_sheet.txt").bufferedReader().use { it.readText() } }.getOrElse { "" } else ""
+            if (appControl) runCatching { context.assets.open("prompt/settings_sheet.txt").bufferedReader().use { it.readText() } }.getOrElse { "" } else "",
+            project?.audio?.recipes?.map { it.id } ?: emptyList(),
+            project?.audio?.music?.map { it.id } ?: emptyList()
         )
     }
 

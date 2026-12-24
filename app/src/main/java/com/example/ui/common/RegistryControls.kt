@@ -42,7 +42,7 @@ fun RegistrySection(vm: MainViewModel, group: String) {
 }
 
 @Composable
-private fun RegistryControl(vm: MainViewModel, def: SettingDef) {
+fun RegistryControl(vm: MainViewModel, def: SettingDef) {
     val flow = remember(def) { vm.settingFlow(def) }
     val value by flow.collectAsStateWithLifecycle(initialValue = vm.settingNow(def))
     when {

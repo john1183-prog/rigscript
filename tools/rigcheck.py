@@ -1061,6 +1061,7 @@ STEPS = [
     ("81", "MANUAL", "App control prompt: the AI's script and settings objects paste where the prompt says; the Script view refuses a settings object", "your eyes"),
     ("82", "MANUAL", "A 10,000-layer project imports, reopens after a restart, is edited part by part and plays", "your eyes"),
     ("83", "MANUAL", "synthesized cues play in the preview and both exports; the self-test renders the reference samples", "listen to the preview and both exports"),
+    ("84", "MANUAL", "The Sounds tab makes, edits, auditions and places sounds; the Pack prompt gets an AI to write its own", "listen and look"),
 ]
 
 

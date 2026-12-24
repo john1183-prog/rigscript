@@ -93,6 +93,12 @@ object DocSelfCheck {
                 DocJson.equal(tree, codec.encode(s.state, Sections.AUDIO, true))
         }
 
+        check("the Sounds tab makes a piece of music and one of its rows edits it") {
+            val s = DocStore(base, codec)
+            val made = s.update { it.copy(project = it.project.copy(audio = SoundItems.addMusic(it.project.audio))) }
+            made is ApplyResult.Applied && s.set("/audio/music/0/bpm", J.num(120f)) is ApplyResult.Applied &&
+                s.state.project.audio.music[0].bpm == 120.0 && s.undoDepth == 2
+        }
         check("the full document text reads back as no change") {
             DocStore(base, codec).applyText(ProjectDoc.text(base, codec, lean = false)) is ApplyResult.Unchanged
         }

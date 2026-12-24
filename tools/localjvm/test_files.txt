@@ -84,3 +84,4 @@ TimelineBarsTest.kt
 RepairPromptSizeTest.kt
 SynthTest.kt
 SynthCuesTest.kt
+SoundItemsTest.kt

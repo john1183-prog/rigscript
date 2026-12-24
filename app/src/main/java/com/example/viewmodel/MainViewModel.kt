@@ -1134,6 +1134,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         scheduleSave()
     }
 
+    // ── Synthesized sounds (V3, L4.2c) ────────────────────────────────────────
+
+    private val auditioner = com.example.engine.SynthAudition()
+
+    /** One button of the Sounds tab: one change of the `audio` section, one undo step. */
+    fun editAudio(transform: (com.example.engine.audio.SynthBank) -> com.example.engine.audio.SynthBank) {
+        updateActive { it.copy(audio = transform(it.audio)) }
+    }
+
+    fun audition(id: String, music: Boolean) {
+        val bank = _activeProject.value?.audio ?: return
+        auditioner.play(bank, id, music)
+    }
+
+    fun stopAudition() = auditioner.stop()
+
     // ── Sound effect library (V2) ─────────────────────────────────────────────
     // A growable per-project list, unlike the single-slot reference overlay/
     // background music above — see SoundEffectClip's doc comment for why

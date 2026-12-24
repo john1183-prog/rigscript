@@ -96,3 +96,4 @@ engine/audio/SynthModel.kt
 engine/audio/SynthCues.kt
 engine/audio/SynthRender.kt
 engine/audio/SynthSongs.kt
+engine/doc/SoundItems.kt

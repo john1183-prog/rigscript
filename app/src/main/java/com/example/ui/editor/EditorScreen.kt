@@ -531,7 +531,7 @@ fun EditorScreen(
                 containerColor   = MaterialTheme.colorScheme.surface,
                 contentColor     = MaterialTheme.colorScheme.primary
             ) {
-                listOf("Script", "Appearance", "Export", "Live").forEachIndexed { index, label ->
+                listOf("Script", "Appearance", "Export", "Live", "Sounds").forEachIndexed { index, label ->
                     Tab(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
@@ -600,12 +600,14 @@ fun EditorScreen(
                     modifier     = Modifier.fillMaxSize()
                 )
                 LIVE_TAB -> LiveConsole(vm, Modifier.fillMaxSize())
+                SOUNDS_TAB -> SoundsPanel(vm, project?.audio ?: com.example.engine.audio.SynthBank(), { scrubberPos }, Modifier.fillMaxSize())
             }
         }
     }
 }
 
 private const val LIVE_TAB = 3
+private const val SOUNDS_TAB = 4
 
 // ── Audio bar ─────────────────────────────────────────────────────────────────
 

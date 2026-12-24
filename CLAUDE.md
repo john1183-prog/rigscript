@@ -7,7 +7,7 @@ Read in this order (about 20k tokens; do not read old history):
 2. `IMPLEMENTATION_LOG.md` — "RESUME HERE": how to start, STATE, NEXT, OPEN QUESTIONS, FIELD NOTES, the next-session message. Verify it against `git log`, `git tag` and CI before trusting it.
 3. `python3 tools/brief.py core` (constraints, the V2 rules that still bind, process) and `python3 tools/brief.py L<phase>` for the phase you are doing (`list` shows every section).
 Shortcut: `sh tools/orient.sh` prints items 1 to 3 and the handoff check in one call; put `TOKEN` in the environment to include the CI result of HEAD.
-L4 design (awaiting sign-off): `docs/L4_DESIGN.md`. Decisions: `V3_DECISIONS.md` (dated entries; holds the LOOK CHANGES protocol and the P0 summary). Device-only checks: `TEST_CHECKLIST.md`, section 9 (V3 steps from 73). Phone checks of exports: `python3 tools/rigcheck.py` (`selftest` first).
+L4 design (signed off): `docs/L4_DESIGN.md`. Decisions: `V3_DECISIONS.md` (dated entries; holds the LOOK CHANGES protocol and the P0 summary). Device-only checks: `TEST_CHECKLIST.md`, section 9 (V3 steps from 73). Phone checks of exports: `python3 tools/rigcheck.py` (`selftest` first).
 Shipping: `TOKEN=... tools/ci/push_and_wait.sh` (leak gate, fast-forward push, waits for CI). CI scripts live in `tools/ci/`; the release-like build is checked by `ci_poll.py <sha> 300 --check "Staging build"`.
 
 Old history: the V2 documents left the working tree in L0.0 and live only in git. A comment or document that cites `V2_DECISIONS.md`, `docs/CAMPAIGN_BRIEF.md`, `docs/archive/`, `HANDOFF_NEW_SESSION.md` or `RELEASE_NOTES_V2.md` means `git show v2-final:<path>` (grep it, never read it whole). The P0 entries written after that tag: `git show pre-v3-diet:V2_DECISIONS.md`.

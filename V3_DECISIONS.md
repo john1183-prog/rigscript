@@ -148,3 +148,11 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - A `soundEffect` name is an imported clip first, then a recipe. Gain is clamped 0..1 like clip volume, so preview and export agree.
 - One pure planner (`SynthCues`). Export gives the rendered samples to the existing mixer; preview streams the same samples through `AudioMath.mixChunk`, so a scrub into a long sound plays from there. Rejected: WAV files through SoundPool (cuts long sounds, no seek).
 - The self-test renders one recipe against a checksum pinned from the JVM, and reads a cue back. Its document group is 109 checks (it was 107; the documented 108 was wrong).
+
+## 24 Dec 2026: L4.2c, the prompt and the Sounds tab
+
+- Sounds travel as their own merge object for the Live tab, not inside the script: the script editor keeps taking a script only. Rejected: a whole-document paste (it resets the sections it leaves out).
+- The prompt's example object is applied, planned and rendered by `PromptSchemaTest`, so it cannot drift from the code.
+- The Sounds tab makes `SettingDef` rows per list index (`engine/doc/SoundItems.kt`) and reuses the registry's controls; list buttons are typed bank changes, one undo step each. Ids are not editable there.
+- One item is open at a time, so control count does not grow with the bank.
+

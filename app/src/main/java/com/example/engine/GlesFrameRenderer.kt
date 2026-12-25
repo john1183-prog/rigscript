@@ -239,6 +239,8 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
     private val glowFbosBySize = LinkedHashMap<Long, GlowFbos>()
 
     private companion object {
+        /** Imported pictures held as textures at once (four of the largest size). */
+        const val MEDIA_TEXTURE_BYTES = 64L * 1024 * 1024
         // Matches VideoExporter's own TAG convention — separate constant
         // (not shared/imported) since these are logically distinct log
         // sources even though this file's failures are usually surfaced
@@ -593,6 +595,11 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
                 overlayTextTextureCache.clear()
             }
             if (refImageTexId != 0) { GLES20.glDeleteTextures(1, intArrayOf(refImageTexId), 0); refImageTexId = 0; refImageBitmapRef = null }
+            if (mediaTextures.isNotEmpty()) {
+                GLES20.glDeleteTextures(mediaTextures.size, mediaTextures.values.toIntArray(), 0)
+                mediaTextures.clear()
+                mediaTextureBytes = 0L
+            }
             if (refTextTextureCache.isNotEmpty()) {
                 GLES20.glDeleteTextures(refTextTextureCache.size, refTextTextureCache.values.map { it.texId }.toIntArray(), 0)
                 refTextTextureCache.clear()
@@ -1335,7 +1342,48 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
                 drawOverlayCommands(overlay.commands, w, h, colorOverride = null)
             }
             is GlesFigureFrame.OverlayDraw.Text -> drawOverlayTextDraw(item.draw, canvasW, canvasH, w, h)
+            is GlesFigureFrame.OverlayDraw.Media -> drawOverlayMediaDraw(item.draw, w, h)
         }
+    }
+
+    /** An imported picture as a textured quad: the four corners of its box through the layer's transform (L4.4). */
+    private fun drawOverlayMediaDraw(draw: GlesFigureFrame.OverlayMediaDraw, w: Float, h: Float) {
+        val r = draw.rect
+        fun corner(x: Float, y: Float) = RigRenderer.localToWorld(x, y, draw.originX, draw.originY, draw.rotationDeg, draw.scale)
+        val (x0, y0) = corner(-r.halfW, -r.halfH)
+        val (x1, y1) = corner(r.halfW, -r.halfH)
+        val (x2, y2) = corner(r.halfW, r.halfH)
+        val (x3, y3) = corner(-r.halfW, r.halfH)
+        drawTexturedQuad(
+            ensureMediaTexture(draw.bitmap), x0, y0, x1, y1, x2, y2, x3, y3, draw.alpha, w, h,
+            r.u0, r.v0, r.u1, r.v0, r.u1, r.v1, r.u0, r.v1
+        )
+    }
+
+    /** Textures of imported pictures, uploaded once per bitmap, least recently used dropped past the budget. */
+    private val mediaTextures = LinkedHashMap<Bitmap, Int>(16, 0.75f, true)
+    private var mediaTextureBytes = 0L
+
+    private fun ensureMediaTexture(bitmap: Bitmap): Int {
+        mediaTextures[bitmap]?.let { return it }
+        val oldest = mediaTextures.entries.iterator()
+        while (mediaTextureBytes + bitmap.allocationByteCount > MEDIA_TEXTURE_BYTES && oldest.hasNext()) {
+            val e = oldest.next()
+            GLES20.glDeleteTextures(1, intArrayOf(e.value), 0)
+            mediaTextureBytes -= e.key.allocationByteCount
+            oldest.remove()
+        }
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0])
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+        mediaTextures[bitmap] = ids[0]
+        mediaTextureBytes += bitmap.allocationByteCount
+        return ids[0]
     }
 
     /**

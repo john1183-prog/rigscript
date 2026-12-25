@@ -438,7 +438,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ── The store's listener (the one place the flows are written) ────────────
 
     private val projectSections = Sections.ALL - setOf(Sections.AMPLITUDE, Sections.APP)
-    private val validatedSections = setOf(Sections.SCRIPT, Sections.PROJECT, Sections.MUSIC, Sections.SFX, Sections.TRANSCRIPT)
+    private val validatedSections =
+        setOf(Sections.SCRIPT, Sections.PROJECT, Sections.MUSIC, Sections.SFX, Sections.AUDIO, Sections.MEDIA, Sections.TRANSCRIPT)
     private var validateJob: Job? = null
 
     /** The flows are projections of the document, saves follow its changes, and the validator follows what it reads. */
@@ -516,6 +517,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // the project being left keeps what changed in its last moments (its save was only waiting for the pause)
             if (hasProject && dirtyProject) { saveJob?.cancel(); persistNow() }
             var project = repo.getProject(id) ?: return@launch
+            // L4.4: before the project is open (so no import can be running), drop files nothing refers to any more
+            withContext(Dispatchers.IO) { sweepMedia(project) }
 
             // V2: migrate a pre-envelope-file project to disk-backed storage
             // the first time it's opened after upgrading — see EnvelopeStore's
@@ -576,6 +579,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     proj.referenceOverlay.imagePath?.let { runCatching { File(it).delete() } }
                     proj.backgroundMusic.musicFilePath?.let { runCatching { File(it).delete() } }
                     proj.soundEffects.forEach { clip -> runCatching { File(clip.filePath).delete() } }
+                    runCatching { mediaDir(proj.id).deleteRecursively() }
                 }
             }
             repo.deleteProject(id)
@@ -1132,6 +1136,84 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateBackgroundMusic(transform: (BackgroundMusicSettings) -> BackgroundMusicSettings) {
         updateActive(gesture = "music") { it.copy(backgroundMusic = transform(it.backgroundMusic)) }
+        scheduleSave()
+    }
+
+    // ── Imported pictures and sounds (V3, L4.4) ───────────────────────────────
+
+    private fun mediaDir(projectId: String) = File(File(getApplication<Application>().filesDir, "media"), projectId)
+
+    /**
+     * A removed item keeps its file while undo can still bring it back, so files are dropped here, when the project is
+     * opened: those that neither the library nor the saved history names.
+     */
+    private fun sweepMedia(project: ProjectDef) {
+        runCatching {
+            val files = mediaDir(project.id).listFiles() ?: return
+            val history = historyFile(project.id).takeIf { it.isFile }?.readText() ?: ""
+            val used = project.media.mapTo(HashSet()) { File(it.filePath).name }
+            for (f in files) if (f.name !in used && f.name !in history) f.delete()
+        }
+    }
+
+    /** Copies a picture or a sound into the project's own folder and lists it in the library. The original is only read. */
+    fun importMedia(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            val project = _activeProject.value ?: return@launch
+            val name = queryFileName(context, uri) ?: "media"
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = mediaDir(project.id).also { it.mkdirs() }
+                    val ext = name.substringAfterLast('.', "").lowercase().filter { it.isLetterOrDigit() }.take(5)
+                    val copy = File(dir, "${System.currentTimeMillis()}" + if (ext.isEmpty()) "" else ".$ext")
+                    try {
+                        context.contentResolver.openInputStream(uri)!!.use { input -> copy.outputStream().use { input.copyTo(it) } }
+                        com.example.engine.MediaProbe.describe(copy, name)
+                    } catch (e: Throwable) {
+                        copy.delete()
+                        throw e
+                    }
+                }
+            }
+            val found = result.getOrElse {
+                _message.emit("\"$name\" was not imported: ${it.message ?: "it cannot be read"}")
+                return@launch
+            }
+            if (_activeProject.value?.id != project.id) { File(found.filePath).delete(); return@launch }
+            var id = ""
+            updateActive(label = "import $name") {
+                id = com.example.engine.doc.MediaItems.freshId(it.media, name)
+                it.copy(media = it.media + found.copy(id = id))
+            }
+            scheduleSave()
+            _message.emit("Imported as \"$id\"")
+        }
+    }
+
+    /** Removes the item and every layer that places it, as one undo step. */
+    fun removeMedia(id: String) {
+        updateActive(label = "remove $id") { p ->
+            p.copy(
+                media = p.media.filterNot { it.id == id },
+                script = p.script.copy(overlayLayers = p.script.overlayLayers.filterNot { it.type == "media" && it.media == id })
+            )
+        }
+        scheduleSave()
+    }
+
+    fun placeMedia(id: String, atSec: Float) {
+        updateActive(label = "place $id") { p ->
+            val item = p.media.firstOrNull { it.id == id } ?: return@updateActive p
+            val layer = com.example.engine.doc.MediaItems.place(p.script.overlayLayers, item, atSec)
+            p.copy(script = p.script.copy(overlayLayers = p.script.overlayLayers + layer))
+        }
+        scheduleSave()
+    }
+
+    fun removeLayer(index: Int) {
+        updateActive(label = "delete placement") { p ->
+            p.copy(script = p.script.copy(overlayLayers = p.script.overlayLayers.filterIndexed { i, _ -> i != index }))
+        }
         scheduleSave()
     }
 

@@ -1,5 +1,6 @@
 package com.example.engine
 
+import com.example.engine.media.MediaCues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -127,7 +128,9 @@ object GlesExporter {
         // Same length rule as the Canvas path: the longer of the script and the audio, plus a one second tail.
         val lastKf = keyframes.lastOrNull()
         val scriptEnd = if (lastKf != null) lastKf.timeSec + lastKf.duration else 0f
-        val totalSec = limitSec ?: ExportAudioPlan.totalSec(scriptEnd, project.audioDurationSec)
+        // L4.4: a video made of pictures and sounds lasts as long as the last of them.
+        val mediaEnd = MediaCues.endSec(project.script.overlayLayers)
+        val totalSec = limitSec ?: ExportAudioPlan.totalSec(maxOf(scriptEnd, mediaEnd), project.audioDurationSec)
         val totalFrames = (totalSec * fps).toInt().coerceAtLeast(1)
 
         @Suppress("DEPRECATION")
@@ -164,6 +167,8 @@ object GlesExporter {
             if (overlay.type == ReferenceOverlay.OverlayType.IMAGE && overlay.imagePath != null)
                 runCatching { BitmapFactory.decodeFile(overlay.imagePath) }.getOrNull()
             else null
+
+        val media = MediaImages(project.media)
 
         val targets = ArrayList<Target>()
         var renderer: GlesFrameRenderer? = null
@@ -208,6 +213,7 @@ object GlesExporter {
                 cues          = TimelineCompiler.extractSoundEffectCues(project.script),
                 library       = project.soundEffects,
                 bank          = project.audio,
+                mediaSounds   = MediaCues.plan(project.script.overlayLayers, project.media),
                 markers       = project.script.markers,
                 totalSec      = totalSec,
                 stillActive   = { isActive }
@@ -280,7 +286,8 @@ object GlesExporter {
                                 captionText            = engine.currentCaption,
                                 referenceOverlay       = overlay,
                                 referenceOverlayBitmap = overlayBitmap,
-                                face                   = engine.renderFace
+                                face                   = engine.renderFace,
+                                media                  = media
                             )
                             glRenderer.drawFigureFrame(frame, presentationTimeNs, targetIndex)
                             drain(t, audio, untilEos = false, job = job)

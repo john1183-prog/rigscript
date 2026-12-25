@@ -1,5 +1,6 @@
 package com.example.engine
 
+import com.example.engine.media.MediaCues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -52,7 +53,7 @@ object ReviewSheetExporter {
 
         val lastKf = keyframes.lastOrNull()
         val scriptEnd = if (lastKf != null) lastKf.timeSec + lastKf.duration else 0f
-        val totalSec = ExportAudioPlan.totalSec(scriptEnd, project.audioDurationSec)
+        val totalSec = ExportAudioPlan.totalSec(maxOf(scriptEnd, MediaCues.endSec(project.script.overlayLayers)), project.audioDurationSec)
         val plan = ReviewSheetPlan.plan(
             project.script.events, project.script.overlayLayers,
             keyframes.map { it.timeSec to poseChangeSize(it.fromAngles, it.toAngles) },
@@ -82,6 +83,7 @@ object ReviewSheetExporter {
                     appearance.rootAnchorX, appearance.rootAnchorY, appearance.characterScale))
         }
         val renderer = RigRenderer()
+        val media = MediaImages(project.media)
         val frameBitmap = Bitmap.createBitmap(frameW, frameH, Bitmap.Config.ARGB_8888)
         val frameCanvas = Canvas(frameBitmap)
 
@@ -128,7 +130,8 @@ object ReviewSheetExporter {
                     referenceOverlayBitmap = null,
                     overlays               = engine.currentOverlays,
                     overrides              = engine.currentFigureOverrides,
-                    face                   = engine.renderFace)
+                    face                   = engine.renderFace,
+                    media                  = media)
                 val cell = sheet.layout.cells[i]
                 val src = android.graphics.Rect(0, 0, frameW, frameH)
                 val dst = android.graphics.Rect(cell.frame.x, cell.frame.y, cell.frame.right, cell.frame.bottom)

@@ -53,7 +53,7 @@ fun RegistryControl(vm: MainViewModel, def: SettingDef) {
         def.type == SettingType.COLOR -> ColorPickerRow(def.label, ControlModel.color(def, value), ControlModel.showAlpha(def)) {
             vm.setSetting(def, J.num(it), drag = true)
         }
-        def.type == SettingType.TEXT || (def.nullable && def.type == SettingType.FLOAT) -> FieldControl(vm, def, value)
+        def.type == SettingType.TEXT || (def.nullable && def.type == SettingType.FLOAT) -> RegistryField(vm, def, value)
         def.choices != null -> Column {
             Name(def, Modifier)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -77,9 +77,17 @@ fun RegistryControl(vm: MainViewModel, def: SettingDef) {
     }
 }
 
+/** A registry number typed rather than dragged, for a range too wide for a slider (times). */
+@Composable
+fun RegistryTypedControl(vm: MainViewModel, def: SettingDef) {
+    val flow = remember(def) { vm.settingFlow(def) }
+    val value by flow.collectAsStateWithLifecycle(initialValue = vm.settingNow(def))
+    RegistryField(vm, def, value)
+}
+
 /** A text box. It keeps what is being typed and is replaced only when the document's value changes from somewhere else (I14). */
 @Composable
-private fun FieldControl(vm: MainViewModel, def: SettingDef, value: J) {
+private fun RegistryField(vm: MainViewModel, def: SettingDef, value: J) {
     var draft by remember { mutableStateOf(ControlModel.fieldText(vm.settingNow(def))) }
     var sent by remember { mutableStateOf(vm.settingNow(def)) }
     LaunchedEffect(value) {

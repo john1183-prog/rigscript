@@ -1,5 +1,6 @@
 package com.example.engine
 
+import com.example.engine.media.MediaCues
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -144,7 +145,9 @@ object VideoExporter {
         // instead of the export being truncated.
         val lastKf    = keyframes.lastOrNull()
         val scriptEnd = if (lastKf != null) lastKf.timeSec + lastKf.duration else 0f
-        val totalSec  = ExportAudioPlan.totalSec(scriptEnd, project.audioDurationSec)
+        // L4.4: a video made of pictures and sounds lasts as long as the last of them.
+        val mediaEnd = MediaCues.endSec(project.script.overlayLayers)
+        val totalSec  = ExportAudioPlan.totalSec(maxOf(scriptEnd, mediaEnd), project.audioDurationSec)
         val totalFrames = (totalSec * fps).toInt().coerceAtLeast(1)
 
         // Pre-baked amplitude envelope, indexed at AMPLITUDE_ANALYSIS_FPS (always 30fps,
@@ -185,6 +188,7 @@ object VideoExporter {
         // about preview and export running on DIFFERENT threads at the same
         // time; that doesn't apply between targets within one export call.)
         val renderer = RigRenderer()
+        val media = MediaImages(project.media)
 
         // V2 — reference overlay image decoded ONCE up front, shared by every
         // target — I/O + allocation must never happen inside the per-frame loop.
@@ -204,6 +208,7 @@ object VideoExporter {
             cues          = TimelineCompiler.extractSoundEffectCues(project.script),
             library       = project.soundEffects,
             bank          = project.audio,
+            mediaSounds   = MediaCues.plan(project.script.overlayLayers, project.media),
             markers       = project.script.markers,
             totalSec      = totalSec,
             stillActive   = { isActive }
@@ -438,7 +443,8 @@ object VideoExporter {
                         referenceOverlayBitmap = overlayBitmap,
                         overlays               = timeResolvedOverlays,
                         overrides              = figureOverrides,
-                        face                   = engine.renderFace)
+                        face                   = engine.renderFace,
+                        media                  = media)
 
                     t.bitmap.getPixels(t.pixels, 0, t.width, 0, 0, t.width, t.height)
                     argbToNV12(t.pixels, t.width, t.height, t.nv12)

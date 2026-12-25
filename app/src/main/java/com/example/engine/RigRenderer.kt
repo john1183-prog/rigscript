@@ -7,6 +7,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import com.example.data.AppearanceSettings
 import com.example.data.ReferenceOverlay
+import com.example.engine.media.MediaGeometry
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.cos
@@ -77,6 +78,11 @@ class RigRenderer {
     /** Kinetic text (WP3.1): the per-unit boxes of a word/char layer, keyed by every layout input and the unit count. */
     private val overlayUnitLayoutCache = HashMap<String, OverlayUnitLayout>()
 
+    private var frameMedia: MediaBitmaps? = null
+    private val mediaPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val mediaSrc = android.graphics.Rect()
+    private val mediaDst = android.graphics.RectF()
+
     fun draw(
         canvas: Canvas,
         angles: FloatArray,
@@ -131,8 +137,11 @@ class RigRenderer {
         overrides: FigureOverrides = FigureOverrides(),
         // WP2.3: the acted face (PlaybackEngine.renderFace). Null = the legacy face from expression/eyeOpenness/mouthShape,
         // exactly as before; non-null replaces expression and eyeOpenness for the eyes, brows and mouth.
-        face: ResolvedFace? = null
+        face: ResolvedFace? = null,
+        // L4.4: the pictures of `media` layers; null draws none.
+        media: MediaBitmaps? = null
     ) {
+        frameMedia = media
         val minDim  = min(canvasW, canvasH).toFloat()
         val figureScaleDim =
             if (canvasW < canvasH) canvasW.toFloat()
@@ -649,6 +658,7 @@ class RigRenderer {
             "shape" -> drawGmsShape(canvas, w, h, minDim, layer)
             "text"  -> drawGmsText(canvas, w, h, layer)
             "figure" -> drawSecondaryFigure(canvas, w, h, layer, appearance)
+            "media" -> drawGmsMedia(canvas, w, h, layer)
         }
 
         canvas.restore()
@@ -656,6 +666,19 @@ class RigRenderer {
 
     private fun combinedAlpha(baseColor: Int, opacity: Float): Int =
         combinedAlphaChannel(baseColor, opacity)
+
+    /** An imported picture around the layer's anchor (L4.4); the box and the crop come from [MediaGeometry]. */
+    private fun drawGmsMedia(canvas: Canvas, w: Int, h: Int, layer: ResolvedOverlay) {
+        val bitmap = frameMedia?.bitmap(layer.media) ?: return
+        val r = MediaGeometry.place(w, h, layer.width, layer.height, bitmap.width, bitmap.height, layer.fit) ?: return
+        mediaSrc.set(
+            Math.round(r.u0 * bitmap.width), Math.round(r.v0 * bitmap.height),
+            Math.round(r.u1 * bitmap.width), Math.round(r.v1 * bitmap.height)
+        )
+        mediaDst.set(-r.halfW, -r.halfH, r.halfW, r.halfH)
+        mediaPaint.alpha = (layer.opacity.coerceIn(0f, 1f) * 255f).toInt()
+        canvas.drawBitmap(bitmap, mediaSrc, mediaDst, mediaPaint)
+    }
 
     private fun drawGmsShape(canvas: Canvas, w: Int, h: Int, minDim: Float, layer: ResolvedOverlay) {
         val baseColor = layer.color.toInt()

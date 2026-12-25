@@ -10,6 +10,8 @@ import com.example.data.SoundEffectClip
 import com.example.engine.audio.SynthBank
 import com.example.engine.audio.SynthCache
 import com.example.engine.audio.SynthCues
+import com.example.engine.media.MediaCues
+import com.example.engine.media.MediaSound
 import java.nio.ByteBuffer
 import kotlinx.coroutines.CancellationException
 
@@ -97,7 +99,8 @@ object ExportAudio {
         totalSec: Float,
         stillActive: () -> Boolean = { true },
         bank: SynthBank = SynthBank(),
-        markers: Map<String, Float> = emptyMap()
+        markers: Map<String, Float> = emptyMap(),
+        mediaSounds: List<MediaSound> = emptyList()
     ): PreparedAudio {
         if (!embedAudio) return PreparedAudio(ExportAudioPlan.Mode.NONE, emptyList(), null, null, null)
 
@@ -109,8 +112,24 @@ object ExportAudio {
             warnings += "The synthesized sounds could not be made (${ExportAudioPlan.reasonOf(it)}) and were left out."
             emptyList()
         }
+        // Imported sounds (L4.4): each file is decoded once; the mixer reads the trimmed part in place.
+        val unreadable = LinkedHashSet<String>()
+        val imported = MediaCues.render(mediaSounds, AudioMixer.MIX_SAMPLE_RATE, unreadable) { path ->
+            try {
+                AudioMixer.decodeForMix(path, stillActive)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e(TAG, "cannot decode $path", e)
+                null
+            }
+        }
+        for (path in unreadable) {
+            warnings += "The imported sound '${path.substringAfterLast('/')}' could not be read and was left out."
+        }
+        val effects = rendered + imported
         val hasNarration = narrationPath != null
-        var planned = ExportAudioPlan.decideMode(true, hasNarration, music.musicFilePath != null, resolution.resolved.size + rendered.size)
+        var planned = ExportAudioPlan.decideMode(true, hasNarration, music.musicFilePath != null, resolution.resolved.size + effects.size)
 
         // A narration the MP4 container cannot take as it is (WAV, MP3, ...) is decoded and AAC-encoded instead of copied.
         if (planned == ExportAudioPlan.Mode.PASSTHROUGH && narrationPath != null) {
@@ -132,7 +151,7 @@ object ExportAudio {
                     totalSec        = totalSec,
                     soundEffects    = resolution.resolved.map { AudioMixer.SoundEffectTrigger(it.timeSec, it.filePath, it.volume) },
                     stillActive     = stillActive,
-                    rendered        = rendered
+                    rendered        = effects
                 )
             }
             // A cancelled export must stop, not be reported as a failed mix with a fallback.

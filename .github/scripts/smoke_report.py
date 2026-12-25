@@ -30,7 +30,7 @@ def build(smoke, gradle):
     if not canvas:
         title = "Device smoke: NO RESULT (the emulator or the test did not run) | " + outcome
     else:
-        g = ("GLES cell " + gles[0][2]) if gles else "no GLES cell"
+        g = "GLES %d/%d pass" % (sum(1 for c in gles if c[2] == "PASS"), len(gles)) if gles else "no GLES cell"
         title = "Device smoke: canvas %d/%d pass | %s (information only) | %s" % (ok, len(canvas), g, outcome)
     text = ["Result lines (SMOKE|cell|PASS or FAIL|time|error|failures|warnings):", ""] + rows
     if not canvas:

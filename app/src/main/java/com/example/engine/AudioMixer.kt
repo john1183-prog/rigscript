@@ -37,7 +37,7 @@ object AudioMixer {
     private const val TAG = "AudioMixer"
 
     /** Target format every input is converted to before mixing. AAC encoders reliably support this combination. */
-    private const val MIX_SAMPLE_RATE = 44100
+    const val MIX_SAMPLE_RATE = 44100
     private const val MIX_CHANNELS = 2
     private const val AAC_BITRATE = 128_000
 
@@ -138,6 +138,10 @@ object AudioMixer {
         )
         return MixResult(track, if (track.note != null) warnings + track.note else warnings)
     }
+
+    /** A whole audio file as the mixer's own samples (interleaved stereo at [MIX_SAMPLE_RATE]); throws when it cannot be read. */
+    fun decodeForMix(path: String, stillActive: () -> Boolean = { true }): ShortArray =
+        convert(decodeToPcm(path, stillActive), MIX_SAMPLE_RATE, MIX_CHANNELS)
 
     // ── Decode ───────────────────────────────────────────────────────────────
 

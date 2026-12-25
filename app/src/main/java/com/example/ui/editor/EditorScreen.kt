@@ -289,9 +289,11 @@ fun EditorScreen(
     // F3: Scrubber — current position in seconds, polled every 100ms while playing
     var scrubberPos by remember { mutableStateOf(0f) }
     val totalDuration = remember(project) {
-        project?.audioDurationSec?.takeIf { it > 0f }
+        // L4.4: imported pictures and sounds past the narration or the last pose extend what can be played.
+        val media = com.example.engine.media.MediaCues.endSec(project?.script?.overlayLayers ?: emptyList())
+        val base = project?.audioDurationSec?.takeIf { it > 0f }
             ?: project?.script?.events?.maxOfOrNull { it.timeSec + it.duration }?.let { it + 1f }
-            ?: 10f
+        if (media > 0f) maxOf(base ?: 0f, media + 1f) else base ?: 10f
     }
     // The one-time GLES check (WP1.6d) does not start while something plays.
     LaunchedEffect(isAudioPlaying) { vm.setPlaybackActive(isAudioPlaying) }
@@ -411,7 +413,8 @@ fun EditorScreen(
                         sv.setAudioBands(audioBands)
                         project?.referenceOverlay?.let { sv.setReferenceOverlay(it) }
                         sv.setSoundEffectLibrary(project?.soundEffects ?: emptyList())
-                        sv.setSynth(soundCues, project?.soundEffects ?: emptyList(), project?.audio ?: com.example.engine.audio.SynthBank(), script?.markers ?: emptyMap())
+                        sv.setSynth(soundCues, project?.soundEffects ?: emptyList(), project?.audio ?: com.example.engine.audio.SynthBank(), script?.markers ?: emptyMap(),
+                            script?.overlayLayers ?: emptyList(), project?.media ?: emptyList())
                     },
                     onRelease = { it.release() }
                 )
@@ -525,12 +528,13 @@ fun EditorScreen(
 
             Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
 
-            TabRow(
+            ScrollableTabRow(
                 selectedTabIndex = selectedTab,
                 containerColor   = MaterialTheme.colorScheme.surface,
-                contentColor     = MaterialTheme.colorScheme.primary
+                contentColor     = MaterialTheme.colorScheme.primary,
+                edgePadding      = 0.dp
             ) {
-                listOf("Script", "Appearance", "Export", "Live", "Sounds").forEachIndexed { index, label ->
+                listOf("Script", "Appearance", "Export", "Live", "Sounds", "Media").forEachIndexed { index, label ->
                     Tab(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
@@ -598,6 +602,8 @@ fun EditorScreen(
                 )
                 LIVE_TAB -> LiveConsole(vm, Modifier.fillMaxSize())
                 SOUNDS_TAB -> SoundsPanel(vm, project?.audio ?: com.example.engine.audio.SynthBank(), { scrubberPos }, Modifier.fillMaxSize())
+                MEDIA_TAB -> MediaPanel(vm, project?.media ?: emptyList(), project?.script?.overlayLayers ?: emptyList(),
+                    { scrubberPos }, Modifier.fillMaxSize())
             }
         }
     }
@@ -605,6 +611,7 @@ fun EditorScreen(
 
 private const val LIVE_TAB = 3
 private const val SOUNDS_TAB = 4
+private const val MEDIA_TAB = 5
 
 // ── Audio bar ─────────────────────────────────────────────────────────────────
 

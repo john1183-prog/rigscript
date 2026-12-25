@@ -103,6 +103,9 @@ class AnimationSurfaceView @JvmOverloads constructor(
     private var loadedCaptions: List<CaptionCue>? = null
     private var loadedSoundCues: List<SoundEffectCue>? = null
     private var loadedSynth: List<Any>? = null
+    private var loadedLibrary: List<com.example.data.MediaItem>? = null
+    /** Render thread only. */
+    private var media: com.example.engine.MediaImages? = null
     private var loadedOverlays: List<com.example.data.OverlayLayer>? = null
     private var loadedCameraReact: List<com.example.data.CameraReactWindow>? = null
 
@@ -144,14 +147,25 @@ class AnimationSurfaceView @JvmOverloads constructor(
         renderHandler.post { soundEffectPlayer.loadClips(clips) }
     }
 
-    /** The synthesized sounds (L4.2b). Planning is cheap; the player renders off the render thread. */
-    fun setSynth(cues: List<SoundEffectCue>, clips: List<com.example.data.SoundEffectClip>, bank: com.example.engine.audio.SynthBank, markers: Map<String, Float>) {
-        val args = listOf<Any>(cues, clips, bank, markers)
+    /**
+     * The imported pictures and sounds (L4.4) and the synthesized ones (L4.2b). Planning is cheap; decoding and rendering
+     * happen off the render thread.
+     */
+    fun setSynth(
+        cues: List<SoundEffectCue>, clips: List<com.example.data.SoundEffectClip>, bank: com.example.engine.audio.SynthBank,
+        markers: Map<String, Float>, layers: List<com.example.data.OverlayLayer>, library: List<com.example.data.MediaItem>
+    ) {
+        if (library !== loadedLibrary) {
+            loadedLibrary = library
+            // the frame loop redraws all the time, so a picture appears as soon as it has loaded
+            renderHandler.post { media = com.example.engine.MediaImages(library) {} }
+        }
+        val args = listOf<Any>(cues, clips, bank, markers, layers, library)
         if (loadedSynth?.let { old -> old.indices.all { old[it] === args[it] } } == true) return
         loadedSynth = args
         renderHandler.post {
             val plan = com.example.engine.audio.SynthCues.plan(cues, clips.mapTo(HashSet()) { it.id }, bank, markers)
-            synthPlayer.load(plan.placements, bank)
+            synthPlayer.load(plan.placements, bank, com.example.engine.media.MediaCues.plan(layers, library))
         }
     }
 
@@ -303,6 +317,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
                 referenceOverlayBitmap = referenceOverlayBitmap,
                 overlays               = engine.currentOverlays,
                 overrides              = engine.currentFigureOverrides,
+                media                  = media,
                 // WP2.3: the acted face, except in the pose editor (it draws the base pose, so it draws the base face).
                 face                   = if (poseEditorMode) null else engine.renderFace)
         } finally { holder.unlockCanvasAndPost(canvas) }

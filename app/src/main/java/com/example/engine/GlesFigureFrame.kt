@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import com.example.data.AppearanceSettings
 import com.example.data.ReferenceOverlay
+import com.example.engine.media.MediaGeometry
+import com.example.engine.media.MediaRect
 
 /**
  * Resolved per-frame figure geometry and style, ready to hand to
@@ -365,7 +367,22 @@ data class GlesFigureFrame(
     sealed class OverlayDraw {
         data class Shape(val draw: OverlayShapeDraw) : OverlayDraw()
         data class Text(val draw: OverlayTextDraw) : OverlayDraw()
+        data class Media(val draw: OverlayMediaDraw) : OverlayDraw()
     }
+
+    /**
+     * An imported picture (L4.4): the box and crop [rect] around the layer's anchor, placed with the same
+     * origin/rotation/scale the Canvas renderer gives its matrix.
+     */
+    data class OverlayMediaDraw(
+        val bitmap: Bitmap,
+        val rect: MediaRect,
+        val originX: Float,
+        val originY: Float,
+        val rotationDeg: Float,
+        val scale: Float,
+        val alpha: Float
+    )
 
     companion object {
         /**
@@ -410,7 +427,9 @@ data class GlesFigureFrame(
             referenceOverlay: ReferenceOverlay? = null,
             referenceOverlayBitmap: Bitmap? = null,
             // WP2.3: the acted face (PlaybackEngine.renderFace); null = the legacy face from expression/eyeOpenness.
-            face: ResolvedFace? = null
+            face: ResolvedFace? = null,
+            // L4.4: the pictures of `media` layers; null draws none.
+            media: MediaBitmaps? = null
         ): GlesFigureFrame {
             val rig    = StickFigureRig
             val bones  = rig.BONES
@@ -537,9 +556,12 @@ data class GlesFigureFrame(
             val (behindResolved, frontResolved) = worldOverlays.partition { !it.inFrontOfFigure }
             // WP1.3: a layer's motion trail (physics layers with trail = true) is drawn just BEFORE the layer itself,
             // in all three groups, exactly like RigRenderer.draw's `drawGmsTrail` then `drawGmsOverlay` pairs.
-            val behindOverlays = behindResolved.flatMap { overlayDrawsWithTrail(it, canvasW, canvasH, minDim, appearance) }
-            val frontOverlays  = frontResolved.flatMap { overlayDrawsWithTrail(it, canvasW, canvasH, minDim, appearance) }
-            val screenOverlays = screenOverlaysResolved.flatMap { overlayDrawsWithTrail(it, canvasW, canvasH, minDim, appearance) }
+            fun draws(layer: ResolvedOverlay) =
+                if (layer.type == "media") listOfNotNull(buildOverlayMediaDraw(layer, canvasW, canvasH, media))
+                else overlayDrawsWithTrail(layer, canvasW, canvasH, minDim, appearance)
+            val behindOverlays = behindResolved.flatMap { draws(it) }
+            val frontOverlays  = frontResolved.flatMap { draws(it) }
+            val screenOverlays = screenOverlaysResolved.flatMap { draws(it) }
 
             val bgColor = (overrides.bgColor ?: appearance.exportBgColor).toInt()
             // These two are DELIBERATELY independent — see groundLineYFraction's
@@ -737,6 +759,17 @@ data class GlesFigureFrame(
         private fun transformOverlayDraw(item: OverlayDraw, cam: RigRenderer.CameraTransform): OverlayDraw = when (item) {
             is OverlayDraw.Shape -> OverlayDraw.Shape(transformOverlayShapeDraw(item.draw, cam))
             is OverlayDraw.Text  -> OverlayDraw.Text(transformOverlayTextDraw(item.draw, cam))
+            is OverlayDraw.Media -> OverlayDraw.Media(item.draw.copy(
+                originX = cam.tx(item.draw.originX), originY = cam.ty(item.draw.originY), scale = item.draw.scale * cam.zoom))
+        }
+
+        private fun buildOverlayMediaDraw(layer: ResolvedOverlay, canvasW: Int, canvasH: Int, media: MediaBitmaps?): OverlayDraw? {
+            if (layer.opacity <= 0.001f) return null
+            val bitmap = media?.bitmap(layer.media) ?: return null
+            val rect = MediaGeometry.place(canvasW, canvasH, layer.width, layer.height, bitmap.width, bitmap.height, layer.fit)
+                ?: return null
+            return OverlayDraw.Media(OverlayMediaDraw(bitmap, rect, layer.x * canvasW, layer.y * canvasH,
+                layer.rotationDeg, layer.scale, layer.opacity.coerceIn(0f, 1f)))
         }
 
         /**

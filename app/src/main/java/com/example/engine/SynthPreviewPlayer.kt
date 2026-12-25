@@ -9,10 +9,12 @@ import com.example.engine.audio.SynthCache
 import com.example.engine.audio.SynthCues
 import com.example.engine.audio.SynthLimits
 import com.example.engine.audio.SynthPlacement
+import com.example.engine.media.MediaCues
+import com.example.engine.media.MediaSound
 import java.util.concurrent.Executors
 
 /**
- * Live preview of the synthesized sounds: one stream that mixes the rendered placements with the export's own mixer
+ * Live preview of the synthesized and imported (L4.4) sounds: one stream that mixes the rendered placements with the export's own mixer
  * ([AudioMath.mixChunk]), following the playhead, so a scrub into the middle of a sound plays it from there.
  * Every call is fail-soft. NOT DEVICE-TESTED.
  */
@@ -27,17 +29,29 @@ class SynthPreviewPlayer {
     private var writer: Thread? = null
     private var lastSec = 0f
     private var lastNanos = 0L
-    private var loaded: Pair<List<SynthPlacement>, SynthBank>? = null
+    private var loaded: Triple<List<SynthPlacement>, SynthBank, List<MediaSound>>? = null
 
-    /** Renders off the calling thread; the newest load wins. */
-    fun load(placements: List<SynthPlacement>, bank: SynthBank) {
-        if (released || loaded?.let { it.first == placements && it.second == bank } == true) return
-        loaded = placements to bank
+    /** Decoded imported sounds by file, kept while the script places them; touched only by [renderer]. */
+    private val decoded = HashMap<String, ShortArray>()
+
+    /** Renders (and decodes imported sounds) off the calling thread; the newest load wins. */
+    fun load(placements: List<SynthPlacement>, bank: SynthBank, media: List<MediaSound> = emptyList()) {
+        val wanted = Triple(placements, bank, media)
+        if (released || loaded == wanted) return
+        loaded = wanted
         val mine = ++generation
         runCatching {
             renderer.execute {
                 if (mine != generation) return@execute
-                runCatching { SynthCues.render(placements, bank, cache, ArrayList()) }
+                runCatching {
+                    decoded.keys.retainAll(media.mapTo(HashSet()) { it.path })
+                    SynthCues.render(placements, bank, cache, ArrayList()) +
+                        MediaCues.render(media, SynthLimits.SAMPLE_RATE, HashSet()) { path ->
+                            decoded[path] ?: runCatching { AudioMixer.decodeForMix(path) }
+                                .onFailure { Log.e(TAG, "cannot decode $path", it) }
+                                .getOrNull()?.also { decoded[path] = it }
+                        }
+                }
                     .onSuccess { if (mine == generation) effects = it }
                     .onFailure { Log.e(TAG, "render failed", it) }
             }

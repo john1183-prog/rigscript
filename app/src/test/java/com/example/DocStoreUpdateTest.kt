@@ -169,7 +169,7 @@ class DocStoreUpdateTest {
     fun everyProjectFieldBelongsToASectionOrIsOnTheShortListOfLeftovers() {
         val covered = setOf(
             "id", "projectName", "audioFilePath", "audioDurationSec", "amplitudeEnvelopePath", "mouthShapeEnvelopePath", "lastModifiedMs",
-            "script", "appearance", "exportSettings", "referenceOverlay", "backgroundMusic", "soundEffects", "audio", "transcript"
+            "script", "appearance", "exportSettings", "referenceOverlay", "backgroundMusic", "soundEffects", "audio", "media", "transcript"
         )
         val leftovers = setOf("amplitudeEnvelope", "mouthShapeEnvelope") // the old in-JSON envelopes: migrated to files when a project opens
         val names = ProjectDef::class.java.declaredFields

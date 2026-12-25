@@ -324,6 +324,7 @@ class DocStore(
         Sections.REFERENCE -> s.project.referenceOverlay
         Sections.SFX -> s.project.soundEffects
         Sections.AUDIO -> s.project.audio
+        Sections.MEDIA -> s.project.media
         Sections.AMPLITUDE -> s.amplitude
         Sections.APP -> s.app
         Sections.TRANSCRIPT -> s.project.transcript

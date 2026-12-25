@@ -198,6 +198,28 @@ object DocSelfCheck {
             val s = "abcdefghij".repeat(100)
             com.example.engine.ChunkedText.read(s.length, 64) { a, n -> s.substring(a - 1, minOf(a - 1 + n, s.length)) } == s
         }
+        val picture = com.example.data.MediaItem("map", com.example.data.MediaItem.IMAGE, "map.png", "/p/map.png", 400, 200)
+        val sound = com.example.data.MediaItem("hit", com.example.data.MediaItem.AUDIO, "hit.wav", "/p/hit.wav", durationSec = 2f)
+        check("imported media is kept, placed from text and never written by it") {
+            val s = DocStore(base.copy(project = base.project.copy(media = listOf(picture, sound))), codec)
+            val forged = s.applyText("{\"media\":[{\"id\":\"x\",\"filePath\":\"/x\"}]}")
+            val placed = s.applyText("{\"script\":{\"overlayLayers\":[{\"type\":\"media\",\"media\":\"map\",\"startSec\":0,\"endSec\":2}]}}")
+            forged is ApplyResult.Refused && placed is ApplyResult.Applied && s.state.project.media == listOf(picture, sound) &&
+                s.state.project.script.overlayLayers.single().media == "map"
+        }
+        check("a picture covers its box by cutting its edges") {
+            val r = com.example.engine.media.MediaGeometry.place(1000, 2000, 1f, 1f, 400, 200, "cover")
+            r != null && r.halfW == 500f && r.halfH == 1000f && Math.abs(r.u0 - 0.375f) < 1e-4f && r.v0 == 0f
+        }
+        check("an imported sound is trimmed and mixed without a copy") {
+            val layer = OverlayLayer(type = "media", media = "hit", startSec = 1f, endSec = 2f, trimSec = 0.5f, gain = 0.5f)
+            val pcm = ShortArray(400) { 1000 }
+            val fx = com.example.engine.media.MediaCues.render(
+                com.example.engine.media.MediaCues.plan(listOf(layer), listOf(picture, sound)), 100, HashSet()) { pcm }.single()
+            val out = ShortArray(600)
+            com.example.engine.AudioMath.mixChunk(out, IntArray(600), 0, 600, null, 0f, null, 0f, false, listOf(fx))
+            fx.samples === pcm && fx.offset == 100 && fx.length == 200 && out[199].toInt() == 0 && out[300].toInt() == 500 && out[402].toInt() == 0
+        }
         return Result(total, failures)
     }
 }

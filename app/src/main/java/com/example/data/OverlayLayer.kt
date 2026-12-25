@@ -33,7 +33,8 @@ import kotlinx.serialization.Serializable
  *                  [com.example.engine.ScriptValidator]'s warning messages
  *                  and as a [parentLayer] target — never otherwise read by
  *                  the renderer.
- * [type]           "text" | "shape" | "particles" | "figure" | "transition" | "chart" (bars, WP3.6)
+ * [type]           "text" | "shape" | "particles" | "figure" | "transition" | "chart" (bars, WP3.6) |
+ *                  "media" (an imported picture or sound, L4.4)
  *                  (a full-frame scene-change wipe, flash or colour dip, WP3.4). See
  *                  [com.example.engine.OverlayResolver]. A "particles"
  *                  layer expands into many individual shape particles at
@@ -366,7 +367,9 @@ data class OverlayAnimKeyframe(
     val scale: Float? = null,
     val opacity: Float? = null,
     val rotationDeg: Float? = null,
-    val ease: String = "linear"
+    val ease: String = "linear",
+    /** Volume at this point, only for a `media` layer whose item is a sound. */
+    val gain: Float? = null
 )
 
 @Serializable
@@ -458,5 +461,14 @@ data class OverlayLayer(
     val format: String = "int",
     val values: List<Float>? = null,
     val labels: List<String>? = null,
-    val labelColor: Long? = null
+    val labelColor: Long? = null,
+    // Imported media (L4.4, only used when type == "media"): `media` is the id of a picture or a sound of the project.
+    // A picture uses x, y, width, height and `fit` (contain | cover | stretch); a sound uses trimSec (where in the file it
+    // starts), gain (0 to 4) and fadeIn / fadeOut seconds, and keyframes may set its gain.
+    val media: String? = null,
+    val fit: String = "contain",
+    val trimSec: Float = 0f,
+    val gain: Float = 1f,
+    val fadeIn: Float = 0f,
+    val fadeOut: Float = 0f
 )

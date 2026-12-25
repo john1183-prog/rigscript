@@ -56,5 +56,7 @@ data class ProjectDef(
     val transcript: String = "",
     /** Synthesized sounds and music as data (L4.2); empty for an older project. */
     val audio: SynthBank = SynthBank(),
+    /** Imported pictures and sounds (L4.4), placed by `media` overlay layers; empty for an older project. */
+    val media: List<MediaItem> = emptyList(),
     val lastModifiedMs: Long = System.currentTimeMillis()
 )

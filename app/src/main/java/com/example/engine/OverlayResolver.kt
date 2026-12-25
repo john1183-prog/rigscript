@@ -39,7 +39,10 @@ data class ResolvedOverlay(
     /** See [com.example.data.OverlayLayer.screenSpace]. */
     val screenSpace: Boolean = false,
     /** Kinetic text (WP3.1): per-unit state of a word/char text layer for the whole window; null = draw as one block (legacy). */
-    val textUnits: List<TextUnitState>? = null
+    val textUnits: List<TextUnitState>? = null,
+    /** Only for [type] == "media" (L4.4): the imported item's id and how a picture fills its box. */
+    val media: String? = null,
+    val fit: String = "contain"
 )
 
 /**
@@ -87,7 +90,10 @@ data class TimeResolvedOverlay(
     /** See [com.example.data.OverlayLayer.screenSpace]. */
     val screenSpace: Boolean = false,
     /** Kinetic text (WP3.1): per-unit state of a word/char text layer for the whole window; null = draw as one block (legacy). */
-    val textUnits: List<TextUnitState>? = null
+    val textUnits: List<TextUnitState>? = null,
+    /** Only for [type] == "media" (L4.4). */
+    val media: String? = null,
+    val fit: String = "contain"
 )
 
 /**
@@ -318,7 +324,8 @@ object OverlayResolver {
             figurePoseAngles = poseAngles, figureExpression = expressionIndex,
             inFrontOfFigure = layer.inFrontOfFigure,
             screenSpace = layer.screenSpace,
-            textUnits = textUnits
+            textUnits = textUnits,
+            media = layer.media, fit = layer.fit
         )
     }
 
@@ -746,7 +753,8 @@ object OverlayResolver {
                 figurePoseAngles = p.figurePoseAngles, figureExpression = p.figureExpression,
                 inFrontOfFigure = p.inFrontOfFigure,
                 screenSpace = w.screenSpace,
-                textUnits = p.textUnits
+                textUnits = p.textUnits,
+                media = p.media, fit = p.fit
             )
         }
     }

@@ -1,6 +1,8 @@
 package com.example.engine
 
 import com.example.data.AnimScript
+import com.example.data.MediaItem
+import com.example.engine.media.MediaRules
 import com.example.data.ScriptEvent
 import com.example.engine.acting.ActVocabulary
 
@@ -35,7 +37,7 @@ object ScriptValidator {
     private val VALID_SCENE_SHAPE = setOf("none", "mountains", "city", "trees", "clouds", "room", "beach")
     private val VALID_ATMOSPHERE  = setOf("none", "rain", "snow", "fog", "stars")
 
-    private val VALID_OVERLAY_TYPE  = setOf("text", "shape", "particles", "figure", "transition", "chart")
+    private val VALID_OVERLAY_TYPE  = setOf("text", "shape", "particles", "figure", "transition", "chart", "media")
     private val VALID_OVERLAY_SHAPE = setOf("rect", "circle", "line", "arrow", "cross")
     private val VALID_PARTICLE_SHAPE = setOf("circle", "rect")
     private val VALID_PHYSICS = setOf("none", "projectile", "bounce")
@@ -179,11 +181,13 @@ object ScriptValidator {
      */
     fun report(
         script: AnimScript, soundEffectIds: Set<String>, hasNarration: Boolean? = null, hasMusic: Boolean? = null,
-        transcript: String = ""
+        transcript: String = "",
+        media: List<MediaItem>? = null
     ): ValidationReport {
         val findings = ArrayList<Finding>()
         for (m in script.markerWarnings) findings += Finding("marker", Severity.WARNING, m, markerHint(m, script.markers))
         for (m in legacyMessages(script, soundEffectIds)) findings += classify(m)
+        if (media != null) findings += MediaRules.findings(script.overlayLayers, media)
         if (script.events.isNotEmpty() || script.overlayLayers.isNotEmpty()) findings += ScriptRules.findings(script)
         findings += ScriptRules.audioReactNotes(script, hasNarration, hasMusic)
         findings += ScriptRules.transcriptCoverage(script, transcript)
@@ -519,6 +523,7 @@ object ScriptValidator {
                 val a = layers[i]; val b = layers[j]
                 a.physics == "none" && b.physics == "none" &&
                     a.type != "transition" && b.type != "transition" && // a transition covers the whole frame by design
+                    a.type != "media" && b.type != "media" && // pictures are composed over each other; a sound has no position
                     ((a.slot != null && a.slot == b.slot) ||
                         (a.slot == null && b.slot == null && kotlin.math.abs(a.x - b.x) < 0.08f && kotlin.math.abs(a.y - b.y) < 0.08f))
             }

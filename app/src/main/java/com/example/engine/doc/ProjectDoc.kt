@@ -62,22 +62,23 @@ object Sections {
     const val REFERENCE = "reference"
     const val SFX = "sfx"
     const val AUDIO = "audio"
+    const val MEDIA = "media"
     const val AMPLITUDE = "amplitude"
     const val APP = "app"
     const val TRANSCRIPT = "transcript"
 
-    val ORDER: List<String> = listOf(PROJECT, SCRIPT, APPEARANCE, EXPORT, MUSIC, REFERENCE, SFX, AUDIO, AMPLITUDE, APP, TRANSCRIPT)
+    val ORDER: List<String> = listOf(PROJECT, SCRIPT, APPEARANCE, EXPORT, MUSIC, REFERENCE, SFX, AUDIO, MEDIA, AMPLITUDE, APP, TRANSCRIPT)
     val ALL: Set<String> = ORDER.toSet()
 
     /** The sections a [DocCodec] handles (the typed classes); the other two are plain fields of [ProjectDef]. */
-    val TYPED: Set<String> = setOf(SCRIPT, APPEARANCE, EXPORT, MUSIC, REFERENCE, SFX, AUDIO, AMPLITUDE, APP)
+    val TYPED: Set<String> = setOf(SCRIPT, APPEARANCE, EXPORT, MUSIC, REFERENCE, SFX, AUDIO, MEDIA, AMPLITUDE, APP)
 
     /** The top-level keys of a script written on its own (the legacy form): the fields of the script class. */
     val SCRIPT_KEYS: Set<String> = setOf("version", "events", "blinkEvents", "overlayLayers", "markers", "cameraReact")
 
     /** The tree of a section with nothing in it: decoding it gives the section's defaults. */
     fun emptyNode(section: String): J = when (section) {
-        SFX -> J.EMPTY_ARR
+        SFX, MEDIA -> J.EMPTY_ARR
         TRANSCRIPT -> J.Str("")
         else -> J.EMPTY_OBJ
     }
@@ -159,7 +160,8 @@ object ProjectDoc {
      * - A tree with no section key and at least one script key (or an empty tree) is a script on its own: it becomes the script
      *   section and every other section stays as it is in [base].
      * - A tree with section keys is a whole document: a section it leaves out takes its defaults (the lean text leaves defaults
-     *   out), except [Sections.PROJECT], whose missing members keep their value from [base]. A key that is not a section is
+     *   out), except [Sections.PROJECT], whose missing members keep their value from [base], and [Sections.MEDIA], the
+     *   imported files, which only an explicit list changes. A key that is not a section is
      *   ignored with a warning (a script key at the top level is said to belong inside the script section; closed vocabulary, I4).
      * - A tree with keys of neither kind is refused rather than read as an empty script.
      */
@@ -188,7 +190,7 @@ object ProjectDoc {
                 state = when {
                     node != null && section == Sections.SCRIPT -> script(state, node)
                     node != null -> decodeSection(state, section, node, codec)
-                    section == Sections.PROJECT -> state
+                    section == Sections.PROJECT || section == Sections.MEDIA -> state
                     else -> decodeSection(state, section, Sections.emptyNode(section), codec)
                 }
             }
@@ -273,7 +275,8 @@ object ReadOnly {
         listOf(Sections.PROJECT, "lastModifiedMs"),
         listOf(Sections.MUSIC, "musicFilePath"),
         listOf(Sections.REFERENCE, "imagePath"),
-        listOf(Sections.SFX, "*", "filePath")
+        listOf(Sections.SFX, "*", "filePath"),
+        listOf(Sections.MEDIA, "*")
     )
 
     /** True when [path] (section first, then the path inside it) is a read-only value or lies inside one. */

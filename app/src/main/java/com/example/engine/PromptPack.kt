@@ -1,5 +1,6 @@
 package com.example.engine
 
+import com.example.data.MediaItem
 import com.example.engine.audio.SynthPresets
 
 /**
@@ -38,6 +39,17 @@ object PromptPack {
             else "\n\nTHIS PROJECT'S SOUND EFFECT LIBRARY (valid for soundEffect, as are built-in sounds and recipes you define yourself): " + all.joinToString()
         val songs = musicIds.filter { it.isNotBlank() }.distinct()
         return if (songs.isEmpty()) library else library + "\nMUSIC this project already has (for audio cues): " + songs.joinToString()
+    }
+
+    /** The imported pictures and sounds a `media` layer may name (L4.4); empty when there are none. */
+    fun mediaSection(library: List<MediaItem>): String {
+        val items = library.filter { it.id.isNotBlank() }
+        if (items.isEmpty()) return ""
+        return "\n\nPICTURES AND SOUNDS imported in this project (place one with an overlay layer of type \"media\", media = its id): " +
+            items.joinToString(", ") {
+                if (it.kind == MediaItem.AUDIO) "${it.id} (sound, ${Math.round(it.durationSec * 10f) / 10f} s)"
+                else "${it.id} (picture, ${it.width}x${it.height})"
+            }
     }
 
     /** The strongest [MAX_SUGGESTED_MARKERS] onsets in time order, named b1, b2, ... */
@@ -89,11 +101,13 @@ object PromptPack {
         options: Options = Options(),
         settingsSheet: String = "",
         recipeIds: List<String> = emptyList(),
-        musicIds: List<String> = emptyList()
+        musicIds: List<String> = emptyList(),
+        media: List<MediaItem> = emptyList()
     ): String {
         val sb = StringBuilder(basePrompt)
         options.dialect?.let { sb.append("\n\n").append(it.text.trim()) }
         sb.append(sfxSection(sfxIds, recipeIds, musicIds))
+        sb.append(mediaSection(media))
         if (options.includeMarkers) sb.append(markersSection(onsets))
         if (options.includeTranscript) sb.append(transcriptSection(cues))
         val control = options.appControl && settingsSheet.isNotBlank()

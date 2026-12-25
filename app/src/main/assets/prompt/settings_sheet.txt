@@ -1,11 +1,11 @@
 RIGSCRIPT SETTINGS SHEET
 Generated from the app's settings registry. Do not edit by hand.
 
-The app's document has the sections project, script, appearance, export, music, reference, sfx, audio, amplitude, app, transcript. Change any setting below with a JSON patch (RFC 6902) or a merge object (RFC 7386), for example:
+The app's document has the sections project, script, appearance, export, music, reference, sfx, audio, media, amplitude, app, transcript. Change any setting below with a JSON patch (RFC 6902) or a merge object (RFC 7386), for example:
   [{"op":"replace","path":"/appearance/boneColor","value":4278190335}]
   {"appearance":{"boneColor":4278190335},"export":{"fps":24}}
 Colours are ARGB numbers: 0xAARRGGBB written as a decimal (opaque red 4278190335, opaque white 4294967295, 0 is transparent). A range is the useful range of the in-app control; a default is what a new project has. A yes/no setting is the JSON value true or false. A setting marked (or null) may also be null.
-Read-only values are shown in the document but a patch cannot change them: /project/id, /project/audioFilePath, /project/audioDurationSec, /project/amplitudeEnvelopePath, /project/mouthShapeEnvelopePath, /project/lastModifiedMs, /music/musicFilePath, /reference/imagePath, /sfx/N/filePath.
+Read-only values are shown in the document but a patch cannot change them: /project/id, /project/audioFilePath, /project/audioDurationSec, /project/amplitudeEnvelopePath, /project/mouthShapeEnvelopePath, /project/lastModifiedMs, /music/musicFilePath, /reference/imagePath, /sfx/N/filePath, /media/N.
 
 ## Figure colours
 /appearance/boneColor  colour  default 4278190335  Bone colour: limbs and torso

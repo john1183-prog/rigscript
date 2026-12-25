@@ -159,8 +159,37 @@ object AudioMath {
 
     // ---- mixing ------------------------------------------------------------------------------------------------
 
-    /** A sound effect placed on the mix timeline; [startSample] counts interleaved samples from the start of the mix. */
-    class PlacedEffect(val startSample: Int, val samples: ShortArray, val volume: Float)
+    /**
+     * A sound effect placed on the mix timeline; [startSample] counts interleaved samples from the start of the mix.
+     * It plays [length] samples of [samples] from [offset], so a trimmed sound needs no copy; [curve] (L4.4) scales the
+     * volume over time.
+     */
+    class PlacedEffect(
+        val startSample: Int, val samples: ShortArray, val volume: Float,
+        val offset: Int = 0, val length: Int = samples.size - offset, val curve: GainCurve? = null
+    )
+
+    /** Volume over time as straight lines: [gains] at [positions] (interleaved samples after the start, ascending). */
+    class GainCurve(val positions: IntArray, val gains: FloatArray) {
+        /** The index of the last point at or before [at] (0 when [at] is before the first). */
+        fun segment(at: Int): Int {
+            var lo = 0
+            var hi = positions.size - 1
+            while (lo < hi) {
+                val mid = (lo + hi + 1) ushr 1
+                if (positions[mid] <= at) lo = mid else hi = mid - 1
+            }
+            return lo
+        }
+
+        /** The gain at [at], looked up from segment [i] (which must not lie after [at]'s). */
+        fun gain(i: Int, at: Int): Float {
+            if (i >= positions.size - 1 || at <= positions[i]) return gains[i]
+            val span = positions[i + 1] - positions[i]
+            if (span <= 0) return gains[i + 1]
+            return gains[i] + (gains[i + 1] - gains[i]) * ((at - positions[i]).toFloat() / span)
+        }
+    }
 
     /**
      * Mixes narration, music and sound effects for the interleaved samples [chunkStartSample, chunkStartSample +
@@ -188,10 +217,20 @@ object AudioMath {
         }
         val end = chunkStartSample + chunkSamples
         for (fx in effects) {
-            if (fx.startSample + fx.samples.size <= chunkStartSample || fx.startSample >= end) continue
-            for (j in 0 until chunkSamples) {
-                val clipIdx = chunkStartSample + j - fx.startSample
-                if (clipIdx in fx.samples.indices) scratch[j] += (fx.samples[clipIdx] * fx.volume).toInt()
+            val length = minOf(fx.length, fx.samples.size - fx.offset)
+            if (fx.startSample + length <= chunkStartSample || fx.startSample >= end) continue
+            val from = maxOf(0, chunkStartSample - fx.startSample)
+            val to = minOf(length, end - fx.startSample)
+            val shift = fx.startSample - chunkStartSample
+            val curve = fx.curve
+            if (curve == null || curve.positions.isEmpty()) {
+                for (k in from until to) scratch[shift + k] += (fx.samples[fx.offset + k] * fx.volume).toInt()
+            } else {
+                var i = curve.segment(from)
+                for (k in from until to) {
+                    while (i < curve.positions.size - 1 && curve.positions[i + 1] <= k) i++
+                    scratch[shift + k] += (fx.samples[fx.offset + k] * (fx.volume * curve.gain(i, k))).toInt()
+                }
             }
         }
         for (j in 0 until chunkSamples) out[j] = limitToShort(scratch[j])

@@ -879,7 +879,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             project?.soundEffects?.map { it.id } ?: emptyList(),
             project?.audio?.recipes?.map { it.id } ?: emptyList(),
             project?.audio?.music?.map { it.id } ?: emptyList()
-        )
+        ) + com.example.engine.PromptPack.mediaSection(project?.media ?: emptyList())
     }
 
     /** WP4.3: the bundled dialect snippets (the .txt files in assets/prompt/dialects), sorted by file name; empty when the folder is missing. */
@@ -921,7 +921,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.example.engine.PromptPack.Options(dialect = dialect, includeMarkers = includeMarkers, includeTranscript = includeTranscript, appControl = appControl),
             if (appControl) runCatching { context.assets.open("prompt/settings_sheet.txt").bufferedReader().use { it.readText() } }.getOrElse { "" } else "",
             project?.audio?.recipes?.map { it.id } ?: emptyList(),
-            project?.audio?.music?.map { it.id } ?: emptyList()
+            project?.audio?.music?.map { it.id } ?: emptyList(),
+            project?.media ?: emptyList()
         )
     }
 

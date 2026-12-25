@@ -18,7 +18,7 @@ object DocValidation {
         val clips = p.soundEffects.map { it.id }.toSet()
         val report = ScriptValidator.report(
             p.script, clips + p.audio.sounds().keys,
-            p.audioFilePath != null, p.backgroundMusic.musicFilePath != null, p.transcript
+            p.audioFilePath != null, p.backgroundMusic.musicFilePath != null, p.transcript, p.media
         )
         val cueWarnings = SynthCues.plan(emptyList(), clips, p.audio, p.script.markers).warnings
         if (cueWarnings.isEmpty()) return report

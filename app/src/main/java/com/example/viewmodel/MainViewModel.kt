@@ -1141,6 +1141,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── Imported pictures and sounds (V3, L4.4) ───────────────────────────────
 
+    private val SWEEP_AGE_MS = 10 * 60 * 1000L
+
     private fun mediaDir(projectId: String) = File(File(getApplication<Application>().filesDir, "media"), projectId)
 
     /**
@@ -1152,7 +1154,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val files = mediaDir(project.id).listFiles() ?: return
             val history = historyFile(project.id).takeIf { it.isFile }?.readText() ?: ""
             val used = project.media.mapTo(HashSet()) { File(it.filePath).name }
-            for (f in files) if (f.name !in used && f.name !in history) f.delete()
+            // a file written a moment ago may belong to an import that has not reached the library yet
+            val old = System.currentTimeMillis() - SWEEP_AGE_MS
+            for (f in files) if (f.name !in used && f.name !in history && f.lastModified() < old) f.delete()
         }
     }
 

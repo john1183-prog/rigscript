@@ -556,12 +556,9 @@ data class GlesFigureFrame(
             val (behindResolved, frontResolved) = worldOverlays.partition { !it.inFrontOfFigure }
             // WP1.3: a layer's motion trail (physics layers with trail = true) is drawn just BEFORE the layer itself,
             // in all three groups, exactly like RigRenderer.draw's `drawGmsTrail` then `drawGmsOverlay` pairs.
-            fun draws(layer: ResolvedOverlay) =
-                if (layer.type == "media") listOfNotNull(buildOverlayMediaDraw(layer, canvasW, canvasH, media))
-                else overlayDrawsWithTrail(layer, canvasW, canvasH, minDim, appearance)
-            val behindOverlays = behindResolved.flatMap { draws(it) }
-            val frontOverlays  = frontResolved.flatMap { draws(it) }
-            val screenOverlays = screenOverlaysResolved.flatMap { draws(it) }
+            val behindOverlays = behindResolved.flatMap { overlayDrawsWithTrail(it, canvasW, canvasH, minDim, appearance, media) }
+            val frontOverlays  = frontResolved.flatMap { overlayDrawsWithTrail(it, canvasW, canvasH, minDim, appearance, media) }
+            val screenOverlays = screenOverlaysResolved.flatMap { overlayDrawsWithTrail(it, canvasW, canvasH, minDim, appearance, media) }
 
             val bgColor = (overrides.bgColor ?: appearance.exportBgColor).toInt()
             // These two are DELIBERATELY independent — see groundLineYFraction's
@@ -844,10 +841,11 @@ data class GlesFigureFrame(
 
         /** The layer's trail (if it has one) followed by the layer itself (if it draws anything): Canvas's order. */
         private fun overlayDrawsWithTrail(
-            layer: ResolvedOverlay, canvasW: Int, canvasH: Int, minDim: Float, appearance: AppearanceSettings
+            layer: ResolvedOverlay, canvasW: Int, canvasH: Int, minDim: Float, appearance: AppearanceSettings, media: MediaBitmaps?
         ): List<OverlayDraw> {
             val trail = buildTrailDraw(layer, canvasW, canvasH)
-            val item = buildOverlayDraw(layer, canvasW, canvasH, minDim, appearance)
+            val item = if (layer.type == "media") buildOverlayMediaDraw(layer, canvasW, canvasH, media)
+            else buildOverlayDraw(layer, canvasW, canvasH, minDim, appearance)
             return when {
                 trail != null && item != null -> listOf(trail, item)
                 trail != null -> listOf(trail)

@@ -164,3 +164,12 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - One item is open at a time, so control count does not grow with the bank.
 
 - L4.3 (24 Dec 2026, a15a4e1): sound only. A script naming one of the 14 ids with no imported clip was silent with a warning; it now plays the preset. Imported clips are unchanged. No golden changed. Before and after plot: `synth_presets.py`.
+
+## 25 Dec 2026: L4.4, imported pictures and sounds
+
+- A `media` section (the library; text and AI edits cannot write it, and a document that leaves it out keeps it) plus overlay `type: "media"`. Placement needs no new editing machinery.
+- A sound's level is `gain` (0 to 4) with its own `fadeIn`/`fadeOut` (default 0) and `anim[].gain`. Rejected: reusing enter/exit fades, whose 0.35 s default would blunt every short effect.
+- A video lasts until its last media layer ends. Only media layers extend it, so no older export changes length.
+- Trims are offsets into the decoded file, not copies. Removing an item removes its placements (one undo step); files are swept at the next project open once neither the library nor the saved history names them.
+- One `MediaGeometry` and one image loader feed both renderers. Proven on the emulator by `MediaSmokeTest`.
+

@@ -86,3 +86,4 @@ SynthTest.kt
 SynthCuesTest.kt
 SoundItemsTest.kt
 MediaTest.kt
+PathTest.kt

@@ -648,6 +648,10 @@ class RigRenderer {
     private fun drawGmsOverlay(canvas: Canvas, w: Int, h: Int, layer: ResolvedOverlay, appearance: AppearanceSettings) {
         if (layer.opacity <= 0.001f) return
         val minDim = min(w, h).toFloat()
+        if (layer.type == "path") { // its own origin: the middle of the drawing, not the layer's x/y
+            drawGmsPath(canvas, w, h, minDim, layer)
+            return
+        }
 
         canvas.save()
         canvas.translate(w * layer.x, h * layer.y)
@@ -666,6 +670,59 @@ class RigRenderer {
 
     private fun combinedAlpha(baseColor: Int, opacity: Float): Int =
         combinedAlphaChannel(baseColor, opacity)
+
+    /** The Canvas paths of one [com.example.engine.draw.PathGeometry.PathMesh], kept on the mesh. */
+    private class CanvasPaths(mesh: com.example.engine.draw.PathGeometry.PathMesh) {
+        val fill = pathOf(mesh.fillContours)
+        val stroke = pathOf(mesh.strokeContours)
+
+        private fun pathOf(contours: List<FloatArray>): android.graphics.Path {
+            val path = android.graphics.Path() // non-zero winding, the rule GLES's fill split follows
+            for (c in contours) {
+                path.moveTo(c[0], c[1])
+                for (i in 1 until c.size / 2) path.lineTo(c[2 * i], c[2 * i + 1])
+                path.close()
+            }
+            return path
+        }
+    }
+
+    /** A drawing (L4.6): the fill, then the stroke over it, from the geometry GLES also draws ([PathDrawing]). */
+    private fun drawGmsPath(canvas: Canvas, w: Int, h: Int, minDim: Float, layer: ResolvedOverlay) {
+        val drawing = com.example.engine.draw.PathDrawing.of(layer, w, h) ?: return
+        val mesh = drawing.mesh
+        val paths = mesh.rendererCache as? CanvasPaths ?: CanvasPaths(mesh).also { mesh.rendererCache = it }
+        canvas.save()
+        canvas.translate(drawing.originX, drawing.originY)
+        if (layer.rotationDeg != 0f) canvas.rotate(layer.rotationDeg)
+        if (layer.scale != 1f) canvas.scale(layer.scale, layer.scale)
+
+        if (layer.glow) {
+            gmsGlowPaint.color = layer.glowColor.toInt()
+            gmsGlowPaint.alpha = combinedAlpha(layer.glowColor.toInt(), layer.opacity * 0.6f)
+            gmsGlowPaint.maskFilter = android.graphics.BlurMaskFilter(
+                (layer.glowRadius * minDim).coerceAtLeast(1f), android.graphics.BlurMaskFilter.Blur.NORMAL
+            )
+            if (drawing.fillArgb != 0) canvas.drawPath(paths.fill, gmsGlowPaint)
+            if (drawing.strokeArgb != 0) canvas.drawPath(paths.stroke, gmsGlowPaint)
+            gmsGlowPaint.maskFilter = null
+        }
+
+        fun draw(path: android.graphics.Path, argb: Int, graded: Boolean) {
+            val to = drawing.gradientRgb
+            gmsShapePaint.shader = if (graded && to != null && drawing.gradientBottom > drawing.gradientTop) LinearGradient(
+                0f, drawing.gradientTop, 0f, drawing.gradientBottom,
+                argb or 0xFF000000.toInt(), to or 0xFF000000.toInt(), Shader.TileMode.CLAMP
+            ) else null
+            gmsShapePaint.color = argb
+            canvas.drawPath(path, gmsShapePaint)
+        }
+        gmsShapePaint.style = Paint.Style.FILL
+        if (drawing.fillArgb != 0) draw(paths.fill, drawing.fillArgb, true)
+        if (drawing.strokeArgb != 0) draw(paths.stroke, drawing.strokeArgb, drawing.fillArgb == 0)
+        gmsShapePaint.shader = null
+        canvas.restore()
+    }
 
     /** An imported picture around the layer's anchor (L4.4); the box and the crop come from [MediaGeometry]. */
     private fun drawGmsMedia(canvas: Canvas, w: Int, h: Int, layer: ResolvedOverlay) {

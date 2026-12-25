@@ -1,5 +1,6 @@
 package com.example.engine
 
+import com.example.engine.draw.PathDrawing
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -237,6 +238,8 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
      */
     private class GlowFbos(val fboA: Int, val texA: Int, val fboB: Int, val texB: Int)
     private val glowFbosBySize = LinkedHashMap<Long, GlowFbos>()
+    /** Where a translucent drawing is put together before it is laid over the frame (L4.6): size to (framebuffer, texture). */
+    private val unionFboBySize = LinkedHashMap<Long, Pair<Int, Int>>()
 
     private companion object {
         /** Imported pictures held as textures at once (four of the largest size). */
@@ -606,6 +609,8 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
             }
             for (f in glowFbosBySize.values) deleteGlowFbos(f)
             glowFbosBySize.clear()
+            for (f in unionFboBySize.values) deleteUnionFbo(f)
+            unionFboBySize.clear()
             if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
                 EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                 for (surface in eglSurfaces) {
@@ -1113,10 +1118,11 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
         val stride = 6   // x, y, r, g, b, a per vertex
         val buf = getVertexBuffer(n * stride)
         for (i in 0 until n) {
-            val c = argbToGlColor(colorsArgb[i])
+            val c = colorsArgb[i] // unpacked here: an array per vertex would be garbage a drawing makes by the thousand
             buf.put(toClipX(xy[i * 2], canvasW))
             buf.put(toClipY(xy[i * 2 + 1], canvasH))
-            buf.put(c[0]); buf.put(c[1]); buf.put(c[2]); buf.put(c[3])
+            buf.put(((c ushr 16) and 0xFF) / 255f); buf.put(((c ushr 8) and 0xFF) / 255f)
+            buf.put((c and 0xFF) / 255f); buf.put((c ushr 24) / 255f)
         }
         buf.position(0)
 
@@ -1843,8 +1849,71 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
                     val c = argbToGlColor(colorOverride ?: cmd.color)
                     drawOval(cmd.cx, cmd.cy, cmd.halfWidth, cmd.halfHeight, canvasW, canvasH, c[0], c[1], c[2], c[3], cmd.rotationDeg)
                 }
+                is GlesFigureFrame.OverlayDrawCommand.Mesh -> drawMesh(cmd.triangles, canvasW, canvasH, colorOverride)
             }
         }
+    }
+
+    /**
+     * A drawing's fill or stroke (L4.6). Its pieces overlap. Opaque, that does not show and they are blended straight onto
+     * the frame. Translucent, they are first written without blending into a cleared buffer (ramp first, the solid core over
+     * it, so an overlap is replaced instead of added), premultiplied, and that buffer is laid over the frame once.
+     */
+    private fun drawMesh(t: PathDrawing.Triangles, canvasW: Float, canvasH: Float, colorOverride: Int?) {
+        val alpha = colorOverride?.ushr(24) ?: t.alpha
+        if (alpha <= 0) return
+        val union = alpha < 255
+        fun colors(source: IntArray, isCore: Boolean): IntArray {
+            if (colorOverride == null && !union) return source
+            return IntArray(source.size) {
+                var c = source[it]
+                if (colorOverride != null) {
+                    val a = if (isCore) alpha else (c ushr 24) * alpha / t.alpha
+                    c = (colorOverride and 0xFFFFFF) or (a shl 24)
+                }
+                if (union) {
+                    val a = c ushr 24
+                    c = (a shl 24) or ((((c ushr 16) and 0xFF) * a / 255) shl 16) or
+                        ((((c ushr 8) and 0xFF) * a / 255) shl 8) or ((c and 0xFF) * a / 255)
+                }
+                c
+            }
+        }
+        val ramp = colors(t.rampColors, false)
+        val core = colors(t.coreColors, true)
+        if (!union) {
+            drawSolidTriangles(t.ramp, ramp, canvasW, canvasH)
+            drawSolidTriangles(t.core, core, canvasW, canvasH)
+            return
+        }
+        val bound = IntArray(1)
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, bound, 0)
+        val (fbo, texture) = ensureUnionFbo(canvasW.toInt(), canvasH.toInt())
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
+        GLES20.glClearColor(0f, 0f, 0f, 0f)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        drawSolidTriangles(t.ramp, ramp, canvasW, canvasH)
+        drawSolidTriangles(t.core, core, canvasW, canvasH)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, bound[0])
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        drawBlurPass(texture, 0f, 0f) // a step of nothing is a plain copy
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    private fun ensureUnionFbo(w: Int, h: Int): Pair<Int, Int> {
+        val key = (w.toLong() shl 32) or (h.toLong() and 0xFFFFFFFFL)
+        unionFboBySize[key]?.let { return it }
+        if (unionFboBySize.size >= MAX_GLOW_SIZES) {
+            unionFboBySize.remove(unionFboBySize.keys.first())?.let { deleteUnionFbo(it) }
+        }
+        return createFboTexture(w, h).also { unionFboBySize[key] = it }
+    }
+
+    private fun deleteUnionFbo(f: Pair<Int, Int>) {
+        GLES20.glDeleteFramebuffers(1, intArrayOf(f.first), 0)
+        GLES20.glDeleteTextures(1, intArrayOf(f.second), 0)
     }
 
     /**

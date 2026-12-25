@@ -71,7 +71,7 @@ Each object in "events". Only "timeSec" is required; omit every field you are no
 
 Each object in "overlayLayers". Required: "type", "startSec", "endSec" (endSec > startSec). Everything else has a default; omit what you do not customize. All positions and sizes are fractions of the canvas.
   id                 your label. REQUIRED if anything refers to the layer: parentLayer, a follow target, or an actTarget "layer:<id>". Make ids unique.
-  type               text | shape | particles | figure | transition | chart | media
+  type               text | shape | particles | figure | transition | chart | media | path
   shape              (type shape) rect | circle | line | arrow | cross. Default rect. For cross, width is the arm THICKNESS and height the overall height.
   x, y               center, default 0.5 / 0.5. For text, x is the center (align center), left edge (left) or right edge (right).
   slot               "upper" | "center" | "lower" (shorthand for y; overrides it). Unparented layers only.
@@ -97,6 +97,12 @@ Each object in "overlayLayers". Required: "type", "startSec", "endSec" (endSec >
   counter (text, textMode counter):  from (0), to (0), format (int), duration (seconds the count takes), text may hold {n}.
   chart (type chart):  values (up to 24 numbers), labels, labelColor, format, duration (one bar's growth), stagger; color, gradientColor, x, y, width, height, fontSize, opacity as usual.
   transition (type transition):  style, duration; color is the cover color.
+  path layer (type path), DRAW ANYTHING the other types cannot: icons, props, maps, houses, hills, sunbursts, patterns, whole backgrounds, hand lettering.
+    d = SVG-like path with ONLY M L C Q Z (capitals), every number a canvas fraction, x of the width and y of the height (on 9:16 a circle needs a y radius 9/16 of its x radius). Many shapes: start each with M.
+    stroke (ARGB; if neither stroke nor fill, color is the stroke), strokeWidth (fraction of the smaller side, 0.008), fill (ARGB, open shapes are closed for filling; a shape drawn the other way round inside another cuts a hole), gradientColor (the fill, else the stroke, shades to it top to bottom).
+    reveal [from, to] = seconds after startSec during which the line draws itself on (the fill fades in with it): use it to draw while the narration names the thing.
+    repeat { count, dx, dy, rotate, jitter, seed }: copy i moves by i*(dx, dy) and turns i*rotate degrees about the canvas centre (draw a ray from the centre, rotate 30, count 12 = sunburst; dx or dy rows = grid, rain, fences); jitter (0.003 to 0.01) makes copies look hand drawn.
+    x and y move the whole drawing from where d put it (0.5, 0.5 = as written); scale and rotation turn it about its own centre; enter/exit, anim, behavior, parenting apply. One layer per colour; later layers lie on top. A background: inFrontOfFigure false.
   media layer (type media):  media = an id from this project's PICTURES AND SOUNDS list (never invent one; with no list there is nothing to place). A PICTURE uses x, y, width, height (fractions; set one and it keeps its shape, set none and it fits inside 0.8 of the frame), fit (only when both are set) and every ordinary layer feature (enter/exit, anim, behavior, audioReact, parenting). A full-frame background is width 1, height 1, fit "cover", inFrontOfFigure false, screenSpace true. A SOUND plays from startSec to endSec, with trimSec (seconds into the file where it starts), gain (1 = as recorded, 0 to 4), fadeIn and fadeOut (seconds, default 0); anim keyframes with "gain" draw a volume curve, for example to duck under speech.
 
 Each reaction in "cameraReact": { "startSec", "endSec", "prop", "band", "amount", "smooth", "source", "gate" }, see CAMERA REACTION.
@@ -115,7 +121,7 @@ backgroundStyle: solid | gradient
 act: nod | shake_head | emphasize | react_surprise | react_think | react_laugh | react_sad | look_at | look_away | point_at
 actTarget: left | right | up | down | camera | layer:<id> | x,y (two screen fractions, y down, e.g. "0.7,0.3")
 emote: exclaim | question | sweat | sparkle | heart | idea | anger | zzz | dots
-overlay type: text | shape | particles | figure | transition | chart | media
+overlay type: text | shape | particles | figure | transition | chart | media | path
 fit (media pictures): contain | cover | stretch
 overlay shape: rect | circle | line | arrow | cross
 slot: upper | center | lower

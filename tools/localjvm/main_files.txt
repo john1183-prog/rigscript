@@ -102,3 +102,6 @@ engine/media/MediaGeometry.kt
 engine/media/MediaCues.kt
 engine/doc/MediaItems.kt
 engine/media/MediaRules.kt
+engine/draw/PathGeometry.kt
+engine/draw/PathDrawing.kt
+engine/draw/PathRules.kt

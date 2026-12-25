@@ -42,7 +42,20 @@ data class ResolvedOverlay(
     val textUnits: List<TextUnitState>? = null,
     /** Only for [type] == "media" (L4.4): the imported item's id and how a picture fills its box. */
     val media: String? = null,
-    val fit: String = "contain"
+    val fit: String = "contain",
+    /** Only for [type] == "path" (L4.6): the drawing and how much of it has been drawn. */
+    val path: PathLook? = null
+)
+
+/** What a renderer needs of a `path` layer; colours are not yet multiplied by the layer's opacity. */
+data class PathLook(
+    val d: String,
+    val repeat: com.example.data.PathRepeat?,
+    val stroke: Long?,
+    val strokeWidth: Float,
+    val fill: Long?,
+    /** Share of the stroke's length drawn so far (and of the fill's opacity), 0 to 1. */
+    val reveal: Float
 )
 
 /**
@@ -93,7 +106,9 @@ data class TimeResolvedOverlay(
     val textUnits: List<TextUnitState>? = null,
     /** Only for [type] == "media" (L4.4). */
     val media: String? = null,
-    val fit: String = "contain"
+    val fit: String = "contain",
+    /** Only for [type] == "path" (L4.6). */
+    val path: PathLook? = null
 )
 
 /**
@@ -325,7 +340,25 @@ object OverlayResolver {
             inFrontOfFigure = layer.inFrontOfFigure,
             screenSpace = layer.screenSpace,
             textUnits = textUnits,
-            media = layer.media, fit = layer.fit
+            media = layer.media, fit = layer.fit,
+            path = if (layer.type == "path") pathLook(layer, tSinceStart) else null
+        )
+    }
+
+    private fun pathLook(layer: OverlayLayer, tSinceStart: Float): PathLook? {
+        val d = layer.d?.takeIf { it.isNotBlank() } ?: return null
+        val r = layer.reveal
+        val from = if (r != null && r.size >= 2) r[0] else 0f
+        val to = r?.lastOrNull() ?: 0f
+        val shown = when {
+            r.isNullOrEmpty() -> 1f
+            to <= from -> if (tSinceStart >= from) 1f else 0f
+            else -> ((tSinceStart - from) / (to - from)).coerceIn(0f, 1f)
+        }
+        return PathLook(
+            d = d, repeat = layer.repeat,
+            stroke = layer.stroke ?: if (layer.fill == null) layer.color else null,
+            strokeWidth = layer.strokeWidth, fill = layer.fill, reveal = shown
         )
     }
 
@@ -754,7 +787,8 @@ object OverlayResolver {
                 inFrontOfFigure = p.inFrontOfFigure,
                 screenSpace = w.screenSpace,
                 textUnits = p.textUnits,
-                media = p.media, fit = p.fit
+                media = p.media, fit = p.fit,
+                path = p.path
             )
         }
     }

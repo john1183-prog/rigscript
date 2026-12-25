@@ -470,5 +470,29 @@ data class OverlayLayer(
     val trimSec: Float = 0f,
     val gain: Float = 1f,
     val fadeIn: Float = 0f,
-    val fadeOut: Float = 0f
+    val fadeOut: Float = 0f,
+    // Drawing (L4.6, only used when type == "path"). `d` holds M L C Q Z with absolute canvas fractions; x/y move the drawing
+    // from where it was written (0.5/0.5 = not at all), and scale/rotation act about its own centre. `stroke` null = `color`
+    // when there is no `fill`, else no stroke; strokeWidth is a fraction of the smaller side; gradientColor shades the fill
+    // (else the stroke) top to bottom; `reveal` = [from, to] seconds after startSec over which the stroke draws itself.
+    val d: String? = null,
+    val stroke: Long? = null,
+    val strokeWidth: Float = 0.008f,
+    val fill: Long? = null,
+    val reveal: List<Float>? = null,
+    val repeat: PathRepeat? = null
+)
+
+/**
+ * Copies of a path (L4.6): copy i is moved by `i * (dx, dy)` canvas fractions and turned `i * rotate` degrees about the canvas
+ * centre. `jitter` (fraction of the smaller side) shakes every written point, the same way for the same `seed`.
+ */
+@Serializable
+data class PathRepeat(
+    val count: Int = 1,
+    val dx: Float = 0f,
+    val dy: Float = 0f,
+    val rotate: Float = 0f,
+    val jitter: Float = 0f,
+    val seed: Int = 0
 )

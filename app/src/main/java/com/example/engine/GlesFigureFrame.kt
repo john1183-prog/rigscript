@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import com.example.data.AppearanceSettings
 import com.example.data.ReferenceOverlay
+import com.example.engine.draw.PathDrawing
 import com.example.engine.media.MediaGeometry
 import com.example.engine.media.MediaRect
 
@@ -281,6 +282,9 @@ data class GlesFigureFrame(
         data class Line(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val halfWidth: Float, val color: Int) : OverlayDrawCommand()
 
         data class Oval(val cx: Float, val cy: Float, val halfWidth: Float, val halfHeight: Float, val color: Int, val rotationDeg: Float = 0f) : OverlayDrawCommand()
+
+        /** The fill or stroke of a drawing (L4.6); its pieces overlap, so a translucent one is drawn as one union. */
+        class Mesh(val triangles: PathDrawing.Triangles) : OverlayDrawCommand()
     }
 
     /**
@@ -803,6 +807,11 @@ data class GlesFigureFrame(
                     is OverlayDrawCommand.Oval   -> OverlayDrawCommand.Oval(
                         cam.tx(cmd.cx), cam.ty(cmd.cy), cam.tLen(cmd.halfWidth), cam.tLen(cmd.halfHeight), cmd.color, cmd.rotationDeg
                     )
+                    is OverlayDrawCommand.Mesh -> {
+                        fun moved(p: FloatArray) = FloatArray(p.size) { if (it % 2 == 0) cam.tx(p[it]) else cam.ty(p[it]) }
+                        val t = cmd.triangles
+                        OverlayDrawCommand.Mesh(PathDrawing.Triangles(moved(t.core), t.coreColors, moved(t.ramp), t.rampColors, t.alpha))
+                    }
                 }
             }
             return overlay.copy(commands = transformed, glowRadiusPx = cam.tLen(overlay.glowRadiusPx))
@@ -894,6 +903,7 @@ data class GlesFigureFrame(
             "shape"  -> buildOverlayShapeDraw(layer, canvasW, canvasH, minDim)?.let { OverlayDraw.Shape(it) }
             "text"   -> buildOverlayTextDraw(layer, canvasW, canvasH)?.let { OverlayDraw.Text(it) }
             "figure" -> buildOverlayFigureDraw(layer, canvasW, canvasH, minDim, appearance)?.let { OverlayDraw.Shape(it) }
+            "path"   -> buildOverlayPathDraw(layer, canvasW, canvasH, minDim)?.let { OverlayDraw.Shape(it) }
             else     -> null   // particle layers are expanded into ordinary shape layers by OverlayResolver before this point.
         }
 
@@ -945,6 +955,20 @@ data class GlesFigureFrame(
                 maxWidthPx = TextLayoutMath.availableWidthPx(layer.align, layer.x, canvasW),
                 units = layer.textUnits,
                 opacity = if (unitMode) layer.opacity.coerceIn(0f, 1f) else 1f
+            )
+        }
+
+        /** A drawing (L4.6): the triangles of the geometry [RigRenderer] fills as paths ([PathDrawing]). */
+        private fun buildOverlayPathDraw(layer: ResolvedOverlay, canvasW: Int, canvasH: Int, minDim: Float): OverlayShapeDraw? {
+            val drawing = PathDrawing.of(layer, canvasW, canvasH) ?: return null
+            val commands = listOf(true, false).mapNotNull { fill ->
+                drawing.triangles(fill, layer.rotationDeg, layer.scale)?.let { OverlayDrawCommand.Mesh(it) }
+            }
+            val glowColor = layer.glowColor.toInt()
+            return OverlayShapeDraw(
+                commands = commands, glow = layer.glow,
+                glowColor = (RigRenderer.combinedAlphaChannel(glowColor, layer.opacity * 0.6f) shl 24) or (glowColor and 0xFFFFFF),
+                glowRadiusPx = layer.glowRadius * minDim
             )
         }
 

@@ -54,7 +54,8 @@ object AudioMixer {
     /**
      * While finishing, an encoder that has been silent this long AFTER delivering audio up to within
      * [ENCODER_TAIL_TOLERANCE_US] of the end is taken as done (some encoders never send the end-of-stream marker; the
-     * emulator smoke job found single-source mixes stalling for the whole watchdog). The result then carries a note.
+     * emulator smoke job found mixes stalling for the whole watchdog; most of those were our own lost end marker, see
+     * sawEndOfStream). The result then carries a note.
      */
     private const val FINISH_GRACE_MS = 1_500L
     private const val ENCODER_TAIL_TOLERANCE_US = 250_000L
@@ -359,11 +360,15 @@ object AudioMixer {
             var outputsDrained = 0
             var lastOutUs = -1L
             var tolerated: String? = null
+            // The end-of-stream output comes once, and either drain may be the one to take it (as in VideoExporter).
+            var sawEndOfStream = false
             val expectedEndUs = (totalFrames * usPerFrame).toLong()
             fun state() = "encoder ${encoder.name}, inputs $inputsQueued ($bytesQueued bytes), outputs $outputsDrained, " +
                 "last output at $lastOutUs us of $expectedEndUs us"
 
             fun drain(blockForEos: Boolean) {
+                // Waiting for it again after the feeding drain took it cost 1.5 s and a false warning on most exports.
+                if (sawEndOfStream) return
                 val drainWatchdog = AudioMath.NoProgressWatchdog(WATCHDOG_MS)
                 val grace = AudioMath.NoProgressWatchdog(FINISH_GRACE_MS)
                 fun progressed() { drainWatchdog.progress(); grace.progress() }
@@ -408,7 +413,10 @@ object AudioMixer {
                             }
                             val isEos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
                             encoder.releaseOutputBuffer(outIdx, false)
-                            if (isEos) return
+                            if (isEos) {
+                                sawEndOfStream = true
+                                return
+                            }
                         }
                         else -> {
                             if (!blockForEos) return

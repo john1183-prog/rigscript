@@ -118,7 +118,7 @@ object ReviewSheetExporter {
     }
 
     /** Draws any moment of the project on a [frameW] by [frameH] canvas, as export does. */
-    private fun painter(
+    private suspend fun painter(
         context: Context, project: ProjectDef, keyframes: List<BakedKeyframe>,
         amplitudeSettings: com.example.data.AmplitudeSettings, aspect: String, frameW: Int, frameH: Int, totalSec: Float
     ): (Canvas, Float) -> Unit {

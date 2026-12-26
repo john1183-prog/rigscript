@@ -173,3 +173,11 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - Trims are offsets into the decoded file, not copies. Removing an item removes its placements (one undo step); files are swept at the next project open once neither the library nor the saved history names them.
 - One `MediaGeometry` and one image loader feed both renderers. Proven on the emulator by `MediaSmokeTest`.
 
+## 26 Dec 2026: L4.6, drawings
+
+- `d` is canvas fractions, M L C Q Z only; x/y move the drawing from where it was written, scale and turn act about its own centre.
+- One geometry for both renderers: Canvas fills the contours (non-zero winding), GLES draws the same region as triangles with a half-pixel ramp. Translucent: written into a cleared buffer without blending, then laid over once. Rejected: rasterizing to a texture each frame (8 MB upload while a line draws itself).
+- `reveal` runs along the whole layer's length, line after line; the fill fades in with it.
+- The finger tool writes ordinary `path` layers, pinned to the screen by default, so a stroke lands where it was drawn.
+- LOOK CHANGE (bug fix): without narration every layer sets the video's length; before, text or shapes alone gave 1 s. With narration unchanged.
+

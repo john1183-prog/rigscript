@@ -35,6 +35,9 @@ class PathSmokeTest {
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(path)
+            // no narration, no events: the drawings alone set the length (they end at 3 s, plus the tail)
+            val seconds = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: 0L) / 1000.0
+            if (Math.abs(seconds - 4.0) > 0.3) failures += "lasts $seconds s, expected 4"
             val frame = retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST)
                 ?: return listOf("no frame at 1 s")
             fun at(x: Float, y: Float) = frame.getPixel((x * frame.width).toInt(), (y * frame.height).toInt())

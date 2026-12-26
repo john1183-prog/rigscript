@@ -168,7 +168,9 @@ object GlesExporter {
                 runCatching { BitmapFactory.decodeFile(overlay.imagePath) }.getOrNull()
             else null
 
-        val media = MediaImages(project.media)
+        // L4.5: a video is read at no less than the largest target's long side.
+        val media = MediaImages(project.media,
+            videoMaxSide = aspects.maxOf { a -> settings.dimensions(a).let { maxOf(it.first, it.second) } })
 
         val targets = ArrayList<Target>()
         var renderer: GlesFrameRenderer? = null
@@ -323,7 +325,7 @@ object GlesExporter {
             Log.i(TAG, "GLES export: $totalFrames frames x ${targets.size} target(s) -> " +
                 targets.joinToString { it.output!!.location })
 
-            val warnings = (plans.flatMap { it.notes } + audio.allWarnings + audioWriteWarnings).distinct()
+            val warnings = (plans.flatMap { it.notes } + audio.allWarnings + audioWriteWarnings + media.problems()).distinct()
             targets.map { t ->
                 ExportResult(
                     t.output!!.uri, t.output!!.location, aspectLabel ?: t.aspect, warnings,
@@ -335,6 +337,7 @@ object GlesExporter {
             // render thread; NonCancellable lets the clean-up run to the end.
             withContext(NonCancellable) {
                 renderer?.let { r -> runCatching { r.release() } }
+                media.close()
                 for (t in targets) {
                     if (!t.encoderReleased) {
                         runCatching { t.encoder.stop() }

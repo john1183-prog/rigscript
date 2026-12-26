@@ -21,7 +21,8 @@ data class MediaSound(
 )
 
 /**
- * The imported sounds a script places (L4.4), shared by preview and export: a `media` layer whose item is a sound plays
+ * The imported sounds a script places (L4.4), shared by preview and export: a `media` layer whose item is a sound, or a
+ * video with sound (L4.5), plays
  * from `startSec` to `endSec`, starting `trimSec` into the file, at `gain`, with `fadeIn`/`fadeOut` seconds and, when its
  * `anim` keyframes name `gain`, that volume curve. Pure.
  */
@@ -36,7 +37,9 @@ object MediaCues {
 
     fun plan(layers: List<OverlayLayer>, library: List<MediaItem>): List<MediaSound> {
         if (library.isEmpty()) return emptyList()
-        val sounds = library.filter { it.kind == MediaItem.AUDIO }.associateBy { it.id }
+        // a video's own sound is an imported sound like any other: same window, trim, gain and fades (L4.5)
+        val sounds = library.filter { it.kind == MediaItem.AUDIO || (it.kind == MediaItem.VIDEO && it.hasSound) }
+            .associateBy { it.id }
         if (sounds.isEmpty()) return emptyList()
         val out = ArrayList<MediaSound>()
         for (l in layers) {

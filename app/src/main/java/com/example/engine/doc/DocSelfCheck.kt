@@ -220,6 +220,19 @@ object DocSelfCheck {
             com.example.engine.AudioMath.mixChunk(out, IntArray(600), 0, 600, null, 0f, null, 0f, false, listOf(fx))
             fx.samples === pcm && fx.offset == 100 && fx.length == 200 && out[199].toInt() == 0 && out[300].toInt() == 500 && out[402].toInt() == 0
         }
+        check("a video frame is chosen by time and a seek only when it helps") {
+            val index = com.example.engine.media.VideoFrameIndex.of(
+                longArrayOf(0, 100_100, 33_367, 66_733, 133_467, 166_833), booleanArrayOf(true, false, false, false, true, false))
+            index.indexAt(1f / 30f) == 1 && index.indexAt(9f) == 5 && index.seekFrom(1, 2) == -1 &&
+                index.seekFrom(0, 5) == 4 && index.seekFrom(4, 2) == 0
+        }
+        check("a video's sound plays like an imported sound and a silent one does not") {
+            val clip = com.example.data.MediaItem("clip", com.example.data.MediaItem.VIDEO, "c.mp4", "/p/c.mp4", 640, 360, 5f, true)
+            val layer = OverlayLayer(type = "media", media = "clip", startSec = 1f, endSec = 3f, trimSec = 0.5f)
+            val sounds = com.example.engine.media.MediaCues.plan(listOf(layer), listOf(clip))
+            sounds.size == 1 && sounds[0].trimSec == 0.5f && sounds[0].lengthSec == 2f &&
+                com.example.engine.media.MediaCues.plan(listOf(layer), listOf(clip.copy(hasSound = false))).isEmpty()
+        }
         check("a drawing is added from text and its rows edit it") {
             val s = DocStore(base, codec)
             val placed = s.applyText("{\"script\":{\"overlayLayers\":[{\"type\":\"path\",\"d\":\"M0.2 0.5 L0.8 0.5\",\"startSec\":0,\"endSec\":2,\"repeat\":{\"count\":3,\"dy\":0.1}}]}}")

@@ -11,6 +11,8 @@ on:
       - 'app/src/main/java/com/example/engine/Audio*.kt'
       - 'app/src/main/java/com/example/engine/RigRenderer.kt'
       - 'app/src/main/java/com/example/engine/draw/**'
+      - 'app/src/main/java/com/example/engine/media/**'
+      - 'app/src/main/java/com/example/engine/Media*.kt'
       - 'app/src/main/java/com/example/engine/Diagnostics*.kt'
       - 'app/src/main/java/com/example/engine/ChunkedText.kt'
       - 'app/src/main/java/com/example/db/**'

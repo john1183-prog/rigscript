@@ -13,28 +13,47 @@ import com.example.data.MediaItem
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
-/** Where a renderer gets the picture of a `media` layer. Null means "draw nothing" (a sound, or not loaded yet). */
+/**
+ * Where a renderer gets the picture of a `media` layer: for a video, the frame [sourceSec] into the file, [stream]
+ * naming the layers that show the same file time. Null means "draw nothing" (a sound, or not loaded yet).
+ */
 fun interface MediaBitmaps {
-    fun bitmap(id: String?): Bitmap?
+    fun bitmap(id: String?, sourceSec: Float, stream: Long): Bitmap?
 }
 
 /**
- * The pictures of one project (L4.4): decoded upright, at most [MAX_SIDE] pixels on the long side, and kept in one
- * cache of [CACHE_BYTES] shared by preview and export. An unknown id or an unreadable file gives a labelled grey box,
- * the same one in both renderers.
+ * The pictures and video frames of one project (L4.4, L4.5). Pictures are decoded upright, at most [MAX_SIDE] pixels on
+ * the long side, and kept in one cache of [CACHE_BYTES] shared by preview and export. Video frames come from
+ * [VideoFrames], reduced by a whole factor when the file is at least twice [videoMaxSide]. An unknown id or an
+ * unreadable file gives a labelled grey box, the same one in both renderers. [close] it when done: videos hold decoders.
  *
  * With [onLoaded] set (the preview) a picture that is not cached yet is decoded in the background and [onLoaded] is
  * called when it is there; without it (export) [bitmap] decodes on the calling thread, so no frame is ever missing one.
  */
-class MediaImages(library: List<MediaItem>, private val onLoaded: (() -> Unit)? = null) : MediaBitmaps {
+class MediaImages(
+    library: List<MediaItem>, private val onLoaded: (() -> Unit)? = null, videoMaxSide: Int = MAX_SIDE
+) : MediaBitmaps, java.io.Closeable {
     private val items = library.associateBy { it.id }
+    private val videos = VideoFrames(videoMaxSide, onLoaded)
 
-    override fun bitmap(id: String?): Bitmap? {
-        val item = items[id] ?: return placeholder(id ?: "?")
+    /** Videos that could not be decoded, as lines for the export's warnings. */
+    fun problems(): List<String> = videos.problems()
+
+    /** Gives the video decoders back; they are opened again when a frame is next asked for. */
+    fun releaseDecoders() = videos.release()
+
+    override fun close() = videos.close()
+
+    override fun bitmap(id: String?, sourceSec: Float, stream: Long): Bitmap? {
+        val item = items[id] ?: return placeholder(id ?: "?", "media")
+        if (item.kind == MediaItem.VIDEO) {
+            return videos.frame(item.filePath, sourceSec, stream)
+                ?: if (videos.isBroken(item.filePath)) placeholder(item.id, "video") else null
+        }
         if (item.kind != MediaItem.IMAGE) return null
         cache.get(item.filePath)?.let { return it }
-        if (item.filePath in broken) return placeholder(item.id)
-        val notify = onLoaded ?: return load(item) ?: placeholder(item.id)
+        if (item.filePath in broken) return placeholder(item.id, "picture")
+        val notify = onLoaded ?: return load(item) ?: placeholder(item.id, "picture")
         if (loading.add(item.filePath)) loader.execute {
             load(item)
             loading.remove(item.filePath)
@@ -108,12 +127,12 @@ class MediaImages(library: List<MediaItem>, private val onLoaded: (() -> Unit)? 
             return if (matrix.isIdentity) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
         }
 
-        private fun placeholder(label: String): Bitmap = placeholders.getOrPut(label) {
+        private fun placeholder(label: String, what: String): Bitmap = placeholders.getOrPut("$what $label") {
             val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             canvas.drawColor(Color.rgb(96, 96, 104))
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 24f; textAlign = Paint.Align.CENTER }
-            canvas.drawText("missing picture", 160f, 80f, paint)
+            canvas.drawText("missing $what", 160f, 80f, paint)
             canvas.drawText(label.take(24), 160f, 116f, paint)
             bitmap
         }

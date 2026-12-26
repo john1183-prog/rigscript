@@ -601,6 +601,7 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
             if (mediaTextures.isNotEmpty()) {
                 GLES20.glDeleteTextures(mediaTextures.size, mediaTextures.values.toIntArray(), 0)
                 mediaTextures.clear()
+                mediaGenerations.clear()
                 mediaTextureBytes = 0L
             }
             if (refTextTextureCache.isNotEmpty()) {
@@ -1368,15 +1369,25 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
 
     /** Textures of imported pictures, uploaded once per bitmap, least recently used dropped past the budget. */
     private val mediaTextures = LinkedHashMap<Bitmap, Int>(16, 0.75f, true)
+    /** A video writes its next frame into the same bitmap (L4.5): the generation says when to upload again. */
+    private val mediaGenerations = HashMap<Bitmap, Int>()
     private var mediaTextureBytes = 0L
 
     private fun ensureMediaTexture(bitmap: Bitmap): Int {
-        mediaTextures[bitmap]?.let { return it }
+        mediaTextures[bitmap]?.let { texture ->
+            if (mediaGenerations[bitmap] != bitmap.generationId) {
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+                GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bitmap)
+                mediaGenerations[bitmap] = bitmap.generationId
+            }
+            return texture
+        }
         val oldest = mediaTextures.entries.iterator()
         while (mediaTextureBytes + bitmap.allocationByteCount > MEDIA_TEXTURE_BYTES && oldest.hasNext()) {
             val e = oldest.next()
             GLES20.glDeleteTextures(1, intArrayOf(e.value), 0)
             mediaTextureBytes -= e.key.allocationByteCount
+            mediaGenerations.remove(e.key)
             oldest.remove()
         }
         val ids = IntArray(1)
@@ -1388,6 +1399,7 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
         mediaTextures[bitmap] = ids[0]
+        mediaGenerations[bitmap] = bitmap.generationId
         mediaTextureBytes += bitmap.allocationByteCount
         return ids[0]
     }

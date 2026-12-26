@@ -59,7 +59,8 @@ object ReviewSheetExporter {
             totalSec, frameW, frameH
         )
 
-        val paint = painter(context, project, keyframes, amplitudeSettings, aspect, frameW, frameH, totalSec)
+        val media = MediaImages(project.media, videoMaxSide = max(frameW, frameH))
+        val paint = painter(context, project, keyframes, amplitudeSettings, aspect, frameW, frameH, totalSec, media)
         val frameBitmap = Bitmap.createBitmap(frameW, frameH, Bitmap.Config.ARGB_8888)
         val frameCanvas = Canvas(frameBitmap)
 
@@ -73,7 +74,7 @@ object ReviewSheetExporter {
             textSize = ReviewSheetPlan.LABEL_H * 0.5f
         }
         val files = ArrayList<File>()
-        for (sheet in plan.sheets) {
+        media.use { for (sheet in plan.sheets) {
             val sheetBitmap = Bitmap.createBitmap(sheet.layout.width, sheet.layout.height, Bitmap.Config.ARGB_8888)
             val sheetCanvas = Canvas(sheetBitmap)
             sheetCanvas.drawColor(SHEET_BACKGROUND)
@@ -94,7 +95,7 @@ object ReviewSheetExporter {
             out.outputStream().use { sheetBitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             sheetBitmap.recycle()
             files += out
-        }
+        } }
         frameBitmap.recycle()
         val prompt = File(dir, "review_prompt.txt")
         prompt.writeText(ReviewSheetPlan.reviewPrompt(plan), Charsets.UTF_8)
@@ -113,14 +114,17 @@ object ReviewSheetExporter {
         val h = max(2, (h0 * shrink).roundToInt())
         val totalSec = max(timeSec + 1f, project.audioDurationSec)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        painter(context, project, keyframes, amplitudeSettings, aspect, w, h, totalSec)(Canvas(bitmap), timeSec)
+        MediaImages(project.media, videoMaxSide = max(w, h)).use { media ->
+            painter(context, project, keyframes, amplitudeSettings, aspect, w, h, totalSec, media)(Canvas(bitmap), timeSec)
+        }
         bitmap
     }
 
     /** Draws any moment of the project on a [frameW] by [frameH] canvas, as export does. */
     private suspend fun painter(
         context: Context, project: ProjectDef, keyframes: List<BakedKeyframe>,
-        amplitudeSettings: com.example.data.AmplitudeSettings, aspect: String, frameW: Int, frameH: Int, totalSec: Float
+        amplitudeSettings: com.example.data.AmplitudeSettings, aspect: String, frameW: Int, frameH: Int, totalSec: Float,
+        media: MediaImages
     ): (Canvas, Float) -> Unit {
         val appearance = project.appearance
         @Suppress("DEPRECATION")
@@ -146,7 +150,6 @@ object ReviewSheetExporter {
                     appearance.rootAnchorX, appearance.rootAnchorY, appearance.characterScale))
         }
         val renderer = RigRenderer()
-        val media = MediaImages(project.media)
         return { canvas, timeSec ->
             val envIdx = if (envelope.isNotEmpty()) (timeSec * envFps).toInt().coerceIn(0, envelope.size - 1) else -1
             val rawAmp = if (envIdx >= 0) envelope[envIdx] else 0f

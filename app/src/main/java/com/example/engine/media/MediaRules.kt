@@ -9,6 +9,9 @@ import com.example.engine.Severity
 object MediaRules {
     private const val LISTED = 8
 
+    /** Video decoders kept open at once (a performance guard: more videos still show, but export crawls). */
+    const val MAX_VIDEOS_AT_ONCE = 4
+
     fun findings(
         layers: List<OverlayLayer>, library: List<MediaItem>,
         fileMissing: (String) -> Boolean = { it.isNotEmpty() && !java.io.File(it).isFile }
@@ -24,22 +27,38 @@ object MediaRules {
 
         val unknown = placed.filter { byId[it.media] == null }
         if (unknown.isNotEmpty()) {
-            val have = library.joinToString { it.id }.ifEmpty { "none yet: import a picture or a sound in the Media tab" }
+            val have = library.joinToString { it.id }.ifEmpty { "none yet: import a picture, a sound or a video in the Media tab" }
             warn("Media layer(s) whose media id is not in this project: ${names(unknown)}",
                 "Set media to one of the imported ids ($have), or remove the layer.")
         }
         val gone = placed.mapNotNull { byId[it.media] }.distinct().filter { fileMissing(it.filePath) }
         if (gone.isNotEmpty()) warn("Imported media file(s) missing from this device: ${gone.take(LISTED).joinToString { it.id }}",
             "Import the file again in the Media tab.")
-        val badFit = placed.filter { byId[it.media]?.kind == MediaItem.IMAGE && it.fit !in MediaGeometry.FITS }
+        val badFit = placed.filter { byId[it.media]?.kind.let { k -> k == MediaItem.IMAGE || k == MediaItem.VIDEO } &&
+            it.fit !in MediaGeometry.FITS }
         if (badFit.isNotEmpty()) warn("Unknown media fit, treated as contain: ${names(badFit)}",
             "Use one of these for fit: ${MediaGeometry.FITS.joinToString()}.")
         val past = placed.filter {
             val item = byId[it.media]
-            item != null && item.kind == MediaItem.AUDIO && item.durationSec > 0f && it.trimSec >= item.durationSec
+            item != null && item.kind != MediaItem.IMAGE && item.durationSec > 0f && it.trimSec >= item.durationSec
         }
-        if (past.isNotEmpty()) warn("Media layer(s) whose trimSec is at or past the end of the sound, so nothing plays: ${names(past)}",
-            "Make trimSec smaller than the sound's length.")
+        if (past.isNotEmpty()) warn(
+            "Media layer(s) whose trimSec is at or past the end of the file, so nothing plays (a video holds its last frame): ${names(past)}",
+            "Make trimSec smaller than the file's length.")
+        val crowd = videosAtOnce(placed.filter { byId[it.media]?.kind == MediaItem.VIDEO })
+        if (crowd > MAX_VIDEOS_AT_ONCE) warn("$crowd videos play at the same time, which makes preview and export very slow",
+            "Keep at most $MAX_VIDEOS_AT_ONCE videos on screen at once.")
         return out
+    }
+
+    /** The most different video streams (file, start, trim) on screen at one moment. */
+    fun videosAtOnce(videos: List<OverlayLayer>): Int {
+        val streams = videos.filter { it.endSec > it.startSec }.distinctBy { listOf(it.media, it.startSec, it.trimSec, it.endSec) }
+        // ends sort before starts at the same moment: one clip following another is not two at once
+        val edges = streams.flatMap { listOf(it.startSec to 1, it.endSec to -1) }.sortedWith(compareBy({ it.first }, { it.second }))
+        var now = 0
+        var most = 0
+        for ((_, step) in edges) { now += step; if (now > most) most = now }
+        return most
     }
 }

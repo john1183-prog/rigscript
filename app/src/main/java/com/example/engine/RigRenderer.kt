@@ -726,7 +726,7 @@ class RigRenderer {
 
     /** An imported picture around the layer's anchor (L4.4); the box and the crop come from [MediaGeometry]. */
     private fun drawGmsMedia(canvas: Canvas, w: Int, h: Int, layer: ResolvedOverlay) {
-        val bitmap = frameMedia?.bitmap(layer.media) ?: return
+        val bitmap = frameMedia?.bitmap(layer.media, layer.mediaSec, layer.mediaStream) ?: return
         val r = MediaGeometry.place(w, h, layer.width, layer.height, bitmap.width, bitmap.height, layer.fit) ?: return
         mediaSrc.set(
             Math.round(r.u0 * bitmap.width), Math.round(r.v0 * bitmap.height),

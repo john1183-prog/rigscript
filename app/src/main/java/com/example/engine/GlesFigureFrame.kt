@@ -766,7 +766,7 @@ data class GlesFigureFrame(
 
         private fun buildOverlayMediaDraw(layer: ResolvedOverlay, canvasW: Int, canvasH: Int, media: MediaBitmaps?): OverlayDraw? {
             if (layer.opacity <= 0.001f) return null
-            val bitmap = media?.bitmap(layer.media) ?: return null
+            val bitmap = media?.bitmap(layer.media, layer.mediaSec, layer.mediaStream) ?: return null
             val rect = MediaGeometry.place(canvasW, canvasH, layer.width, layer.height, bitmap.width, bitmap.height, layer.fit)
                 ?: return null
             return OverlayDraw.Media(OverlayMediaDraw(bitmap, rect, layer.x * canvasW, layer.y * canvasH,

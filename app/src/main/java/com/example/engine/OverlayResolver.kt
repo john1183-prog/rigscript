@@ -1,5 +1,6 @@
 package com.example.engine
 
+import com.example.engine.media.VideoClock
 import com.example.data.OverlayAnimKeyframe
 import com.example.data.OverlayLayer
 
@@ -43,6 +44,9 @@ data class ResolvedOverlay(
     /** Only for [type] == "media" (L4.4): the imported item's id and how a picture fills its box. */
     val media: String? = null,
     val fit: String = "contain",
+    /** L4.5: how far into a video file this moment is, and which layers share that position. */
+    val mediaSec: Float = 0f,
+    val mediaStream: Long = 0L,
     /** Only for [type] == "path" (L4.6): the drawing and how much of it has been drawn. */
     val path: PathLook? = null
 )
@@ -107,6 +111,9 @@ data class TimeResolvedOverlay(
     /** Only for [type] == "media" (L4.4). */
     val media: String? = null,
     val fit: String = "contain",
+    /** L4.5: how far into a video file this moment is, and which layers share that position. */
+    val mediaSec: Float = 0f,
+    val mediaStream: Long = 0L,
     /** Only for [type] == "path" (L4.6). */
     val path: PathLook? = null
 )
@@ -341,6 +348,8 @@ object OverlayResolver {
             screenSpace = layer.screenSpace,
             textUnits = textUnits,
             media = layer.media, fit = layer.fit,
+            mediaSec = if (layer.type == "media") VideoClock.sourceSec(timeSec, layer.startSec, layer.trimSec) else 0f,
+            mediaStream = if (layer.type == "media") VideoClock.stream(layer.startSec, layer.trimSec) else 0L,
             path = if (layer.type == "path") pathLook(layer, tSinceStart) else null
         )
     }
@@ -787,7 +796,7 @@ object OverlayResolver {
                 inFrontOfFigure = p.inFrontOfFigure,
                 screenSpace = w.screenSpace,
                 textUnits = p.textUnits,
-                media = p.media, fit = p.fit,
+                media = p.media, fit = p.fit, mediaSec = p.mediaSec, mediaStream = p.mediaStream,
                 path = p.path
             )
         }

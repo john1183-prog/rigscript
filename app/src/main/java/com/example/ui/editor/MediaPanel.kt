@@ -47,9 +47,9 @@ fun MediaPanel(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Imported", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = onDraw) { Text("Draw") }
-                TextButton(onClick = { picker.launch(arrayOf("image/*", "audio/*")) }) { Text("Import") }
+                TextButton(onClick = { picker.launch(arrayOf("image/*", "audio/*", "video/*")) }) { Text("Import") }
             }
-            if (library.isEmpty()) Text("Draw on the video, or import a picture or a sound and place it at the playhead.", style = MaterialTheme.typography.bodySmall)
+            if (library.isEmpty()) Text("Draw on the video, or import a picture, a sound or a video and place it at the playhead.", style = MaterialTheme.typography.bodySmall)
         }
         items(library) { m ->
             Card(Modifier.fillMaxWidth()) {
@@ -57,7 +57,12 @@ fun MediaPanel(
                     Column(Modifier.weight(1f)) {
                         Text(m.id, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            if (m.kind == MediaItem.AUDIO) "sound, ${"%.1f".format(m.durationSec)} s" else "picture, ${m.width}x${m.height}",
+                            when (m.kind) {
+                                MediaItem.AUDIO -> "sound, ${"%.1f".format(m.durationSec)} s"
+                                MediaItem.VIDEO -> "video, ${m.width}x${m.height}, ${"%.1f".format(m.durationSec)} s" +
+                                    if (m.hasSound) "" else ", silent"
+                                else -> "picture, ${m.width}x${m.height}"
+                            },
                             style = MaterialTheme.typography.labelSmall
                         )
                     }

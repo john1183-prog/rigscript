@@ -29,7 +29,7 @@ object MediaItems {
             add(key, SettingType.BOOL, label, null, null, null, null, null, null, false, get)
 
         val ids = library.map { it.id }
-        add("media", SettingType.CHOICE, "Picture or sound", null, null, null, null, ids, null, false) { it.media ?: "" }
+        add("media", SettingType.CHOICE, "Picture, sound or video", null, null, null, null, ids, null, false) { it.media ?: "" }
         num("startSec", "Starts at", 0.0, 600.0, 0.1, "s") { it.startSec }
         num("endSec", "Ends at", 0.1, 600.0, 0.1, "s") { it.endSec }
         if (kind != MediaItem.AUDIO) {
@@ -73,7 +73,7 @@ object MediaItems {
         val used = layers.mapTo(HashSet()) { it.id }
         var n = 1
         while ("${item.id}$n" in used) n++
-        val length = if (item.kind == MediaItem.AUDIO && item.durationSec > 0f) item.durationSec else 3f
+        val length = if (item.kind != MediaItem.IMAGE && item.durationSec > 0f) item.durationSec else 3f
         val end = Math.round((start + length) * 100f) / 100f
         return if (item.kind == MediaItem.AUDIO) OverlayLayer(id = "${item.id}$n", type = "media", media = item.id, startSec = start, endSec = end)
         else OverlayLayer(id = "${item.id}$n", type = "media", media = item.id, startSec = start, endSec = end, y = 0.35f, width = 0.6f)

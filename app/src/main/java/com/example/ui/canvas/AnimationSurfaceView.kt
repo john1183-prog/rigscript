@@ -91,6 +91,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
     override fun surfaceChanged(h: SurfaceHolder, fmt: Int, w: Int, h2: Int) {}
     override fun surfaceDestroyed(h: SurfaceHolder) {
         renderHandler.post { synthPlayer.sync(engine.currentTimeSec, false) }
+        renderHandler.post { media?.releaseDecoders() }     // an export or another app may need them
         surfaceReady = false
         renderHandler.removeCallbacks(frameRunnable)
     }
@@ -106,6 +107,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
     private var loadedLibrary: List<com.example.data.MediaItem>? = null
     /** Render thread only. */
     private var media: com.example.engine.MediaImages? = null
+    private val PREVIEW_VIDEO_SIDE = 960
     private var loadedOverlays: List<com.example.data.OverlayLayer>? = null
     private var loadedCameraReact: List<com.example.data.CameraReactWindow>? = null
 
@@ -158,7 +160,11 @@ class AnimationSurfaceView @JvmOverloads constructor(
         if (library !== loadedLibrary) {
             loadedLibrary = library
             // the frame loop redraws all the time, so a picture appears as soon as it has loaded
-            renderHandler.post { media = com.example.engine.MediaImages(library) {} }
+            renderHandler.post {
+                media?.close()
+                // L4.5: the preview reads video smaller than export does, to keep up while playing
+                media = com.example.engine.MediaImages(library, {}, PREVIEW_VIDEO_SIDE)
+            }
         }
         val args = listOf<Any>(cues, clips, bank, markers, layers, library)
         if (loadedSynth?.let { old -> old.indices.all { old[it] === args[it] } } == true) return
@@ -274,6 +280,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
         renderHandler.removeCallbacks(frameRunnable)
         soundEffectPlayer.release()
         synthPlayer.release()
+        renderHandler.post { media?.close(); media = null }   // quitSafely still runs what is already queued
         renderThread.quitSafely()
     }
 

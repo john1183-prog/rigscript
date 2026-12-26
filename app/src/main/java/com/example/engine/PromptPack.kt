@@ -45,9 +45,12 @@ object PromptPack {
     fun mediaSection(library: List<MediaItem>): String {
         val items = library.filter { it.id.isNotBlank() }
         if (items.isEmpty()) return ""
-        return "\n\nPICTURES AND SOUNDS imported in this project (place one with an overlay layer of type \"media\", media = its id): " +
+        return "\n\nPICTURES, SOUNDS AND VIDEOS imported in this project (place one with an overlay layer of type \"media\", media = its id): " +
             items.joinToString(", ") {
-                if (it.kind == MediaItem.AUDIO) "${it.id} (sound, ${Math.round(it.durationSec * 10f) / 10f} s)"
+                val seconds = Math.round(it.durationSec * 10f) / 10f
+                if (it.kind == MediaItem.AUDIO) "${it.id} (sound, $seconds s)"
+                else if (it.kind == MediaItem.VIDEO)
+                    "${it.id} (video, ${it.width}x${it.height}, $seconds s, ${if (it.hasSound) "with sound" else "silent"})"
                 else "${it.id} (picture, ${it.width}x${it.height})"
             }
     }

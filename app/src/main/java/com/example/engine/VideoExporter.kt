@@ -188,7 +188,9 @@ object VideoExporter {
         // about preview and export running on DIFFERENT threads at the same
         // time; that doesn't apply between targets within one export call.)
         val renderer = RigRenderer()
-        val media = MediaImages(project.media)
+        // L4.5: a video is read at no less than the largest target's long side.
+        val media = MediaImages(project.media,
+            videoMaxSide = aspectsToExport.maxOf { a -> settings.dimensions(a).let { maxOf(it.first, it.second) } })
 
         // V2 — reference overlay image decoded ONCE up front, shared by every
         // target — I/O + allocation must never happen inside the per-frame loop.
@@ -472,10 +474,11 @@ object VideoExporter {
             Log.i(TAG, "Exported $totalFrames frames x ${targets.size} target(s) -> " +
                 targets.joinToString { it.output.location })
 
-            val warnings = (audio.allWarnings + audioWriteWarnings).distinct()
+            val warnings = (audio.allWarnings + audioWriteWarnings + media.problems()).distinct()
             targets.map { ExportResult(it.output.uri, it.output.location, it.aspectLabel, warnings, "CANVAS", it.encoderName, it.width, it.height, fps) }
 
         } finally {
+            media.close()
             for (t in targets) {
                 t.bitmap.recycle()
                 // Release hardware resources if the success path didn't get there —

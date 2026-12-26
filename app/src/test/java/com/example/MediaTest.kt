@@ -209,6 +209,38 @@ class MediaTest {
     }
 
     @Test
+    fun aVideoIsPlacedLikeAPictureAndHeardLikeASound() {
+        val clip = MediaItem("clip", MediaItem.VIDEO, "c.mp4", "/p/c.mp4", 640, 360, 5f, hasSound = true)
+        val silent = clip.copy(id = "mute", hasSound = false)
+        val all = library + clip + silent
+        // sound: the video with a track, not the silent one, not the picture
+        val sounds = MediaCues.plan(listOf(layer("clip"), layer("mute"), layer("map")), all)
+        assertEquals(1, sounds.size)
+        assertEquals("/p/c.mp4", sounds[0].path)
+        // rows: both where it is and how it sounds
+        val rows = MediaItems.rows(0, layer("clip"), all).map { it.path.last() }
+        assertTrue(rows.toString(), "width" in rows && "trimSec" in rows && "gain" in rows)
+        val placed = MediaItems.place(emptyList(), clip, 2f)
+        near("the whole file", 7f, placed.endSec)
+        assertTrue("shown", placed.width != null)
+        val text = PromptPack.mediaSection(listOf(clip, silent))
+        assertTrue(text, text.contains("clip (video, 640x360, 5.0 s, with sound)") && text.contains("mute (video, 640x360, 5.0 s, silent)"))
+    }
+
+    @Test
+    fun tooManyVideosAtOnceAndATrimPastTheEndAreSaid() {
+        val clip = MediaItem("clip", MediaItem.VIDEO, "c.mp4", "", 640, 360, 5f)
+        fun at(start: Float, trim: Float = 0f) = layer("clip", start, start + 2f).copy(trimSec = trim)
+        assertEquals(1, MediaRules.videosAtOnce(listOf(at(0f), at(2f), at(4f))))            // one after another
+        assertEquals(2, MediaRules.videosAtOnce(listOf(at(0f), at(1f), at(3f))))
+        assertEquals(1, MediaRules.videosAtOnce(listOf(at(0f), at(0f))))                    // the same moment of one file
+        val five = (0 until 5).map { at(0f, it.toFloat() / 10f) }
+        assertTrue(MediaRules.findings(five, listOf(clip)).any { "5 videos" in it.message })
+        assertTrue(MediaRules.findings(five.take(4), listOf(clip)).isEmpty())
+        assertTrue(MediaRules.findings(listOf(at(0f, trim = 5f)), listOf(clip)).any { "trimSec" in it.message })
+    }
+
+    @Test
     fun idsComeFromFileNamesAndThePackListsThem() {
         assertEquals("my_map", MediaItems.freshId(emptyList(), "My Map!.PNG"))
         assertEquals("map_2", MediaItems.freshId(library, "map.jpg"))
@@ -216,6 +248,6 @@ class MediaTest {
         val text = PromptPack.mediaSection(library)
         assertTrue(text, text.contains("map (picture, 400x200)") && text.contains("hit (sound, 2.0 s)"))
         assertEquals("", PromptPack.mediaSection(emptyList()))
-        assertTrue(PromptPack.build("BASE", emptyList(), emptyList(), emptyList(), media = library).contains("PICTURES AND SOUNDS"))
+        assertTrue(PromptPack.build("BASE", emptyList(), emptyList(), emptyList(), media = library).contains("PICTURES, SOUNDS AND VIDEOS"))
     }
 }

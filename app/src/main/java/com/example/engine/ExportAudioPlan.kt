@@ -1,6 +1,8 @@
 package com.example.engine
 
+import com.example.data.OverlayLayer
 import com.example.data.SoundEffectClip
+import com.example.engine.media.MediaCues
 
 /**
  * Pure planning for the audio of an export (WP1.1): which of the three behaviours applies, which sound-effect
@@ -39,6 +41,21 @@ object ExportAudioPlan {
 
     /** Export length: the later of the script end and the audio, plus a one-second tail (shared by both backends). */
     fun totalSec(scriptEndSec: Float, audioDurationSec: Float): Float = maxOf(scriptEndSec, audioDurationSec) + 1f
+
+    /**
+     * Where what there is to see or hear ends. Imported media always counts. The other layers (text, shapes, drawings) count
+     * only when there is no narration: with one, speech sets the length as before; without one, a video made only of them
+     * would otherwise be cut to the one-second tail.
+     */
+    fun contentEndSec(scriptEndSec: Float, layers: List<OverlayLayer>, audioDurationSec: Float): Float {
+        var end = maxOf(scriptEndSec, MediaCues.endSec(layers))
+        if (audioDurationSec > 0f) return end
+        for (l in layers) {
+            val last = if (l.type == "transition") l.startSec + l.duration else l.endSec
+            if (last.isFinite() && last > end && l.startSec < last) end = last
+        }
+        return end
+    }
 
     /** A script cue whose clip is in the project's library, ready for the mixer. */
     data class ResolvedCue(val timeSec: Float, val filePath: String, val volume: Float)

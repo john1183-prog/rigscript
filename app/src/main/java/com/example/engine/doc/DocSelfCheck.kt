@@ -220,6 +220,19 @@ object DocSelfCheck {
             com.example.engine.AudioMath.mixChunk(out, IntArray(600), 0, 600, null, 0f, null, 0f, false, listOf(fx))
             fx.samples === pcm && fx.offset == 100 && fx.length == 200 && out[199].toInt() == 0 && out[300].toInt() == 500 && out[402].toInt() == 0
         }
+        check("a drawing is added from text and its rows edit it") {
+            val s = DocStore(base, codec)
+            val placed = s.applyText("{\"script\":{\"overlayLayers\":[{\"type\":\"path\",\"d\":\"M0.2 0.5 L0.8 0.5\",\"startSec\":0,\"endSec\":2,\"repeat\":{\"count\":3,\"dy\":0.1}}]}}")
+            val layer = s.state.project.script.overlayLayers.singleOrNull()
+            placed is ApplyResult.Applied && layer != null && layer.repeat?.count == 3 &&
+                DrawingItems.rows(0, layer).any { it.path.last() == "strokeWidth" && it.valueIn(s.state) is J.Num }
+        }
+        check("a drawing's geometry fills, strokes and reveals") {
+            val flat = com.example.engine.draw.PathGeometry.flatten("M0.1 0.1 L0.9 0.1 L0.9 0.9 L0.1 0.9 Z", null, 100, 100)
+            val mesh = com.example.engine.draw.PathGeometry.mesh(flat, 2f, true, 0.25f)
+            flat.length > 319f && flat.length < 321f && mesh.fillTriangles.size == 12 && mesh.strokeContours.isNotEmpty() &&
+                com.example.engine.draw.PathGeometry.parse("M0 0 X").error != null
+        }
         return Result(total, failures)
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.MediaItem
 import com.example.data.OverlayLayer
+import com.example.engine.doc.DrawingItems
 import com.example.engine.doc.MediaItems
 import com.example.ui.common.RegistryControl
 import com.example.ui.common.RegistryTypedControl
@@ -31,7 +32,7 @@ private val TYPED = setOf("startSec", "endSec", "trimSec")
 @Composable
 fun MediaPanel(
     vm: MainViewModel, library: List<MediaItem>, layers: List<OverlayLayer>, playheadSec: () -> Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier, onDraw: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -39,15 +40,16 @@ fun MediaPanel(
     }
     var open by remember { mutableStateOf<Int?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
-    val placed = remember(layers) { layers.indices.filter { layers[it].type == "media" } }
+    val placed = remember(layers) { layers.indices.filter { layers[it].type == "media" || layers[it].type == "path" } }
 
     LazyColumn(modifier, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Imported", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = onDraw) { Text("Draw") }
                 TextButton(onClick = { picker.launch(arrayOf("image/*", "audio/*")) }) { Text("Import") }
             }
-            if (library.isEmpty()) Text("Import a picture or a sound, then place it at the playhead.", style = MaterialTheme.typography.bodySmall)
+            if (library.isEmpty()) Text("Draw on the video, or import a picture or a sound and place it at the playhead.", style = MaterialTheme.typography.bodySmall)
         }
         items(library) { m ->
             Card(Modifier.fillMaxWidth()) {
@@ -75,13 +77,15 @@ fun MediaPanel(
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                     TextButton(onClick = { open = if (open == i) null else i }, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            (if (open == i) "▾ " else "▸ ") + "${layer.media ?: "(none)"}  ${layer.startSec} to ${layer.endSec} s",
+                            (if (open == i) "▾ " else "▸ ") +
+                                "${if (layer.type == "path") layer.id.ifBlank { "drawing" } else layer.media ?: "(none)"}  ${layer.startSec} to ${layer.endSec} s",
                             Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (open == i) {
                         // keyed on the layer's id too, so a text box never keeps what was typed for another layer
-                        for (def in MediaItems.rows(i, layer, library)) key(i, layer.id, def.pointer) {
+                        val rows = if (layer.type == "path") DrawingItems.rows(i, layer) else MediaItems.rows(i, layer, library)
+                        for (def in rows) key(i, layer.id, def.pointer) {
                             val stable = remember(i, layer.id, def.pointer, def.choices) { def }
                             if (def.path.last() in TYPED) RegistryTypedControl(vm, stable) else RegistryControl(vm, stable)
                         }

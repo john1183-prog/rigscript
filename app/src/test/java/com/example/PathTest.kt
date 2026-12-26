@@ -200,4 +200,55 @@ class PathTest {
         assertEquals(2, parsed.subs.size)
         assertTrue("a tap is a dot", PathGeometry.mesh(PathGeometry.flatten(d, null, 100, 100), 3f, false, 1f).strokeContours.isNotEmpty())
     }
+
+    @Test
+    fun aDrawingSessionBecomesPathLayersInOrder() {
+        fun stroke(color: Long, filled: Boolean = false, vararg p: Float) = com.example.engine.draw.DrawStroke(p, color, 0.02f, filled)
+        val strokes = listOf(
+            stroke(0xFFFF0000L, false, 10f, 20f, 11f, 20.2f, 90f, 20f),
+            stroke(0xFFFF0000L, false, 10f, 40f, 90f, 40f),
+            stroke(0xFF00FF00L, true, 10f, 60f, 90f, 60f, 50f, 180f),
+            stroke(0xFFFF0000L, false, 50f, 100f)
+        )
+        val layers = com.example.engine.draw.DrawSession.layers(
+            strokes, 100f, 200f, listOf(OverlayLayer(id = "drawing1", type = "text", startSec = 0f, endSec = 1f)),
+            2f, 12f, behindFigure = true, pinned = true, drawsItself = true
+        )
+        assertEquals(listOf("drawing2", "drawing3", "drawing4"), layers.map { it.id })
+        assertEquals("the middle point of a straight line goes", "M0.1 0.1 L0.9 0.1 M0.1 0.2 L0.9 0.2", layers[0].d)
+        assertEquals(null, layers[1].stroke)
+        assertEquals(0xFF00FF00L, layers[1].fill)
+        assertTrue(layers.all { !it.inFrontOfFigure && it.screenSpace && it.startSec == 2f && it.endSec == 12f })
+        val reveals = layers.map { it.reveal!! }
+        assertTrue("one after the other: $reveals", reveals.zipWithNext().all { (a, b) -> a[1] <= b[0] + 0.011f } && reveals.last()[1] <= 4.01f)
+        assertTrue(PathRules.findings(layers).isEmpty())
+        assertTrue(com.example.engine.draw.DrawSession.layers(strokes, 0f, 0f, emptyList(), 0f, 1f, false, true, false).isEmpty())
+    }
+
+    @Test
+    fun everyRowOfADrawingEditsItsLayer() {
+        val layer = path(star, fill = 0xFF00FF00L, stroke = 0xFFFF0000L)
+        val state = com.example.engine.doc.DocState(com.example.data.ProjectDef(
+            id = "p", projectName = "p", script = com.example.data.AnimScript(events = emptyList(), overlayLayers = listOf(layer))
+        ))
+        val store = com.example.engine.doc.DocStore(state, Fixtures.docCodec())
+        for (def in com.example.engine.doc.DrawingItems.rows(0, layer)) {
+            val value = def.valueIn(store.state)
+            assertTrue("${def.path.last()} has a value", value !is com.example.engine.doc.J.Null)
+            val result = store.set(def.pointer, value)
+            assertTrue("${def.path.last()}: ${(result as? com.example.engine.doc.ApplyResult.Refused)?.errors}", result !is com.example.engine.doc.ApplyResult.Refused)
+        }
+    }
+
+    @Test
+    fun aVideoOfOnlyDrawingsLastsAsLongAsTheyDo() {
+        val end = com.example.engine.ExportAudioPlan::contentEndSec
+        val drawing = path(star).copy(endSec = 6f)
+        val wipe = OverlayLayer(type = "transition", startSec = 7f, endSec = 0f, duration = 0.5f)
+        assertEquals(6f, end(0f, listOf(drawing), 0f))
+        assertEquals(7.5f, end(2f, listOf(drawing, wipe), 0f))
+        assertEquals(9f, end(9f, listOf(drawing), 0f))
+        assertEquals("narration sets the length", 0f, end(0f, listOf(drawing), 4f))
+        assertEquals(0f, end(0f, listOf(drawing.copy(endSec = Float.POSITIVE_INFINITY)), 0f))
+    }
 }

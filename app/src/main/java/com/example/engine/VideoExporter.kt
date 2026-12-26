@@ -146,8 +146,8 @@ object VideoExporter {
         val lastKf    = keyframes.lastOrNull()
         val scriptEnd = if (lastKf != null) lastKf.timeSec + lastKf.duration else 0f
         // L4.4: a video made of pictures and sounds lasts as long as the last of them.
-        val mediaEnd = MediaCues.endSec(project.script.overlayLayers)
-        val totalSec  = ExportAudioPlan.totalSec(maxOf(scriptEnd, mediaEnd), project.audioDurationSec)
+        val contentEnd = ExportAudioPlan.contentEndSec(scriptEnd, project.script.overlayLayers, project.audioDurationSec)
+        val totalSec  = ExportAudioPlan.totalSec(contentEnd, project.audioDurationSec)
         val totalFrames = (totalSec * fps).toInt().coerceAtLeast(1)
 
         // Pre-baked amplitude envelope, indexed at AMPLITUDE_ANALYSIS_FPS (always 30fps,

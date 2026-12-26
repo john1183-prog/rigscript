@@ -1214,6 +1214,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         scheduleSave()
     }
 
+    /** A finished drawing (L4.6): its layers, added as one undo step. */
+    fun addDrawing(make: (List<com.example.data.OverlayLayer>) -> List<com.example.data.OverlayLayer>) {
+        updateActive(label = "draw") { p -> p.copy(script = p.script.copy(overlayLayers = p.script.overlayLayers + make(p.script.overlayLayers))) }
+        scheduleSave()
+    }
+
+    /** The frame the drawing screen draws over, or null when it cannot be rendered (the screen is then plain). */
+    suspend fun drawingBackdrop(context: Context, aspect: String, timeSec: Float): android.graphics.Bitmap? {
+        val project = _activeProject.value ?: return null
+        return try {
+            com.example.engine.ReviewSheetExporter.still(
+                context.applicationContext, project, compileTimeline(project.script), _amplitudeSettings.value, aspect, timeSec
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("MainViewModel", "no drawing backdrop", e)
+            null
+        }
+    }
+
     fun removeLayer(index: Int) {
         updateActive(label = "delete placement") { p ->
             p.copy(script = p.script.copy(overlayLayers = p.script.overlayLayers.filterIndexed { i, _ -> i != index }))

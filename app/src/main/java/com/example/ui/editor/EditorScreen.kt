@@ -95,6 +95,7 @@ fun EditorScreen(
     // that), so switching projects doesn't silently reset a toggle the
     // person is actively using.
     var previewAspect by remember { mutableStateOf<String?>(null) }
+    var drawingAt by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(project?.id) {
         previewAspect = project?.exportSettings?.aspectRatio ?: "9:16"
     }
@@ -289,8 +290,10 @@ fun EditorScreen(
     // F3: Scrubber — current position in seconds, polled every 100ms while playing
     var scrubberPos by remember { mutableStateOf(0f) }
     val totalDuration = remember(project) {
-        // L4.4: imported pictures and sounds past the narration or the last pose extend what can be played.
-        val media = com.example.engine.media.MediaCues.endSec(project?.script?.overlayLayers ?: emptyList())
+        // L4.4: imported pictures and sounds past the narration or the last pose extend what can be played; without
+        // narration so does every layer (ExportAudioPlan.contentEndSec, the rule export follows).
+        val media = com.example.engine.ExportAudioPlan.contentEndSec(
+            0f, project?.script?.overlayLayers ?: emptyList(), project?.audioDurationSec ?: 0f)
         val base = project?.audioDurationSec?.takeIf { it > 0f }
             ?: project?.script?.events?.maxOfOrNull { it.timeSec + it.duration }?.let { it + 1f }
         if (media > 0f) maxOf(base ?: 0f, media + 1f) else base ?: 10f
@@ -312,6 +315,11 @@ fun EditorScreen(
                 isAudioPlaying = false
             }
         }
+    }
+
+    // L4.6: the drawing lasts from the playhead to the end of the video, at least three seconds
+    drawingAt?.let { at ->
+        DrawScreen(vm, previewAspect ?: "9:16", at, maxOf(totalDuration, at + 3f), onClose = { drawingAt = null })
     }
 
     Scaffold(
@@ -603,7 +611,8 @@ fun EditorScreen(
                 LIVE_TAB -> LiveConsole(vm, Modifier.fillMaxSize())
                 SOUNDS_TAB -> SoundsPanel(vm, project?.audio ?: com.example.engine.audio.SynthBank(), { scrubberPos }, Modifier.fillMaxSize())
                 MEDIA_TAB -> MediaPanel(vm, project?.media ?: emptyList(), project?.script?.overlayLayers ?: emptyList(),
-                    { scrubberPos }, Modifier.fillMaxSize())
+                    { scrubberPos }, Modifier.fillMaxSize(),
+                    onDraw = { drawingAt = scrubberPos })
             }
         }
     }

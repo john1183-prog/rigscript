@@ -189,3 +189,11 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - MediaCodec to YUV, converted in Kotlin (checked identical to ffmpeg, BT.601 and 709), turned upright in the same pass. Rejected: `MediaMetadataRetriever` (measured 281 ms a frame in L4.0), a SurfaceTexture path (a second renderer path for Canvas).
 - Changed from the design note: not "one video at a time" but at most 4 open decoders; more still show and the validator says they are slow (no creative cap).
 - Emulator only: a seek 18 ms, frames in order 4 ms each at 368x640. Not measured on a phone, nor at 1080p.
+
+## 26 Dec 2026: L4.7a, editing imported sound and picture
+
+- `speed` 0.25 to 4 works like tape (faster is higher); a two-pass low pass at 0.4 of the new limit holds folding down. Rejected for now: pitch-keeping time stretch (more code, audible artefacts).
+- `reverse` is for sounds only: a video picture run backwards would decode a group of frames for every frame shown.
+- A shaped sound is a processed copy of just what is played; a plain one is still mixed straight from the decoded file.
+- Colour is one 3 x 3 matrix and offset (`ColorAdjust`) used by both renderers; the GLES shader for it is built only when used.
+- Proven on the emulator on both renderers (grey values and tone timing at speed 2). Filters and reverse are proven by unit tests only.

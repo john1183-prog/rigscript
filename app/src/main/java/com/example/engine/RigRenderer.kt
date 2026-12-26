@@ -81,6 +81,9 @@ class RigRenderer {
     private var frameMedia: MediaBitmaps? = null
     private val mediaPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val mediaSrc = android.graphics.Rect()
+    /** The last colour adjustment's filter (L4.7), kept so a still picture allocates nothing per frame. */
+    private var filterFor: com.example.engine.media.ColorAdjust? = null
+    private var filter: android.graphics.ColorMatrixColorFilter? = null
     private val mediaDst = android.graphics.RectF()
 
     fun draw(
@@ -734,6 +737,13 @@ class RigRenderer {
         )
         mediaDst.set(-r.halfW, -r.halfH, r.halfW, r.halfH)
         mediaPaint.alpha = (layer.opacity.coerceIn(0f, 1f) * 255f).toInt()
+        mediaPaint.colorFilter = layer.adjust?.let { adjust ->
+            if (adjust != filterFor) {
+                filter = android.graphics.ColorMatrixColorFilter(adjust.canvasMatrix())
+                filterFor = adjust
+            }
+            filter
+        }
         canvas.drawBitmap(bitmap, mediaSrc, mediaDst, mediaPaint)
     }
 

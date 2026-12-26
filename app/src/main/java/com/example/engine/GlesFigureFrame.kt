@@ -385,7 +385,8 @@ data class GlesFigureFrame(
         val originY: Float,
         val rotationDeg: Float,
         val scale: Float,
-        val alpha: Float
+        val alpha: Float,
+        val adjust: com.example.engine.media.ColorAdjust? = null
     )
 
     companion object {
@@ -770,7 +771,7 @@ data class GlesFigureFrame(
             val rect = MediaGeometry.place(canvasW, canvasH, layer.width, layer.height, bitmap.width, bitmap.height, layer.fit)
                 ?: return null
             return OverlayDraw.Media(OverlayMediaDraw(bitmap, rect, layer.x * canvasW, layer.y * canvasH,
-                layer.rotationDeg, layer.scale, layer.opacity.coerceIn(0f, 1f)))
+                layer.rotationDeg, layer.scale, layer.opacity.coerceIn(0f, 1f), layer.adjust))
         }
 
         /**

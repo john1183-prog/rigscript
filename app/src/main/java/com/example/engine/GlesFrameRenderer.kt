@@ -117,6 +117,8 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
     private var solidProgram   = 0
     private var blurProgram    = 0
     private var texProgram     = 0
+    /** Built when a colour-adjusted picture is first drawn, so an export without one is as before. */
+    private var texAdjustProgram = 0
     private var vertexBuf: FloatBuffer = allocFloatBuffer(24)
 
     /**
@@ -454,6 +456,21 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
             varying vec2 v_uv;
             void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_alpha; }
         """
+
+        // L4.7: the same quad with a colour matrix. The texture is premultiplied, so the offset is scaled by its
+        // alpha and the result kept under it: the arithmetic of Canvas's ColorMatrix.
+        const val TEX_ADJUST_FRAG = """
+            precision mediump float;
+            uniform sampler2D u_tex;
+            uniform float u_alpha;
+            uniform mat3 u_colour;
+            uniform vec3 u_offset;
+            varying vec2 v_uv;
+            void main() {
+                vec4 t = texture2D(u_tex, v_uv);
+                gl_FragColor = vec4(clamp(u_colour * t.rgb + u_offset * t.a, 0.0, t.a), t.a) * u_alpha;
+            }
+        """
     }
 
     // ── EGL init / release ────────────────────────────────────────────────────
@@ -589,6 +606,7 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
             if (solidProgram   != 0) { GLES20.glDeleteProgram(solidProgram);   solidProgram   = 0 }
             if (blurProgram    != 0) { GLES20.glDeleteProgram(blurProgram);    blurProgram    = 0 }
             if (texProgram     != 0) { GLES20.glDeleteProgram(texProgram);     texProgram     = 0 }
+            if (texAdjustProgram != 0) { GLES20.glDeleteProgram(texAdjustProgram); texAdjustProgram = 0 }
             if (captionTextureCache.isNotEmpty()) {
                 GLES20.glDeleteTextures(captionTextureCache.size, captionTextureCache.values.map { it.texId }.toIntArray(), 0)
                 captionTextureCache.clear()
@@ -1309,13 +1327,25 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
         // original full-texture mapping every other caller (captions,
         // overlay text) relies on.
         u0: Float = 0f, v0: Float = 0f, u1: Float = 1f, v1: Float = 0f,
-        u2: Float = 1f, v2: Float = 1f, u3: Float = 0f, v3: Float = 1f
+        u2: Float = 1f, v2: Float = 1f, u3: Float = 0f, v3: Float = 1f,
+        adjust: com.example.engine.media.ColorAdjust? = null
     ) {
-        GLES20.glUseProgram(texProgram)
-        val aPos   = GLES20.glGetAttribLocation(texProgram, "a_pos")
-        val aUv    = GLES20.glGetAttribLocation(texProgram, "a_uv")
-        val uTex   = GLES20.glGetUniformLocation(texProgram, "u_tex")
-        val uAlpha = GLES20.glGetUniformLocation(texProgram, "u_alpha")
+        val program = if (adjust == null) texProgram else {
+            if (texAdjustProgram == 0) texAdjustProgram = buildProgram(TEX_VERT, TEX_ADJUST_FRAG, "texAdjustProgram")
+            texAdjustProgram
+        }
+        GLES20.glUseProgram(program)
+        val aPos   = GLES20.glGetAttribLocation(program, "a_pos")
+        val aUv    = GLES20.glGetAttribLocation(program, "a_uv")
+        val uTex   = GLES20.glGetUniformLocation(program, "u_tex")
+        val uAlpha = GLES20.glGetUniformLocation(program, "u_alpha")
+        if (adjust != null) {
+            val r = adjust.rows()
+            // GLSL reads a matrix column by column
+            val columns = floatArrayOf(r[0], r[4], r[8], r[1], r[5], r[9], r[2], r[6], r[10])
+            GLES20.glUniformMatrix3fv(GLES20.glGetUniformLocation(program, "u_colour"), 1, false, columns, 0)
+            GLES20.glUniform3f(GLES20.glGetUniformLocation(program, "u_offset"), r[3], r[7], r[11])
+        }
 
         val cx0 = toClipX(x0, canvasW); val cy0 = toClipY(y0, canvasH)
         val cx1 = toClipX(x1, canvasW); val cy1 = toClipY(y1, canvasH)
@@ -1363,7 +1393,7 @@ class GlesFrameRenderer(private val outputSurfaces: List<Surface>) {
         val (x3, y3) = corner(-r.halfW, r.halfH)
         drawTexturedQuad(
             ensureMediaTexture(draw.bitmap), x0, y0, x1, y1, x2, y2, x3, y3, draw.alpha, w, h,
-            r.u0, r.v0, r.u1, r.v0, r.u1, r.v1, r.u0, r.v1
+            r.u0, r.v0, r.u1, r.v0, r.u1, r.v1, r.u0, r.v1, draw.adjust
         )
     }
 

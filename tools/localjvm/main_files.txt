@@ -100,6 +100,8 @@ engine/doc/SoundItems.kt
 data/MediaItem.kt
 engine/media/MediaGeometry.kt
 engine/media/VideoMath.kt
+engine/media/SoundShaping.kt
+engine/media/ColorAdjust.kt
 engine/media/MediaCues.kt
 engine/doc/MediaItems.kt
 engine/media/MediaRules.kt

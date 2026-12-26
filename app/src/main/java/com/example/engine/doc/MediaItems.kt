@@ -2,7 +2,9 @@ package com.example.engine.doc
 
 import com.example.data.MediaItem
 import com.example.data.OverlayLayer
+import com.example.engine.media.ColorAdjust
 import com.example.engine.media.MediaCues
+import com.example.engine.media.SoundShaping
 import com.example.engine.media.MediaGeometry
 
 /**
@@ -45,7 +47,17 @@ object MediaItems {
             bool("inFrontOfFigure", "In front of the figure") { it.inFrontOfFigure }
             bool("screenSpace", "Stays put when the camera moves") { it.screenSpace }
         }
+        if (kind != MediaItem.AUDIO) {
+            num("brightness", "Brightness", -1.0, 1.0, 0.01, help = "0 is as it is") { it.brightness }
+            num("contrast", "Contrast", 0.0, ColorAdjust.MAX_FACTOR.toDouble(), 0.01, help = "1 is as it is") { it.contrast }
+            num("saturation", "Colour", 0.0, ColorAdjust.MAX_FACTOR.toDouble(), 0.01, help = "1 is as it is, 0 is grey") { it.saturation }
+        }
         if (kind != MediaItem.IMAGE) {
+            num("speed", "Speed", SoundShaping.MIN_SPEED.toDouble(), SoundShaping.MAX_SPEED.toDouble(), 0.05,
+                help = "faster also sounds higher") { it.speed }
+            if (kind == MediaItem.AUDIO) bool("reverse", "Backwards") { it.reverse }
+            num("lowPassHz", "Muffle above", 0.0, SoundShaping.MAX_HZ.toDouble(), 100.0, "Hz", "0 is off") { it.lowPassHz }
+            num("highPassHz", "Thin below", 0.0, SoundShaping.MAX_HZ.toDouble(), 100.0, "Hz", "0 is off") { it.highPassHz }
             num("trimSec", "Start in the file at", 0.0, 600.0, 0.1, "s") { it.trimSec }
             num("gain", "Volume", 0.0, MediaCues.MAX_GAIN.toDouble(), 0.01, help = "1 is the file as it is") { it.gain }
             num("fadeIn", "Fade in", 0.0, 30.0, 0.05, "s") { it.fadeIn }

@@ -181,3 +181,11 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - The finger tool writes ordinary `path` layers, pinned to the screen by default, so a stroke lands where it was drawn.
 - LOOK CHANGE (bug fix): without narration every layer sets the video's length; before, text or shapes alone gave 1 s. With narration unchanged.
 
+
+## 26 Dec 2026: L4.5, video clips
+
+- A video is one more `media` item (`kind` video, `hasSound`): placement, fit, keyframes, trim, gain and fades are the existing ones. Its sound goes through the imported-sound mixer.
+- The frame at time t is chosen from the file's own index (sorted times, sync frames), so it is exact and seek-independent; a seek happens only backwards or past a later sync frame; only the wanted frame is converted. Past the end the last frame holds.
+- MediaCodec to YUV, converted in Kotlin (checked identical to ffmpeg, BT.601 and 709), turned upright in the same pass. Rejected: `MediaMetadataRetriever` (measured 281 ms a frame in L4.0), a SurfaceTexture path (a second renderer path for Canvas).
+- Changed from the design note: not "one video at a time" but at most 4 open decoders; more still show and the validator says they are slow (no creative cap).
+- Emulator only: a seek 18 ms, frames in order 4 ms each at 368x640. Not measured on a phone, nor at 1080p.

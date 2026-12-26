@@ -471,6 +471,16 @@ data class OverlayLayer(
     val gain: Float = 1f,
     val fadeIn: Float = 0f,
     val fadeOut: Float = 0f,
+    // Editing (L4.7). `speed` 0.25 to 4 plays a sound or video faster or slower (faster sounds higher); `reverse` plays a
+    // sound backwards; lowPassHz / highPassHz filter it (0 = off). brightness (-1 to 1), contrast and saturation (0 to 3,
+    // 1 = as it is) adjust a picture or video.
+    val speed: Float = 1f,
+    val reverse: Boolean = false,
+    val lowPassHz: Float = 0f,
+    val highPassHz: Float = 0f,
+    val brightness: Float = 0f,
+    val contrast: Float = 1f,
+    val saturation: Float = 1f,
     // Drawing (L4.6, only used when type == "path"). `d` holds M L C Q Z with absolute canvas fractions; x/y move the drawing
     // from where it was written (0.5/0.5 = not at all), and scale/rotation act about its own centre. `stroke` null = `color`
     // when there is no `fill`, else no stroke; strokeWidth is a fraction of the smaller side; gradientColor shades the fill

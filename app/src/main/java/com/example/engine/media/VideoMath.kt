@@ -9,14 +9,15 @@ object VideoClock {
      * Where in the file a layer is at time [timeSec]: it starts [trimSec] in and then runs with the timeline. A frame
      * at time t depends on the file and t alone, however playback got there (I2).
      */
-    fun sourceSec(timeSec: Float, startSec: Float, trimSec: Float): Float {
-        val s = trimSec.coerceAtLeast(0f) + (timeSec - startSec).coerceAtLeast(0f)
+    fun sourceSec(timeSec: Float, startSec: Float, trimSec: Float, speed: Float = 1f): Float {
+        val s = trimSec.coerceAtLeast(0f) + (timeSec - startSec).coerceAtLeast(0f) * SoundShaping.speed(speed)
         return if (s.isFinite()) s.coerceAtLeast(0f) else 0f
     }
 
     /** One decoder serves every layer that shows the same file at the same file time: this names that set of layers. */
-    fun stream(startSec: Float, trimSec: Float): Long =
-        (startSec.toRawBits().toLong() shl 32) or (trimSec.toRawBits().toLong() and 0xFFFFFFFFL)
+    fun stream(startSec: Float, trimSec: Float, speed: Float = 1f): Long =
+        ((startSec.toRawBits().toLong() shl 32) or (trimSec.toRawBits().toLong() and 0xFFFFFFFFL)) xor
+            (SoundShaping.speed(speed).toRawBits() * -7046029254386353131L)
 }
 
 /**

@@ -45,6 +45,11 @@ object MediaRules {
         if (past.isNotEmpty()) warn(
             "Media layer(s) whose trimSec is at or past the end of the file, so nothing plays (a video holds its last frame): ${names(past)}",
             "Make trimSec smaller than the file's length.")
+        val odd = placed.filter { !(it.speed >= SoundShaping.MIN_SPEED && it.speed <= SoundShaping.MAX_SPEED) }
+        if (odd.isNotEmpty()) warn("Media speed outside 0.25 to 4, limited to it: ${names(odd)}", "Use a speed from 0.25 to 4.")
+        val backwards = placed.filter { it.reverse && byId[it.media]?.kind == MediaItem.VIDEO }
+        if (backwards.isNotEmpty()) warn("reverse does not work on video, ignored: ${names(backwards)}",
+            "Remove reverse; it is for imported sounds.")
         val crowd = videosAtOnce(placed.filter { byId[it.media]?.kind == MediaItem.VIDEO })
         if (crowd > MAX_VIDEOS_AT_ONCE) warn("$crowd videos play at the same time, which makes preview and export very slow",
             "Keep at most $MAX_VIDEOS_AT_ONCE videos on screen at once.")
@@ -53,7 +58,7 @@ object MediaRules {
 
     /** The most different video streams (file, start, trim) on screen at one moment. */
     fun videosAtOnce(videos: List<OverlayLayer>): Int {
-        val streams = videos.filter { it.endSec > it.startSec }.distinctBy { listOf(it.media, it.startSec, it.trimSec, it.endSec) }
+        val streams = videos.filter { it.endSec > it.startSec }.distinctBy { listOf(it.media, it.startSec, it.trimSec, it.endSec, it.speed) }
         // ends sort before starts at the same moment: one clip following another is not two at once
         val edges = streams.flatMap { listOf(it.startSec to 1, it.endSec to -1) }.sortedWith(compareBy({ it.first }, { it.second }))
         var now = 0

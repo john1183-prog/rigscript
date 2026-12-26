@@ -233,6 +233,14 @@ object DocSelfCheck {
             sounds.size == 1 && sounds[0].trimSec == 0.5f && sounds[0].lengthSec == 2f &&
                 com.example.engine.media.MediaCues.plan(listOf(layer), listOf(clip.copy(hasSound = false))).isEmpty()
         }
+        check("a sound plays faster and backwards, and colour is left alone until asked") {
+            val ramp = ShortArray(2000) { (it / 2).toShort() }
+            val back = com.example.engine.media.SoundShaping.shape(ramp, 1000, 0.2f, 0.3f, 1f, true, 0f, 0f)
+            val fast = com.example.engine.media.SoundShaping.shape(ramp, 1000, 0f, 0.4f, 2f, false, 0f, 0f)
+            back.size == 600 && back[0].toInt() == 499 && back[598].toInt() == 200 && fast.size == 800 &&
+                com.example.engine.media.ColorAdjust.of(0f, 1f, 1f) == null &&
+                com.example.engine.media.ColorAdjust.of(0f, 1f, 0f)!!.rows()[0] == 0.2126f
+        }
         check("a drawing is added from text and its rows edit it") {
             val s = DocStore(base, codec)
             val placed = s.applyText("{\"script\":{\"overlayLayers\":[{\"type\":\"path\",\"d\":\"M0.2 0.5 L0.8 0.5\",\"startSec\":0,\"endSec\":2,\"repeat\":{\"count\":3,\"dy\":0.1}}]}}")

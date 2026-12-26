@@ -12,7 +12,10 @@ import com.example.engine.doc.DocStore
 import com.example.engine.doc.DocValidation
 import com.example.engine.doc.MediaItems
 import com.example.engine.doc.Origin
+import com.example.engine.media.ColorAdjust
 import com.example.engine.media.MediaCues
+import com.example.engine.media.SoundShaping
+import com.example.engine.media.VideoClock
 import com.example.engine.media.MediaGeometry
 import com.example.engine.media.MediaRect
 import com.example.engine.media.MediaRules
@@ -238,6 +241,88 @@ class MediaTest {
         assertTrue(MediaRules.findings(five, listOf(clip)).any { "5 videos" in it.message })
         assertTrue(MediaRules.findings(five.take(4), listOf(clip)).isEmpty())
         assertTrue(MediaRules.findings(listOf(at(0f, trim = 5f)), listOf(clip)).any { "trimSec" in it.message })
+    }
+
+    /** Stereo, both channels the same. */
+    private fun stereo(n: Int, value: (Int) -> Double) = ShortArray(n * 2) { Math.round(value(it / 2)).toInt().toShort() }
+
+    private fun tone(hz: Double, frames: Int = 44100) = stereo(frames) { 8000 * Math.sin(2 * Math.PI * hz * it / 44100) }
+
+    private fun level(pcm: ShortArray) =
+        Math.sqrt(pcm.indices.step(2).sumOf { pcm[it].toDouble() * pcm[it] } / (pcm.size / 2))
+
+    private fun crossings(pcm: ShortArray) = (2 until pcm.size step 2).count { pcm[it - 2] < 0 && pcm[it] >= 0 }
+
+    private fun shape(pcm: ShortArray, speed: Float = 1f, reverse: Boolean = false, low: Float = 0f, high: Float = 0f,
+                      trim: Float = 0f, seconds: Float = 0.5f, rate: Int = 44100) =
+        SoundShaping.shape(pcm, rate, trim, seconds, speed, reverse, low, high)
+
+    @Test
+    fun speedChangesPitchAndReverseTurnsTheStretchRound() {
+        val src = tone(440.0, 88200)
+        val fast = shape(src, speed = 2f)
+        assertEquals(22050 * 2, fast.size)                              // half a second of timeline
+        assertTrue("880 Hz: ${crossings(fast)} in half a second", crossings(fast) in 438..442)
+        assertTrue("220 Hz: ${crossings(shape(src, speed = 0.5f))}", crossings(shape(src, speed = 0.5f)) in 108..112)
+        val ramp = stereo(1000) { it.toDouble() }
+        val back = shape(ramp, reverse = true, trim = 0.2f, seconds = 0.3f, rate = 1000)
+        assertTrue("${back[0]} ${back[back.size - 2]}", back.size == 600 && back[0].toInt() == 499 && back[598].toInt() == 200)
+        // the file ends first: what there is, no padding
+        assertEquals(200 * 2, shape(ramp, trim = 0.8f, seconds = 1f, rate = 1000).size)
+        assertEquals(1f, SoundShaping.speed(Float.NaN))
+        assertEquals(4f, SoundShaping.speed(100f))
+    }
+
+    @Test
+    fun theFiltersAndTheFoldingGuardDoWhatTheyMeasuredInPython() {
+        fun through(hz: Double, low: Float = 0f, high: Float = 0f) = level(shape(tone(hz), low = low, high = high))
+        val full = level(tone(1000.0))
+        assertTrue("low pass keeps 100 Hz", through(100.0, low = 1000f) > 0.95 * full)
+        assertTrue("low pass cuts 5 kHz: ${through(5000.0, low = 1000f)}", through(5000.0, low = 1000f) < 0.06 * full)
+        assertTrue("high pass keeps 5 kHz", through(5000.0, high = 1000f) > 0.95 * full)
+        assertTrue("high pass cuts 100 Hz: ${through(100.0, high = 1000f)}", through(100.0, high = 1000f) < 0.04 * full)
+        val folded = level(shape(tone(9000.0, 88200), speed = 3f))
+        assertTrue("a tone above the new limit is held down: $folded", folded < 0.15 * full)
+    }
+
+    @Test
+    fun aShapedSoundIsPlannedAndPlacedAndAPlainOneIsStillNotCopied() {
+        val pcm = ShortArray(400) { 1000 }                              // 2 s at 100 frames a second
+        fun effect(l: OverlayLayer) = MediaCues.render(MediaCues.plan(listOf(l), library), 100, HashSet()) { pcm }.single()
+        val plain = effect(layer("hit", 0f, 1f))
+        assertTrue("no copy", plain.samples === pcm)
+        val fast = effect(layer("hit", 0f, 2f).copy(speed = 2f))
+        assertTrue("a copy of half the length", fast.samples !== pcm && fast.length == 200)
+        val early = MediaCues.plan(listOf(layer("hit", -1f, 1f).copy(speed = 2f)), library).single()
+        near("a layer starting before 0 is further into the file when faster", 2f, early.trimSec)
+        val backwards = MediaCues.plan(listOf(layer("hit", 0f, 1f).copy(reverse = true)), library).single()
+        assertTrue(backwards.reverse && backwards.shaped)
+        val video = MediaItem("clip", MediaItem.VIDEO, "c.mp4", "/p/c.mp4", 640, 360, 5f, hasSound = true)
+        assertTrue("a video's sound does not run backwards",
+            !MediaCues.plan(listOf(layer("clip").copy(reverse = true)), listOf(video)).single().reverse)
+        assertEquals(5f, VideoClock.sourceSec(2f, 0f, 1f, 2f))
+        assertTrue(VideoClock.stream(0f, 0f, 1f) != VideoClock.stream(0f, 0f, 2f))
+        val said = MediaRules.findings(listOf(layer("clip").copy(reverse = true, speed = 9f)), listOf(video)) { false }
+        assertEquals(2, said.size)
+    }
+
+    @Test
+    fun colourAdjustIsNothingUntilAsked() {
+        assertTrue(ColorAdjust.of(0f, 1f, 1f) == null && ColorAdjust.of(Float.NaN, 1f, 1f) == null)
+        fun apply(a: ColorAdjust, r: Float, g: Float, b: Float): FloatArray {
+            val m = a.rows()
+            return FloatArray(3) { (m[it * 4] * r + m[it * 4 + 1] * g + m[it * 4 + 2] * b + m[it * 4 + 3]).coerceIn(0f, 1f) }
+        }
+        // the rows of the Python twin, on (0.8, 0.4, 0.2)
+        fun check(label: String, a: ColorAdjust?, r: Float, g: Float, b: Float) {
+            val out = apply(a!!, 0.8f, 0.4f, 0.2f)
+            near("$label r", r, out[0], 0.001f); near("$label g", g, out[1], 0.001f); near("$label b", b, out[2], 0.001f)
+        }
+        check("brighter", ColorAdjust.of(0.2f, 1f, 1f), 1f, 0.6f, 0.4f)
+        check("contrast", ColorAdjust.of(0f, 1.5f, 1f), 0.95f, 0.35f, 0.05f)
+        check("grey", ColorAdjust.of(0f, 1f, 0f), 0.4706f, 0.4706f, 0.4706f)
+        val canvas = ColorAdjust(0.2f, 1f, 1f).canvasMatrix()
+        assertTrue(canvas.size == 20 && canvas[0] == 1f && canvas[4] == 51f && canvas[18] == 1f)
     }
 
     @Test

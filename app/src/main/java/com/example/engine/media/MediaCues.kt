@@ -17,8 +17,16 @@ data class MediaSound(
     val fadeInSec: Float,
     val fadeOutSec: Float,
     val keys: List<Pair<Float, Float>>,
-    val eases: List<String>
-)
+    val eases: List<String>,
+    /** L4.7: how fast it plays, whether backwards, and its filters (0 = off). */
+    val speed: Float = 1f,
+    val reverse: Boolean = false,
+    val lowPassHz: Float = 0f,
+    val highPassHz: Float = 0f
+) {
+    /** Needs a processed copy; a plain sound is mixed straight from the decoded file. */
+    val shaped: Boolean get() = speed != 1f || reverse || lowPassHz > 0f || highPassHz > 0f
+}
 
 /**
  * The imported sounds a script places (L4.4), shared by preview and export: a `media` layer whose item is a sound, or a
@@ -46,8 +54,11 @@ object MediaCues {
             if (l.type != "media") continue
             val item = sounds[l.media] ?: continue
             val start = finite(l.startSec).coerceAtLeast(0f)
-            // a layer that starts before 0 plays what is left of it
-            val trim = finite(l.trimSec).coerceAtLeast(0f) + (start - finite(l.startSec))
+            val speed = SoundShaping.speed(l.speed)
+            // backwards is for sounds: a video's picture cannot run backwards, so its sound does not either
+            val reverse = l.reverse && item.kind == MediaItem.AUDIO
+            // a layer that starts before 0 plays what is left of it (backwards, what is left is the start of the stretch)
+            val trim = finite(l.trimSec).coerceAtLeast(0f) + (if (reverse) 0f else (start - finite(l.startSec)) * speed)
             val length = finite(l.endSec) - start
             if (!(length > 0f)) continue
             val span = finite(l.endSec) - finite(l.startSec)
@@ -62,7 +73,8 @@ object MediaCues {
             val eases = if (keyed.isEmpty()) emptyList() else
                 (if (keyed.first().t > 0f) listOf("linear") else emptyList()) + keyed.map { it.ease }
             out.add(MediaSound(item.filePath, start, trim, length, clampGain(l.gain),
-                finite(l.fadeIn).coerceAtLeast(0f), finite(l.fadeOut).coerceAtLeast(0f), keys, eases))
+                finite(l.fadeIn).coerceAtLeast(0f), finite(l.fadeOut).coerceAtLeast(0f), keys, eases,
+                speed, reverse, SoundShaping.cutoff(l.lowPassHz), SoundShaping.cutoff(l.highPassHz)))
         }
         return out
     }
@@ -103,23 +115,27 @@ object MediaCues {
         for (s in sounds) {
             val samples = if (decoded.containsKey(s.path)) decoded[s.path] else pcm(s.path).also { decoded[s.path] = it }
             if (samples == null) { unreadable.add(s.path); continue }
-            val frames = samples.size / 2
-            val from = (s.trimSec.toDouble() * rate).toLong().coerceIn(0L, frames.toLong()).toInt()
+            val source = if (!s.shaped) samples else SoundShaping.shape(
+                samples, rate, s.trimSec, s.lengthSec, s.speed, s.reverse, s.lowPassHz, s.highPassHz)
+            val frames = source.size / 2
+            val from = if (s.shaped) 0 else (s.trimSec.toDouble() * rate).toLong().coerceIn(0L, frames.toLong()).toInt()
             val wanted = (s.lengthSec.toDouble() * rate).toLong().coerceAtLeast(0L)
             val count = minOf(wanted, (frames - from).toLong()).toInt()
             if (count <= 0) continue
-            val curve = curve(s, count, rate, cutAtEnd = from + count < frames)
+            val stopsEarly = if (!s.shaped) from + count < frames
+                else s.reverse || (s.trimSec + s.lengthSec * s.speed).toDouble() * rate < samples.size / 2
+            val curve = curve(s, count, rate, cutAtStart = s.trimSec > 0f || s.reverse, cutAtEnd = stopsEarly)
             val start = (s.startSec.toDouble() * rate).toInt().coerceAtLeast(0) * 2
-            out.add(AudioMath.PlacedEffect(start, samples, if (curve == null) s.gain else 1f, from * 2, count * 2, curve))
+            out.add(AudioMath.PlacedEffect(start, source, if (curve == null) s.gain else 1f, from * 2, count * 2, curve))
         }
         return out
     }
 
-    private fun curve(s: MediaSound, frames: Int, rate: Int, cutAtEnd: Boolean): AudioMath.GainCurve? {
+    private fun curve(s: MediaSound, frames: Int, rate: Int, cutAtStart: Boolean, cutAtEnd: Boolean): AudioMath.GainCurve? {
         val len = frames.toFloat() / rate
         // a fade shorter than one frame cannot be drawn: left in, it would stretch into a ramp over the whole sound
         fun atLeastAFrame(v: Float) = if (v * rate >= 1f) v else 0f
-        val fadeIn = atLeastAFrame(maxOf(s.fadeInSec, if (s.trimSec > 0f) DECLICK_SEC else 0f))
+        val fadeIn = atLeastAFrame(maxOf(s.fadeInSec, if (cutAtStart) DECLICK_SEC else 0f))
         val fadeOut = atLeastAFrame(maxOf(s.fadeOutSec, if (cutAtEnd) DECLICK_SEC else 0f))
         if (s.keys.isEmpty() && fadeIn <= 0f && fadeOut <= 0f) return null
 

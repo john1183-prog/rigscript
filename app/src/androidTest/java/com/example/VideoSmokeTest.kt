@@ -171,6 +171,40 @@ class VideoSmokeTest {
         return failures
     }
 
+    /** Grey of one side at [us], or -1 when the pixel is not grey. */
+    private fun grey(frame: Bitmap, x: Int): Int {
+        val c = frame.getPixel(x, frame.height / 2)
+        val values = listOf(Color.red(c), Color.green(c), Color.blue(c))
+        return if (values.max() - values.min() > 14) -1 else values.average().toInt()
+    }
+
+    /** The clip at double speed with no colour (L4.7): 1.5 s of the video cover its 3 s. */
+    private fun checkEdited(path: String): List<String> {
+        val failures = ArrayList<String>()
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(path)
+            // red, blue and green as grey are their Rec.709 luma: 54, 18 and 182
+            for ((us, expected) in listOf(250_000L to (54 to 18), 750_000L to (182 to 182))) {
+                val frame = retriever.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST)
+                if (frame == null) { failures += "no frame at ${us / 1000} ms"; continue }
+                val left = grey(frame, frame.width / 4)
+                val right = grey(frame, frame.width * 3 / 4)
+                if (Math.abs(left - expected.first) > 16 || Math.abs(right - expected.second) > 16)
+                    failures += "at ${us / 1000} ms: grey $left/$right, expected ${expected.first}/${expected.second}"
+            }
+        } finally {
+            retriever.release()
+        }
+        // the file's tone from 1 to 2 s is heard from 0.5 to 1 s
+        val mix = AudioMixer.decodeForMix(path)
+        val before = rms(mix, 0.1, 0.4)
+        val inside = rms(mix, 0.6, 0.9)
+        val after = rms(mix, 1.15, 2.0)
+        if (!(inside > 4000 && before < 500 && after < 500)) failures += "sound before/inside/after = $before / $inside / $after"
+        return failures
+    }
+
     @Test
     fun anImportedVideoShowsItsFramesAndPlaysItsSound() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
@@ -213,6 +247,15 @@ class VideoSmokeTest {
                     "warnings=${exported.warnings.joinToString(" ; ").ifEmpty { "-" }}")
                 if (backend == Backend.CANVAS) canvasFailures += failures
                 path?.let { File(it).delete() }
+
+                val edited = export(dir, "smoke_video_edited_${backend.name.lowercase()}", backend,
+                    listOf(full("e", "clip", 0f, 1.5f).copy(speed = 2f, saturation = 0f)), listOf(clip))
+                val editedFailures = edited.path?.let { p -> runCatching { checkEdited(p) }.getOrElse { listOf("check failed: $it") } }
+                    ?: listOf("no file: ${edited.error}")
+                report("${backend.name} video edited", editedFailures, "${edited.elapsedMs} ms|error=${edited.error ?: "-"}|" +
+                    "warnings=${edited.warnings.joinToString(" ; ").ifEmpty { "-" }}")
+                if (backend == Backend.CANVAS) canvasFailures += editedFailures
+                edited.path?.let { File(it).delete() }
             }
             File(source).delete()
         } finally {

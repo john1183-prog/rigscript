@@ -39,10 +39,11 @@ import java.nio.ByteBuffer
 class VideoSmokeTest {
 
     private fun colour(file: File, left: Int, right: Int) {
-        val bitmap = Bitmap.createBitmap(360, 640, Bitmap.Config.ARGB_8888)
+        // the app aligns export sizes to 16: a "360p" portrait video is 368 x 640
+        val bitmap = Bitmap.createBitmap(368, 640, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(left)
-        canvas.drawRect(180f, 0f, 360f, 640f, Paint().apply { color = right })
+        canvas.drawRect(184f, 0f, 368f, 640f, Paint().apply { color = right })
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -139,8 +140,8 @@ class VideoSmokeTest {
         // turned clockwise, the left half of the portrait picture is the top half of a landscape one
         VideoStream(rotated.filePath, 640).use { stream ->
             val b = stream.frame(0.5f)
-            if (b.width != 640 || b.height != 360 || ends(b) != "red/blue")
-                failures += "rotated: ${b.width}x${b.height} ${ends(b)}, expected 640x360 red/blue (top/bottom)"
+            if (b.width != 640 || b.height != 368 || ends(b) != "red/blue")
+                failures += "rotated: ${b.width}x${b.height} ${ends(b)}, expected 640x368 red/blue (top/bottom)"
         }
         return failures
     }
@@ -193,9 +194,9 @@ class VideoSmokeTest {
             val turnedFile = File(dir, "turned.mp4").also { turned(source, it) }
             val rotated = MediaProbe.describe(turnedFile, "turned.mp4").copy(id = "turned")
             val probe = ArrayList<String>()
-            if (!(clip.kind == MediaItem.VIDEO && clip.width == 360 && clip.height == 640 && clip.hasSound &&
+            if (!(clip.kind == MediaItem.VIDEO && clip.width == 368 && clip.height == 640 && clip.hasSound &&
                     Math.abs(clip.durationSec - 3f) < 0.2f)) probe += "clip read as $clip"
-            if (!(rotated.width == 640 && rotated.height == 360)) probe += "rotated read as ${rotated.width}x${rotated.height}"
+            if (!(rotated.width == 640 && rotated.height == 368)) probe += "rotated read as ${rotated.width}x${rotated.height}"
             val timing = StringBuilder()
             val direct = probe + runCatching { frames(clip, rotated, timing) }.getOrElse { listOf("frames failed: $it") }
             report("CANVAS video frames", direct,

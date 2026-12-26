@@ -38,6 +38,8 @@ class VideoStream(private val path: String, private val maxSide: Int, buffers: I
     private var current = -1
     private var fed = false
     private var inputDone = false
+    /** The decoder has given its last output: it gives no more until a seek flushes it. */
+    private var ended = false
     private var standard = 0
     private var fullRange = false
     private var lumaBytes: ByteArray? = null
@@ -98,12 +100,13 @@ class VideoStream(private val path: String, private val maxSide: Int, buffers: I
 
     private fun decode(wanted: Int) {
         val decoder = codec ?: throw IllegalStateException("the video is closed")
-        val seek = index.seekFrom(current, wanted)
+        val seek = index.seekFrom(if (ended) -1 else current, wanted)
         if (seek >= 0) {
             extractor.seekTo(index.ptsUs[seek], MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             if (fed) decoder.flush()
             fed = false
             inputDone = false
+            ended = false
         }
         current = -1     // until the wanted frame is here, a failure leaves the position unknown
         val target = index.ptsUs[wanted]
@@ -134,12 +137,16 @@ class VideoStream(private val path: String, private val maxSide: Int, buffers: I
                 } finally {
                     decoder.releaseOutputBuffer(o, false)
                 }
+                if (end) ended = true
                 if (here) {
-                    // the frame that came with the end of the stream is the last one: it stays good for the same index
                     current = wanted
                     return
                 }
-                if (end) return
+                if (end) {
+                    // the file stops before its index says: hold what there is, do not decode the tail again every frame
+                    if (bitmaps[front] != null) current = wanted
+                    return
+                }
             }
             check(System.nanoTime() - lastProgress < STALL_NANOS) { "the video decoder gave no frame for 10 seconds" }
         }

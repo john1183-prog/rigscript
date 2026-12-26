@@ -251,4 +251,20 @@ class PathTest {
         assertEquals("narration sets the length", 0f, end(0f, listOf(drawing), 4f))
         assertEquals(0f, end(0f, listOf(drawing.copy(endSec = Float.POSITIVE_INFINITY)), 0f))
     }
+
+    @Test
+    fun aHalfDrawnPathReusesItsFinishedLinesAndComesOutTheSame() {
+        val d = "M0.1 0.2 C0.3 0.1 0.6 0.4 0.9 0.2 M0.1 0.5 L0.9 0.5 M0.1 0.8 L0.9 0.8"
+        val flat = PathGeometry.flatten(d, null, 500, 500)
+        assertTrue("a finished line is the same object", PathGeometry.cut(flat, 0.7f)[0] === flat.lines[0])
+        val first = PathGeometry.mesh(flat, 4f, false, 0.7f)
+        val again = PathGeometry.mesh(flat, 4f, false, 0.7f)
+        val fresh = PathGeometry.mesh(PathGeometry.flatten(d, null, 500, 500), 4f, false, 0.7f)
+        for (other in listOf(again, fresh)) {
+            assertEquals(first.strokeContours.map { it.toList() }, other.strokeContours.map { it.toList() })
+            assertEquals(first.strokeRamp.toList(), other.strokeRamp.toList())
+        }
+        assertTrue(first.strokeContours[0] === again.strokeContours[0])
+        assertTrue("another width is built anew", PathGeometry.mesh(flat, 6f, false, 0.7f).strokeContours[0] !== first.strokeContours[0])
+    }
 }

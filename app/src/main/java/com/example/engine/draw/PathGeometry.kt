@@ -36,7 +36,12 @@ object PathGeometry {
     class Parsed(val subs: List<Sub>, val error: String?)
 
     /** A flattened polyline in local pixels. */
-    class Line(val xy: FloatArray, val closed: Boolean, val copy: Int)
+    class Line(val xy: FloatArray, val closed: Boolean, val copy: Int) {
+        /** The stroke of this whole line, kept while the drawing reveals itself so that only the last line is rebuilt. */
+        @Volatile internal var pen: Pen? = null
+    }
+
+    internal class Pen(val radius: Float, val contours: List<FloatArray>, val ramp: FloatArray)
 
     /** The flattened path: [lines] relative to its bounding-box centre, which sits [offsetX], [offsetY] pixels from the canvas centre. */
     class Flat(val lines: List<Line>, val offsetX: Float, val offsetY: Float, val halfW: Float, val halfH: Float, val length: Float)
@@ -126,6 +131,11 @@ object PathGeometry {
             data[size++] = v
         }
         fun point(x: Double, y: Double) { add(x.toFloat()); add(y.toFloat()) }
+        fun addAll(v: FloatArray) {
+            if (size + v.size > data.size) data = data.copyOf(maxOf(size + v.size, data.size * 2))
+            v.copyInto(data, size)
+            size += v.size
+        }
         fun toArray(): FloatArray = data.copyOf(size)
     }
 
@@ -224,9 +234,14 @@ object PathGeometry {
         val out = ArrayList<Line>()
         for (line in flat.lines) {
             if (left <= 0f) break
+            val whole = lengthOf(line.xy)
+            if (whole <= left) {
+                out += line
+                left -= whole
+                continue
+            }
             val got = FloatList()
             got.add(line.xy[0]); got.add(line.xy[1])
-            var whole = true
             for (i in 1 until line.xy.size / 2) {
                 val ax = line.xy[2 * i - 2]; val ay = line.xy[2 * i - 1]
                 val bx = line.xy[2 * i]; val by = line.xy[2 * i + 1]
@@ -238,11 +253,11 @@ object PathGeometry {
                     val t = left / d
                     got.add(ax + (bx - ax) * t); got.add(ay + (by - ay) * t)
                     left = 0f
-                    whole = false
                     break
                 }
             }
-            out += Line(got.toArray(), line.closed && whole, line.copy)
+            left = 0f
+            out += Line(got.toArray(), false, line.copy)
         }
         return out
     }
@@ -268,7 +283,18 @@ object PathGeometry {
      * Convex contours whose union is the stroke of [lines] with half width [radius], round caps and joins, and its outer edges
      * appended to [ramp].
      */
-    private fun stroke(lines: List<Line>, radius: Float, contours: ArrayList<FloatArray>, ramp: ArrayList<Float>) {
+    private fun stroke(lines: List<Line>, radius: Float, keep: Boolean, contours: ArrayList<FloatArray>, ramp: FloatList) {
+        for (line in lines) {
+            val known = line.pen?.takeIf { it.radius == radius }
+            val pen = known ?: strokeLine(line, radius).also { if (keep) line.pen = it }
+            contours.addAll(pen.contours)
+            ramp.addAll(pen.ramp)
+        }
+    }
+
+    private fun strokeLine(line: Line, radius: Float): Pen {
+        val contours = ArrayList<FloatArray>()
+        val ramp = FloatList()
         val step = max(0.2, 2 * acos(max(-1.0, 1 - TOLERANCE_PX / max(radius.toDouble(), TOLERANCE_PX))))
         fun edge(ax: Float, ay: Float, bx: Float, by: Float, nx: Float, ny: Float) {
             ramp.add(ax); ramp.add(ay); ramp.add(bx); ramp.add(by); ramp.add(nx); ramp.add(ny)
@@ -288,40 +314,42 @@ object PathGeometry {
             }
             contours += wound(poly)
         }
-        for (line in lines) {
-            val p = line.xy
-            val count = p.size / 2 - 1
-            val dirs = DoubleArray(max(0, count))
-            for (i in 0 until count) {
-                val ax = p[2 * i]; val ay = p[2 * i + 1]; val bx = p[2 * i + 2]; val by = p[2 * i + 3]
-                val l = hypot(bx - ax, by - ay).let { if (it > 0f) it else 1f }
-                val nx = -(by - ay) / l
-                val ny = (bx - ax) / l
-                dirs[i] = atan2((by - ay).toDouble(), (bx - ax).toDouble())
-                val ox = nx * radius
-                val oy = ny * radius
-                edge(ax + ox, ay + oy, bx + ox, by + oy, nx, ny)
-                edge(bx - ox, by - oy, ax - ox, ay - oy, -nx, -ny)
-                contours += wound(floatArrayOf(ax + ox, ay + oy, bx + ox, by + oy, bx - ox, by - oy, ax - ox, ay - oy))
-            }
-            if (count == 0) { fan(p[0], p[1], 0.0, 2 * PI); continue }
-            fun join(i: Int, d0: Double, d1: Double) {
-                val turn = (d1 - d0 + PI).mod(2 * PI) - PI
-                if (abs(turn) < 1e-3) return
-                fan(p[2 * i], p[2 * i + 1], d0 + if (turn > 0) -PI / 2 else PI / 2, turn)
-            }
-            for (i in 1 until count) join(i, dirs[i - 1], dirs[i])
-            if (line.closed) {
-                join(0, dirs[count - 1], dirs[0])
-            } else {
-                fan(p[0], p[1], dirs[0] + PI / 2, PI)
-                fan(p[2 * count], p[2 * count + 1], dirs[count - 1] - PI / 2, PI)
-            }
+        val p = line.xy
+        val count = p.size / 2 - 1
+        val dirs = DoubleArray(max(0, count))
+        for (i in 0 until count) {
+            val ax = p[2 * i]; val ay = p[2 * i + 1]; val bx = p[2 * i + 2]; val by = p[2 * i + 3]
+            val l = hypot(bx - ax, by - ay).let { if (it > 0f) it else 1f }
+            val nx = -(by - ay) / l
+            val ny = (bx - ax) / l
+            dirs[i] = atan2((by - ay).toDouble(), (bx - ax).toDouble())
+            val ox = nx * radius
+            val oy = ny * radius
+            edge(ax + ox, ay + oy, bx + ox, by + oy, nx, ny)
+            edge(bx - ox, by - oy, ax - ox, ay - oy, -nx, -ny)
+            contours += wound(floatArrayOf(ax + ox, ay + oy, bx + ox, by + oy, bx - ox, by - oy, ax - ox, ay - oy))
         }
+        if (count == 0) {
+            fan(p[0], p[1], 0.0, 2 * PI)
+            return Pen(radius, contours, ramp.toArray())
+        }
+        fun join(i: Int, d0: Double, d1: Double) {
+            val turn = (d1 - d0 + PI).mod(2 * PI) - PI
+            if (abs(turn) < 1e-3) return
+            fan(p[2 * i], p[2 * i + 1], d0 + if (turn > 0) -PI / 2 else PI / 2, turn)
+        }
+        for (i in 1 until count) join(i, dirs[i - 1], dirs[i])
+        if (line.closed) {
+            join(0, dirs[count - 1], dirs[0])
+        } else {
+            fan(p[0], p[1], dirs[0] + PI / 2, PI)
+            fan(p[2 * count], p[2 * count + 1], dirs[count - 1] - PI / 2, PI)
+        }
+        return Pen(radius, contours, ramp.toArray())
     }
 
     /** Trapezoids, as triangles, of the non-zero winding region of the closed [contours]; adds nothing past [MAX_FILL_EDGES]. */
-    private fun fill(contours: List<FloatArray>, out: ArrayList<Float>) {
+    private fun fill(contours: List<FloatArray>, out: FloatList) {
         class Seg(val y0: Double, val y1: Double, val x0: Double, val slope: Double, val dir: Int) {
             fun x(y: Double) = x0 + slope * (y - y0)
         }
@@ -387,11 +415,11 @@ object PathGeometry {
     /** The drawable geometry of [flat] at reveal [fraction]; [strokeRadius] null = no stroke, [filled] false = no fill. */
     fun mesh(flat: Flat, strokeRadius: Float?, filled: Boolean, fraction: Float): PathMesh {
         val contours = ArrayList<FloatArray>()
-        val ramp = ArrayList<Float>()
-        if (strokeRadius != null) stroke(cut(flat, fraction), strokeRadius, contours, ramp)
+        val ramp = FloatList()
+        if (strokeRadius != null) stroke(cut(flat, fraction), strokeRadius, fraction < 1f, contours, ramp)
         val fillContours = ArrayList<FloatArray>()
-        val fillTris = ArrayList<Float>()
-        val fillRamp = ArrayList<Float>()
+        val fillTris = FloatList()
+        val fillRamp = FloatList()
         if (filled) {
             // copy by copy: the copies turn the same way, so their union is the same and each split stays small
             for ((_, lines) in flat.lines.groupBy { it.copy }) {
@@ -415,7 +443,7 @@ object PathGeometry {
                 }
             }
         }
-        return PathMesh(contours, ramp.toFloatArray(), fillContours, fillTris.toFloatArray(), fillRamp.toFloatArray())
+        return PathMesh(contours, ramp.toArray(), fillContours, fillTris.toArray(), fillRamp.toArray())
     }
 
     private data class Key(val d: String, val repeat: PathRepeat?, val w: Int, val h: Int)

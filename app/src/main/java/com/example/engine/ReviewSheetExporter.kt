@@ -127,12 +127,11 @@ object ReviewSheetExporter {
         media: MediaImages
     ): (Canvas, Float) -> Unit {
         val appearance = project.appearance
-        @Suppress("DEPRECATION")
-        val envelope: FloatArray = EnvelopeStore.readAmplitudeWithFallback(project.amplitudeEnvelopePath, project.amplitudeEnvelope)
-        @Suppress("DEPRECATION")
-        val mouthEnvelope: IntArray = EnvelopeStore.readMouthShapesWithFallback(project.mouthShapeEnvelopePath, project.mouthShapeEnvelope)
+        val heard = AudioInputs.load(context, project)
+        val envelope = heard.envelope
+        val mouthEnvelope = heard.mouthShapes
         val envFps = AmplitudeAnalyzer.AMPLITUDE_ANALYSIS_FPS
-        val audioBands = BandProvider.ensureOrNull(context, project)
+        val audioBands = heard.bands
 
         val engine = PlaybackEngine().also {
             it.loadTimeline(keyframes)

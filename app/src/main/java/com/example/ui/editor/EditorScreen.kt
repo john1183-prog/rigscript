@@ -121,6 +121,17 @@ fun EditorScreen(
         val p = project
         audioBands = if (p == null || reactSources.isNullOrEmpty()) null else com.example.engine.BandProvider.ensureOrNull(context, p)
     }
+    // L4.7b: imported sounds that drive the mouth and the reactions, analysed again only when their placement or file changes.
+    // The previous result stays while a new one is being made, so an edit does not flicker.
+    var soundDrive by remember { mutableStateOf<com.example.engine.media.SoundDrive.Result?>(null) }
+    val drivingSounds = remember(script?.overlayLayers, script?.cameraReact, project?.media) {
+        project?.let { com.example.engine.media.SoundDriveProvider.wanted(it) } ?: emptyList()
+    }
+    LaunchedEffect(project?.id, drivingSounds, reactSources) {
+        val p = project
+        soundDrive = if (p == null || drivingSounds.isEmpty()) null else com.example.engine.media.SoundDriveProvider.ensureOrNull(p)
+    }
+    val heardBands = remember(audioBands, soundDrive) { soundDrive?.wrap(audioBands) ?: audioBands }
     // Acting A/B (WP2.1): preview-only bypass that shows the exact legacy motion; exports always use the stored setting.
     var actingBypass by remember { mutableStateOf(false) }
 
@@ -152,18 +163,22 @@ fun EditorScreen(
             EnvelopeStore.readMouthShapesWithFallback(p.mouthShapeEnvelopePath, p.mouthShapeEnvelope)
         } ?: IntArray(0)
     }
-    LaunchedEffect(mouthShapesArray, surfaceView) { surfaceView?.setMouthShapes(mouthShapesArray) }
+    // what the acted mouth and the fidgets hear: the narration with any driving sound on top (L4.7b)
+    val heardEnvelope = remember(envelopeArray, mouthShapesArray, soundDrive) {
+        soundDrive?.merge(envelopeArray, mouthShapesArray) ?: (envelopeArray to mouthShapesArray)
+    }
+    LaunchedEffect(heardEnvelope, surfaceView) { surfaceView?.setMouthShapes(heardEnvelope.second) }
 
     // Keeps blink/fidget schedules in sync when AmplitudeSettings changes
     // (naturalBlinkEnabled, idleFidgetEnabled, interval ranges, ...) without
     // requiring an unrelated script edit to happen to reload them — see
     // refreshBlinkAndFidgetSchedules's own doc comment for why this is a
     // separate effect rather than folded into loadTimeline's gating.
-    LaunchedEffect(project?.script?.blinkEvents, project?.audioDurationSec, envelopeArray, ampSettings, surfaceView) {
+    LaunchedEffect(project?.script?.blinkEvents, project?.audioDurationSec, heardEnvelope, ampSettings, surfaceView) {
         surfaceView?.refreshBlinkAndFidgetSchedules(
             project?.script?.blinkEvents ?: emptyList(),
             project?.audioDurationSec ?: 0f,
-            envelopeArray,
+            heardEnvelope.first,
             ampSettings
         )
     }
@@ -183,6 +198,8 @@ fun EditorScreen(
 
     LaunchedEffect(project?.audioFilePath) {
         project?.let { p ->
+            // the shared player keeps its last file: without this, a project with no narration would play the previous one's
+            if (p.audioFilePath == null) audioPlayer.release()
             if (p.audioFilePath != null) {
                 @Suppress("DEPRECATION")
                 val mouthShapes = EnvelopeStore.readMouthShapesWithFallback(p.mouthShapeEnvelopePath, p.mouthShapeEnvelope)
@@ -418,7 +435,8 @@ fun EditorScreen(
                         project?.appearance?.let { sv.setAppearance(it) }
                         sv.setActing(if (actingBypass) "OFF" else (project?.appearance?.actingIntensity ?: "NORMAL"), project?.id ?: "")
                         sv.setAmplitudeSettings(ampSettings)
-                        sv.setAudioBands(audioBands)
+                        sv.setAudioBands(heardBands)
+                        sv.setSoundDrive(soundDrive)
                         project?.referenceOverlay?.let { sv.setReferenceOverlay(it) }
                         sv.setSoundEffectLibrary(project?.soundEffects ?: emptyList())
                         sv.setSynth(soundCues, project?.soundEffects ?: emptyList(), project?.audio ?: com.example.engine.audio.SynthBank(), script?.markers ?: emptyMap(),

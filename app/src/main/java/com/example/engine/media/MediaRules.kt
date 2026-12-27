@@ -50,6 +50,16 @@ object MediaRules {
         val backwards = placed.filter { it.reverse && byId[it.media]?.kind == MediaItem.VIDEO }
         if (backwards.isNotEmpty()) warn("reverse does not work on video, ignored: ${names(backwards)}",
             "Remove reverse; it is for imported sounds.")
+        val unknownDrive = placed.filter { it.drives !in SoundDrive.CHOICES }
+        if (unknownDrive.isNotEmpty()) warn("Unknown media drives value, the sound moves nothing: ${names(unknownDrive)}",
+            "Use one of these for drives: ${SoundDrive.CHOICES.joinToString()}.")
+        val silent = placed.filter {
+            val item = byId[it.media]
+            item != null && it.drives != SoundDrive.NONE && it.drives in SoundDrive.CHOICES &&
+                !(item.kind == MediaItem.AUDIO || (item.kind == MediaItem.VIDEO && item.hasSound))
+        }
+        if (silent.isNotEmpty()) warn("drives needs a sound; pictures and silent videos move nothing: ${names(silent)}",
+            "Remove drives, or put it on an imported sound or a video with sound.")
         val crowd = videosAtOnce(placed.filter { byId[it.media]?.kind == MediaItem.VIDEO })
         if (crowd > MAX_VIDEOS_AT_ONCE) warn("$crowd videos play at the same time, which makes preview and export very slow",
             "Keep at most $MAX_VIDEOS_AT_ONCE videos on screen at once.")

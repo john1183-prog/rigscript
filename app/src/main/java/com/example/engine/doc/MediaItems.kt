@@ -6,6 +6,7 @@ import com.example.engine.media.ColorAdjust
 import com.example.engine.media.MediaCues
 import com.example.engine.media.SoundShaping
 import com.example.engine.media.MediaGeometry
+import com.example.engine.media.SoundDrive
 
 /**
  * The item schema of placed media (V3, L4.4): the rows of one `media` overlay layer, addressed under its index in the
@@ -17,7 +18,8 @@ object MediaItems {
 
     fun rows(i: Int, layer: OverlayLayer, library: List<MediaItem>): List<SettingDef> {
         val out = ArrayList<SettingDef>()
-        val kind = library.firstOrNull { it.id == layer.media }?.kind
+        val item = library.firstOrNull { it.id == layer.media }
+        val kind = item?.kind
         fun add(key: String, type: SettingType, label: String, min: Double?, max: Double?, step: Double?, unit: String?,
                 choices: List<String>?, help: String?, nullable: Boolean, get: (OverlayLayer) -> Any?) {
             out += SettingDef(listOf("script", "overlayLayers", i.toString(), key), type, label, GROUP, min, max, step,
@@ -62,6 +64,8 @@ object MediaItems {
             num("gain", "Volume", 0.0, MediaCues.MAX_GAIN.toDouble(), 0.01, help = "1 is the file as it is") { it.gain }
             num("fadeIn", "Fade in", 0.0, 30.0, 0.05, "s") { it.fadeIn }
             num("fadeOut", "Fade out", 0.0, 30.0, 0.05, "s") { it.fadeOut }
+            if (kind != MediaItem.VIDEO || item.hasSound) add("drives", SettingType.CHOICE, "This sound also moves", null, null,
+                null, null, SoundDrive.CHOICES, "narration: mouth, gestures and reactions; music: music reactions", false) { it.drives }
         }
         return out
     }

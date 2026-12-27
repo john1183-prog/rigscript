@@ -109,6 +109,8 @@ class AudioPlayer private constructor() {
         synchronized(playerLock) { loadGeneration++ }
         runCatching { player?.release() }
         player = null
+        envelope          = FloatArray(0)
+        mouthShapes       = IntArray(0)
         currentAmplitude  = 0f
         currentMouthShape = MouthShape.CLOSED
         isReady           = false

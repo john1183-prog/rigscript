@@ -220,6 +220,14 @@ object DocSelfCheck {
             com.example.engine.AudioMath.mixChunk(out, IntArray(600), 0, 600, null, 0f, null, 0f, false, listOf(fx))
             fx.samples === pcm && fx.offset == 100 && fx.length == 200 && out[199].toInt() == 0 && out[300].toInt() == 500 && out[402].toInt() == 0
         }
+        check("an imported voice drives the mouth only inside its window") {
+            val layer = OverlayLayer(type = "media", media = "hit", startSec = 1f, endSec = 2f, drives = "narration")
+            val drive = com.example.engine.media.SoundDrive
+            val sounds = drive.wanted(com.example.engine.media.MediaCues.plan(listOf(layer), listOf(sound)), emptySet())
+            val pcm = ShortArray(12000) { if ((it / 2) % 10 < 5) 8000 else -8000 }
+            val heard = drive.analyze(sounds, 3000, emptySet()) { pcm }
+            heard != null && heard.amplitudeAt(1.5f) > 0.9f && heard.amplitudeAt(0.5f) == 0f && heard.amplitudeAt(2.5f) == 0f
+        }
         check("a video frame is chosen by time and a seek only when it helps") {
             val index = com.example.engine.media.VideoFrameIndex.of(
                 longArrayOf(0, 100_100, 33_367, 66_733, 133_467, 166_833), booleanArrayOf(true, false, false, false, true, false))

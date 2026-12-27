@@ -150,22 +150,13 @@ object VideoExporter {
         val totalSec  = ExportAudioPlan.totalSec(contentEnd, project.audioDurationSec)
         val totalFrames = (totalSec * fps).toInt().coerceAtLeast(1)
 
-        // Pre-baked amplitude envelope, indexed at AMPLITUDE_ANALYSIS_FPS (always 30fps,
-        // independent of the export FPS so the envelope lookup is always correct).
-        // V2: read from the binary EnvelopeStore files first; fall back to the
-        // deprecated inline JSON lists for a project saved before the migration
-        // to disk-backed envelopes (see ProjectDef's doc comment on this pair).
-        @Suppress("DEPRECATION")
-        val envelope: FloatArray = EnvelopeStore.readAmplitudeWithFallback(
-            project.amplitudeEnvelopePath, project.amplitudeEnvelope)
-        @Suppress("DEPRECATION")
-        val mouthEnvelope: IntArray = EnvelopeStore.readMouthShapesWithFallback(
-            project.mouthShapeEnvelopePath, project.mouthShapeEnvelope)
-        val envFps        = AmplitudeAnalyzer.AMPLITUDE_ANALYSIS_FPS
-
-        // WP3.7: audio-reactive overlays read the analysed loudness of the narration/music. Waits for the analysis (cached after the
-        // first time); null when no layer reacts or no audio could be analysed, and then the overlays resolve exactly as before.
-        val audioBands = BandProvider.ensureOrNull(context, project)
+        // The narration's envelope at 30 fps (independent of the export FPS), the band analysis for audioReact (WP3.7), and on top
+        // of both the imported sounds that drive them (L4.7b). Waits for any analysis; without one, everything resolves as before.
+        val heard = AudioInputs.load(context, project)
+        val envelope = heard.envelope
+        val mouthEnvelope = heard.mouthShapes
+        val envFps = AmplitudeAnalyzer.AMPLITUDE_ANALYSIS_FPS
+        val audioBands = heard.bands
 
         val engine = PlaybackEngine().also {
             it.loadTimeline(keyframes)

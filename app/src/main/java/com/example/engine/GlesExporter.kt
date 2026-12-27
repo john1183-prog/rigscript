@@ -133,17 +133,13 @@ object GlesExporter {
         val totalSec = limitSec ?: ExportAudioPlan.totalSec(contentEnd, project.audioDurationSec)
         val totalFrames = (totalSec * fps).toInt().coerceAtLeast(1)
 
-        @Suppress("DEPRECATION")
-        val envelope: FloatArray = EnvelopeStore.readAmplitudeWithFallback(
-            project.amplitudeEnvelopePath, project.amplitudeEnvelope)
-        @Suppress("DEPRECATION")
-        val mouthEnvelope: IntArray = EnvelopeStore.readMouthShapesWithFallback(
-            project.mouthShapeEnvelopePath, project.mouthShapeEnvelope)
+        // The narration's envelope at 30 fps (independent of the export FPS), the band analysis for audioReact (WP3.7), and on top
+        // of both the imported sounds that drive them (L4.7b). Waits for any analysis; without one, everything resolves as before.
+        val heard = AudioInputs.load(context, project)
+        val envelope = heard.envelope
+        val mouthEnvelope = heard.mouthShapes
         val envFps = AmplitudeAnalyzer.AMPLITUDE_ANALYSIS_FPS
-
-        // WP3.7: audio-reactive overlays read the analysed loudness of the narration/music. Waits for the analysis (cached after the
-        // first time); null when no layer reacts or no audio could be analysed, and then the overlays resolve exactly as before.
-        val audioBands = BandProvider.ensureOrNull(context, project)
+        val audioBands = heard.bands
 
         val engine = PlaybackEngine().also {
             it.loadTimeline(keyframes)

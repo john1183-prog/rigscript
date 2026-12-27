@@ -22,7 +22,9 @@ data class MediaSound(
     val speed: Float = 1f,
     val reverse: Boolean = false,
     val lowPassHz: Float = 0f,
-    val highPassHz: Float = 0f
+    val highPassHz: Float = 0f,
+    /** L4.7b: what it moves besides being heard, one of [SoundDrive.CHOICES]. */
+    val drives: String = SoundDrive.NONE
 ) {
     /** Needs a processed copy; a plain sound is mixed straight from the decoded file. */
     val shaped: Boolean get() = speed != 1f || reverse || lowPassHz > 0f || highPassHz > 0f
@@ -74,7 +76,8 @@ object MediaCues {
                 (if (keyed.first().t > 0f) listOf("linear") else emptyList()) + keyed.map { it.ease }
             out.add(MediaSound(item.filePath, start, trim, length, clampGain(l.gain),
                 finite(l.fadeIn).coerceAtLeast(0f), finite(l.fadeOut).coerceAtLeast(0f), keys, eases,
-                speed, reverse, SoundShaping.cutoff(l.lowPassHz), SoundShaping.cutoff(l.highPassHz)))
+                speed, reverse, SoundShaping.cutoff(l.lowPassHz), SoundShaping.cutoff(l.highPassHz),
+                if (l.drives in SoundDrive.CHOICES) l.drives else SoundDrive.NONE))
         }
         return out
     }

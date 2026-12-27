@@ -44,6 +44,8 @@ class AnimationSurfaceView @JvmOverloads constructor(
     private var lastTickMs = 0L
 
     @Volatile private var audioPlayer: AudioPlayer? = null
+    /** Imported sounds that move the mouth (L4.7b); read at the engine's own time, with or without a narration. */
+    @Volatile private var soundDrive: com.example.engine.media.SoundDrive.Result? = null
 
     private val renderThread  = HandlerThread("RigRenderThread").also { it.start() }
     private val renderHandler = Handler(renderThread.looper)
@@ -57,12 +59,21 @@ class AnimationSurfaceView @JvmOverloads constructor(
 
             if (isPlaying) {
                 val player = audioPlayer
-                val amp = if (player != null) {
+                val step = dt.coerceIn(0f, 0.05f)
+                var amp = 0f
+                var shape = com.example.engine.MouthShape.CLOSED
+                if (player != null) {
                     player.updateAmplitude()
-                    engine.rawMouthShape = player.currentMouthShape
-                    player.currentAmplitude
-                } else 0f
-                engine.tick(dt.coerceIn(0f, 0.05f), amp)
+                    shape = player.currentMouthShape
+                    amp = player.currentAmplitude
+                }
+                soundDrive?.let { d ->
+                    val t = engine.currentTimeSec + step
+                    val voice = d.amplitudeAt(t)
+                    if (voice > amp) { amp = voice; shape = d.shapeAt(t) }
+                }
+                engine.rawMouthShape = shape
+                engine.tick(step, amp)
                 soundEffectPlayer.playTriggered(engine.pollTriggeredSoundEffects())
             }
             synthPlayer.sync(engine.currentTimeSec, isPlaying)
@@ -264,6 +275,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
     /** WP3.7: where audio-reactive overlay layers read their loudness; null until the analysis is ready (no reaction shown meanwhile). */
     fun setAudioBands(src: com.example.engine.AudioReactSource?) { engine.audioBands = src }
     fun setAudioPlayer(player: AudioPlayer?) { audioPlayer = player }
+    fun setSoundDrive(drive: com.example.engine.media.SoundDrive.Result?) { soundDrive = drive }
     fun play()  { isPlaying = true;  lastTickMs = 0L }
     fun pause() { isPlaying = false }
     fun stop()  { isPlaying = false; renderHandler.post { engine.reset() } }

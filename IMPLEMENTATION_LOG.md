@@ -12,6 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
+- SESSION 42, end: John signed off the hand-drawn note with changes (recorded in it) and asked for the V3 limits and a figure ready for 3D and turning. Plan: `docs/NEXT_PLAN.md`. No code yet.
 - SESSION 42, later: the hand-drawn design note and prototype are written (`docs/HAND_DESIGN.md`, `tools/acting_proto/hand_proto.py`; `tools/contact/run.sh` was broken by a removed stub, fixed, and gained `--dump`). No app code changed.
 - SESSION 42 (27 Dec 2026, a chat; token in the environment only): V3 CLOSED. Gates checked (`RELEASE_NOTES_V3.md`): G9, G10 and G14 half met (the other half needs a phone), the rest met. Fixed on the way: `app.theme` did nothing (4c81f05), gate evidence tests added (be2bdbd, run 52114111334, 904 tests; local suite 861, full; Device smoke canvas 20/20, GLES 6/6, drawing parity 0.15/255). Checklist steps 73 to 92 are one ordered list (next is 93), Self-test document group 121. Handoff verified first (202c241, 898 tests). device: NOT TESTED.
 - SESSION 41 (27 Dec 2026, a chat; token in the environment only): L4.7b and L4.7c COMPLETE, so PHASE L4 IS COMPLETE. 9f4328c (imported sounds drive the mouth and reactions; also fixes the preview keeping another project's narration; run 52065974233, 893 tests; Device smoke canvas 20/20, GLES 5/5) and 49d09eb (step grid for music; run 52066766647, 898 tests; no smoke run, its files do not trigger it). Local suite 855, full. The new Media row and the grid are compiled, NOT SEEN ON A SCREEN. Checklist steps 90 and 91 new (next is 92), Self-test document group 121. Handoff verified first (ffe2a27). device: NOT TESTED.
@@ -56,13 +57,11 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - L4.6 drawings (session 39): `engine/draw/` (`PathGeometry`, `PathDrawing`, `PathRules`, `DrawSession`, all pure; twin `tools/acting_proto/path_proto.py`), layer fields `d, stroke, strokeWidth, fill, reveal, repeat`, `OverlayDrawCommand.Mesh` with a union buffer for translucent colour, `DrawScreen` (Media tab, Draw), `doc/DrawingItems` rows. Tests `PathTest`, emulator `PathSmokeTest`.
 
 ### 3. NEXT (in order)
-1. STOPPED FOR JOHN'S SIGN-OFF of `docs/HAND_DESIGN.md` (its five decisions; the recommendations stand if he just says yes). No hand-drawn product code before that.
-2. Then H1 (stroke core, pure, Python reference rows from `tools/acting_proto/hand_proto.py`), H2, H3, H4 as the note says.
-3. After that phase: lighter, faster, more intuitive, including the UI. Export speed and heat come first there (V2 measurement: about 15 minutes for 3:42 at 1080p; not re-measured).
+`docs/NEXT_PLAN.md` is the plan: T0 turn prototype (needs John's yes, do not wait), P1 export speed, P2 drawing edits, P3 video reverse, P4 export formats, H1, then F1, H2 to H4, then John's picks.
 
 ### 4. OPEN QUESTIONS (only the first blocks)
 - Phase L5 (an external live channel from Termux, `am broadcast`, off by default): build it? Default: NO, the brief keeps it for John's word.
-- Sign off `docs/HAND_DESIGN.md`? Default: yes, with its recommendations.
+- The turn prototype (T0 in `docs/NEXT_PLAN.md`), once it exists.
 - Nothing else blocks. Video `reverse` and pitch-keeping speed are not built. Default: leave both until John asks.
 - Make the amplitude-smoothing step frame-rate independent? Default: leave; reconsider only if L3.2 needs it, as a logged LOOK CHANGE (I1').
 - Answered by John (Dec 2026): the hand-drawn look is a planned phase after V3, not part of V3.
@@ -132,20 +131,30 @@ Engine and app facts
 - (session 26) The CI report prints every test line that starts with `CAPTURE|`: use it for measurements that only CI can make (the real kotlinx codec); read it with `ci_poll.py <sha> 200 --text`. The view model (1,400 lines) compiled on the first CI run because it was edited with exact block replacements after reading each block; a standalone `kotlinc` pass over it only prints cascade noise (no Android or coroutines on the classpath), so do not bother. A section's typed value is compared with `==` before it is encoded: identical objects make that free, which is why a control change never touches the script.
 - (session 27) To time or profile a pure function, compile a scratch Kotlin file against `/tmp/localjvm-out/main` and `/tmp/localjvm-out/test` (`/tmp/kotlinc/bin/kotlinc -cp ... -d out X.kt`, then `java -cp ...`); a sampler thread that prints the top frames of `main.stackTrace` every 2 ms found the validator's hot rule in one run, and a second run found the next. HotSpot drops the message of an implicit exception (cast, null, index) once a site keeps throwing it, so never compare such messages from one call to the next (the harness codec names the class alone). Splitting a mixed work tree into two commits: copy the full files to `/tmp`, write the first commit's version, `git add`, copy the full files back; the index keeps the first commit. `ci_poll.py <sha> 30 --text` printed the CAPTURE lines of the finished run; `--check "Staging build"` read the R8 build (green, 2.1 MB, 19 Kotlin warnings).
 
-### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder and fill in the answer)
+### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder)
 ```
 Resume RigScript (session 43). Token (environment only, never print or store
 it): <PASTE TOKEN>
 Clone https://github.com/john1183-prog/rigscript.git (branch main). Read
-IMPLEMENTATION_LOG.md ("RESUME HERE", "OPEN QUESTIONS") and
+IMPLEMENTATION_LOG.md ("RESUME HERE", "OPEN QUESTIONS"), docs/NEXT_PLAN.md and
 docs/HAND_DESIGN.md. Verify the handoff against git log and CI.
 Authorization: push to main fast-forward only, never force-push, tags allowed;
 commit as john1183-prog. Work autonomously; ask only when absolutely necessary,
 batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is the next session's message.
-MY SIGN-OFF on docs/HAND_DESIGN.md: <yes to all | changes: ...>
-Then build H1, and go on to H2 if it fits cleanly.
+GOAL: an app that never limits creativity, creates and edits audio and visuals,
+stays lightweight, and is operated live by JSON and by hand.
+DO, in docs/NEXT_PLAN.md order: the turn prototype (show me a video; port it
+only after my yes, but carry on with the rest), export speed, drawing eraser
+and point editing, video reverse, export formats beyond MP4, the hand-drawn
+stroke core; after my yes, the one figure model (3D-ready, turning, any number
+of figures) and the hand-drawn look on it.
+HAND-DRAWN, signed off: off by default, switchable per project and per figure;
+head ring or filled, default filled; light strength, editable; poses held 12 a
+second as its own setting; head over arms, can be turned off.
+FEATURES I PICK from the plan's list: 1, 2, 3. Design for the others so nothing
+blocks them, and suggest more when you see a limit.
 I test on the device only when the whole roadmap is done: mark every commit
 "device: NOT TESTED", keep one list in TEST_CHECKLIST.md (next step is 93),
 keep the self-test current (document group: 121 checks). Read the "Device

@@ -1,6 +1,6 @@
 # Design note: the hand-drawn look
 
-Status: **AWAITING SIGN-OFF** (27 Dec 2026). No product code yet. Prototype: `tools/acting_proto/hand_proto.py`, drawing the real engine's poses (`hand_demo.json`, acting Normal). The face in the prototype is simplified; the app keeps its own.
+Status: **SIGNED OFF** (27 Dec 2026), with the changes under "John's answers". Order of work: `docs/NEXT_PLAN.md`. No product code yet. Prototype: `tools/acting_proto/hand_proto.py`, drawing the real engine's poses (`hand_demo.json`, acting Normal). The face in the prototype is simplified; the app keeps its own.
 
 ## What was looked at
 - The prototype's video, sheets and strength comparison. The hand line makes limbs readable where today's thick bars merge, above all with the arms down.
@@ -11,13 +11,13 @@ All are project settings, all off by default, so no stored project changes. Each
 
 | Setting (`appearance/...`) | Off | Proposed "on" | What it does |
 |---|---|---|---|
-| `handWobble` | 0 | 0.22 | the line strays from true, by a share of its width |
-| `handTaper` | 0 | 0.6 | pressure: heavier start, lighter end |
+| `handWobble` | 0 | 0.12 | the line strays from true, by a share of its width |
+| `handTaper` | 0 | 0.3 | pressure: heavier start, lighter end |
 | `handBoilFps` | 0 | 8 | how often the line is redrawn (0 keeps it still) |
 | `handHoldFps` | 0 | 12 | poses held, as in drawn animation; camera, text and sound stay smooth |
 | `paperGrain` | 0 | 0.5 | grain and vignette over your own background colour |
 
-With wobble or taper above 0 the figure is drawn as strokes: each arm and leg one line with a soft elbow or knee, a slightly curved back, the head a ring drawn once that overshoots its start.
+With wobble or taper above 0 the figure is drawn as strokes: each arm and leg one line with a soft elbow or knee, a slightly curved back, the head filled, or a ring drawn once that overshoots its start.
 
 ## Where it sits
 - New pure package `engine/hand/`: figure and shapes become strokes, strokes become triangles. Canvas and GLES draw the same triangles (I3), through the path mesh drawings already use. No second renderer.
@@ -37,9 +37,9 @@ With wobble or taper above 0 the figure is drawn as strokes: each arm and leg on
 ## Not in this phase
 Watercolour, a handwriting font, new poses, and the planted-foot walk (on your deferred list; say if you want it here).
 
-## Decisions for you (the recommendation stands unless you change it)
-1. Off by default, switched on by you or the AI. **Recommended: yes.**
-2. The head as a drawn ring rather than a filled disc. **Recommended: ring.**
-3. Strength: the middle of the comparison, boil 8 a second. **Recommended: yes.**
-4. Holding poses at 12 a second belongs to the look. **Recommended: yes, as its own setting.**
-5. In this style, draw the head after the arms, because the wave crosses the face (it does today too). **Recommended: yes, in this style only.**
+## John's answers (27 Dec 2026; where they differ from the text above, these win)
+1. Off by default. Optional, switchable, and usable on any number of secondary figures at once, so there is a project setting and a per-figure override. The figure is also prepared for a 3D look and turning first.
+2. Head: ring or filled, a choice in every style. **Default filled.**
+3. Strength: **light** by default (`handWobble` 0.12, `handTaper` 0.3), editable. Boil 8 a second, editable.
+4. Poses held 12 a second, its own setting: yes.
+5. Head drawn after the arms in this style: yes, and it can be turned off.

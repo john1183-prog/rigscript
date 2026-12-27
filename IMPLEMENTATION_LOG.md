@@ -57,11 +57,11 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - L4.6 drawings (session 39): `engine/draw/` (`PathGeometry`, `PathDrawing`, `PathRules`, `DrawSession`, all pure; twin `tools/acting_proto/path_proto.py`), layer fields `d, stroke, strokeWidth, fill, reveal, repeat`, `OverlayDrawCommand.Mesh` with a union buffer for translucent colour, `DrawScreen` (Media tab, Draw), `doc/DrawingItems` rows. Tests `PathTest`, emulator `PathSmokeTest`.
 
 ### 3. NEXT (in order)
-`docs/NEXT_PLAN.md` is the plan: T0 turn prototype (needs John's yes, do not wait), P1 export speed, P2 drawing edits, P3 video reverse, P4 export formats, H1, then F1, H2 to H4, then John's picks.
+`docs/NEXT_PLAN.md` is the plan, all of it approved: T0 walk and turn prototype (needs John's yes, do not wait), then P1 to P4 and H1; after the yes F1, walking, H2 to H4; then features 2 to 7. Walking matters most to John.
 
 ### 4. OPEN QUESTIONS (only the first blocks)
 - Phase L5 (an external live channel from Termux, `am broadcast`, off by default): build it? Default: NO, the brief keeps it for John's word.
-- The turn prototype (T0 in `docs/NEXT_PLAN.md`), once it exists.
+- The walk and turn prototype (T0 in `docs/NEXT_PLAN.md`), once it exists.
 - Nothing else blocks. Video `reverse` and pitch-keeping speed are not built. Default: leave both until John asks.
 - Make the amplitude-smoothing step frame-rate independent? Default: leave; reconsider only if L3.2 needs it, as a logged LOOK CHANGE (I1').
 - Answered by John (Dec 2026): the hand-drawn look is a planned phase after V3, not part of V3.
@@ -145,16 +145,20 @@ work package, stop early at a clean boundary, and end with the Session Report
 whose last item is the next session's message.
 GOAL: an app that never limits creativity, creates and edits audio and visuals,
 stays lightweight, and is operated live by JSON and by hand.
-DO, in docs/NEXT_PLAN.md order: the turn prototype (show me a video; port it
-only after my yes, but carry on with the rest), export speed, drawing eraser
-and point editing, video reverse, export formats beyond MP4, the hand-drawn
-stroke core; after my yes, the one figure model (3D-ready, turning, any number
-of figures) and the hand-drawn look on it.
+DO all of docs/NEXT_PLAN.md (I approve all eight features), in its order:
+1. A walk and turn prototype video. Port it only after my yes, but carry on.
+2. Export speed, drawing eraser and point editing, video reverse, export
+   formats beyond MP4, the hand-drawn stroke core.
+3. After my yes: one figure model (3D-ready, turning, any character, any number
+   of figures), then walking, then the hand-drawn look.
+4. Touch puppeteering, values driven by time, loudness or beat, reusable groups,
+   depth layers, morphing with masks and gradients, swinging soft parts.
+WALKING matters most: the current one is terrible. Feet planted with no sliding,
+a few natural styles, and custom styles I or the AI can make and save.
 HAND-DRAWN, signed off: off by default, switchable per project and per figure;
 head ring or filled, default filled; light strength, editable; poses held 12 a
 second as its own setting; head over arms, can be turned off.
-FEATURES I PICK from the plan's list: 1, 2, 3. Design for the others so nothing
-blocks them, and suggest more when you see a limit.
+Suggest more whenever you see something the app cannot make.
 I test on the device only when the whole roadmap is done: mark every commit
 "device: NOT TESTED", keep one list in TEST_CHECKLIST.md (next step is 93),
 keep the self-test current (document group: 121 checks). Read the "Device

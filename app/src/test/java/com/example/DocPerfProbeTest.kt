@@ -17,9 +17,9 @@ import org.junit.Test
 
 /**
  * V3 gate G9 on the JVM, as a probe (L1.5): how long the document core takes on a script of 10,000 overlay layers. The numbers are
- * printed as `CAPTURE|perf:doc:...` lines, which the CI report shows; the test itself only guards against a catastrophe (a few
- * seconds), because a shared CI machine is too noisy for a tight gate. The budgets to judge them by: one appearance change in at
- * most 1 ms and one script field of 10,000 layers in at most 20 ms. Since L2.0 a field change inside one layer reads only that layer
+ * printed as `CAPTURE|perf:doc:...` lines, which the CI report shows. The two budgets of G9 are asserted on the best of several
+ * runs (a shared machine's noise only ever adds time): one appearance change in at most 1 ms and one script field of 10,000
+ * layers in at most 20 ms. Everything else only guards against a catastrophe. Since L2.0 a field change inside one layer reads only that layer
  * (C2), so `script-field-set` is the steady state; `script-field-first` is the first script change of a session, which also pays the
  * one whole encode that builds the cached tree. The guard on `script-field-set` is loose (a tenth of what the whole read cost) so a
  * slow CI machine does not fail it, but a return to reading all 10,000 layers does.
@@ -53,6 +53,11 @@ class DocPerfProbeTest {
 
     private fun note(name: String, ms: Double): Double {
         println("CAPTURE|perf:doc:$name|${"%.2f".format(ms)} ms (median, $layers layers)")
+        return ms
+    }
+
+    private fun best(name: String, ms: Double): Double {
+        println("CAPTURE|perf:doc:$name|${"%.2f".format(ms)} ms (best of 15, $layers layers)")
         return ms
     }
 
@@ -94,6 +99,16 @@ class DocPerfProbeTest {
         assertTrue("the change was spliced into the editor's text", view.splices >= 5)
         assertEquals(DocTextView(codec, null).render(s.state), editor.view.text)
         assertTrue("one change with the editor open must not write the whole text again: $splice ms", splice < 400.0)
+
+        fun bestMs(block: (Int) -> Unit): Double = (0 until 15).minOf { i ->
+            val t0b = System.nanoTime()
+            block(i)
+            (System.nanoTime() - t0b) / 1e6
+        }
+        val oneAppearance = best("appearance-best", bestMs { s.set("/appearance/boneColor", J.num(1_000L + it)) })
+        val oneField = best("script-field-best", bestMs { s.set("/script/overlayLayers/37/startSec", J.num(40f + it)) })
+        assertTrue("G9: one appearance change took $oneAppearance ms (budget 1)", oneAppearance <= 1.0)
+        assertTrue("G9: one script field on $layers layers took $oneField ms (budget 20)", oneField <= 20.0)
 
         assertTrue("a catastrophe guard, not the budget: $worst", worst.all { it < 8000.0 })
         assertTrue("one script field must not read all $layers layers again: $field ms (budget 20)", field < 250.0)

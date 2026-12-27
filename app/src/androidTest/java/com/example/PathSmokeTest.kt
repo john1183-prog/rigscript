@@ -11,6 +11,7 @@ import com.example.data.OverlayLayer
 import com.example.data.ProjectDef
 import com.example.engine.Backend
 import com.example.engine.DiagnosticsRunner
+import com.example.engine.GlesAcceptance
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,7 +31,11 @@ class PathSmokeTest {
             reveal = reveal, screenSpace = true, enterStyle = "none", exitStyle = "none"
         )
 
+    /** The frame at 1 s of the last checked file, as ARGB pixels. */
+    private var pixels: IntArray? = null
+
     private fun check(path: String): List<String> {
+        pixels = null
         val failures = ArrayList<String>()
         val retriever = MediaMetadataRetriever()
         try {
@@ -40,6 +45,7 @@ class PathSmokeTest {
             if (Math.abs(seconds - 4.0) > 0.3) failures += "lasts $seconds s, expected 4"
             val frame = retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST)
                 ?: return listOf("no frame at 1 s")
+            pixels = IntArray(frame.width * frame.height).also { frame.getPixels(it, 0, frame.width, 0, 0, frame.width, frame.height) }
             fun at(x: Float, y: Float) = frame.getPixel((x * frame.width).toInt(), (y * frame.height).toInt())
             fun expect(label: String, x: Float, y: Float, r: Int, g: Int, b: Int) {
                 val p = at(x, y)
@@ -71,6 +77,7 @@ class PathSmokeTest {
                 path("cross", "M0.55 0.3 L0.9 0.3 M0.7 0.15 L0.7 0.45", stroke = 0x80FFFFFFL),
                 path("line", "M0.1 0.75 L0.9 0.75", stroke = 0xFFFFFFFFL, reveal = listOf(0f, 2f))
             )
+            val frames = HashMap<Backend, IntArray>()
             for (backend in listOf(Backend.CANVAS, Backend.GLES)) {
                 val project = ProjectDef(
                     id = "smoke_path", projectName = "smoke_path_${backend.name.lowercase()}",
@@ -85,7 +92,23 @@ class PathSmokeTest {
                     "error=${exported.error ?: "-"}|failures=${failures.joinToString(" ; ").ifEmpty { "-" }}|" +
                     "warnings=${exported.warnings.joinToString(" ; ").ifEmpty { "-" }}")
                 if (backend == Backend.CANVAS) canvasFailures += failures
+                pixels?.let { frames[backend] = it }
+                pixels = null
                 file?.let { File(it).delete() }
+            }
+            // G15: the two renderers agree on the whole frame, not only at the sampled points (information, like every GLES line)
+            val a = frames[Backend.CANVAS]
+            val b = frames[Backend.GLES]
+            if (a != null && b != null && a.size == b.size) {
+                var sum = 0L
+                for (i in a.indices) {
+                    sum += Math.abs(Color.red(a[i]) - Color.red(b[i])) + Math.abs(Color.green(a[i]) - Color.green(b[i])) +
+                        Math.abs(Color.blue(a[i]) - Color.blue(b[i]))
+                }
+                val mean = sum / (3.0 * a.size)
+                val ok = mean <= GlesAcceptance.MAX_MEAN_ABS_DIFF
+                Log.i("SMOKE", "SMOKE|GLES drawing parity|${if (ok) "PASS" else "FAIL"}|0 ms|mean difference " +
+                    "${"%.2f".format(mean)} of 255, limit ${GlesAcceptance.MAX_MEAN_ABS_DIFF}|-")
             }
         } finally {
             runCatching { dir.deleteRecursively() }

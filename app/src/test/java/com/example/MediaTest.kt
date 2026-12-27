@@ -335,4 +335,29 @@ class MediaTest {
         assertEquals("", PromptPack.mediaSection(emptyList()))
         assertTrue(PromptPack.build("BASE", emptyList(), emptyList(), emptyList(), media = library).contains("PICTURES, SOUNDS AND VIDEOS"))
     }
+
+    @Test
+    fun aPlacementLooksTheSameHoweverPlaybackArrived() {
+        val layers = listOf(
+            layer("map", 0f, 6f).copy(id = "m", width = 0.5f, anim = listOf(OverlayAnimKeyframe(0f, x = 0.1f), OverlayAnimKeyframe(4f, x = 0.9f))),
+            layer("clip", 1f, 5f).copy(id = "v", trimSec = 0.5f, speed = 2f),
+            OverlayLayer(id = "d", type = "path", d = "M0.1 0.1 C0.4 0.9 0.6 0.1 0.9 0.9", stroke = 0xFFFFFFFFL, reveal = listOf(0f, 3f), startSec = 0.5f, endSec = 6f)
+        )
+        val script = com.example.data.AnimScript(overlayLayers = layers)
+        val envelope = FloatArray(30 * 7)
+        val walker = EngineHarness.create(script, envelope)
+        val times = List(60) { ((it * 37) % 60) / 10f }
+        for (t in times) {
+            walker.seekTo(t)
+            val fresh = EngineHarness.create(script, envelope)
+            fresh.seekTo(t)
+            assertEquals("at $t", fresh.currentOverlays, walker.currentOverlays)
+        }
+        walker.seekTo(0f)
+        repeat(90) { walker.tick(1f / 30f) }
+        val jumped = EngineHarness.create(script, envelope)
+        jumped.seekTo(walker.currentTimeSec)
+        assertEquals("played to ${walker.currentTimeSec}", jumped.currentOverlays, walker.currentOverlays)
+        assertEquals(3, walker.currentOverlays.size)
+    }
 }

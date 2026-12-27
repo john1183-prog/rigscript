@@ -76,6 +76,7 @@ DocIncrementalTest.kt
 DocTextApplyTest.kt
 ControlModelTest.kt
 ThemeSpecTest.kt
+StressDecodeTest.kt
 TimePairsTest.kt
 LiveConsoleTest.kt
 IncrementalPreviewTest.kt

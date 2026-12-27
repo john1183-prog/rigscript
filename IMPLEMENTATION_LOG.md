@@ -12,6 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
+- SESSION 41 (27 Dec 2026, a chat; token in the environment only): L4.7b and L4.7c COMPLETE, so PHASE L4 IS COMPLETE. 9f4328c (imported sounds drive the mouth and reactions; also fixes the preview keeping another project's narration; run 52065974233, 893 tests; Device smoke canvas 20/20, GLES 5/5) and 49d09eb (step grid for music; run 52066766647, 898 tests; no smoke run, its files do not trigger it). Local suite 855, full. The new Media row and the grid are compiled, NOT SEEN ON A SCREEN. Checklist steps 90 and 91 new (next is 92), Self-test document group 121. Handoff verified first (ffe2a27). device: NOT TESTED.
 - SESSION 40 (26 Dec 2026, a chat; token in the environment only): L4.5 COMPLETE, video clips (1566ac5, fix af56085, run 51956280886, 881 tests; Device smoke canvas 18/18, GLES 4/4) and L4.7a, speed, reverse, filters and colour adjust (ddc1ba2, run 51997258785, 885 tests; Device smoke canvas 19/19, GLES 5/5). Emulator only: import, Media tab rows and preview playback of video are compiled, NOT SEEN ON A SCREEN; video speed and heat NOT MEASURED on a phone. Checklist steps 88 and 89 new (next is 90), Self-test document group 119. Stopped at a clean boundary before the rest of L4.7. device: NOT TESTED.
 - SESSION 39 (26 Dec 2026, a chat; token in the environment only): L4.6 COMPLETE: drawings (5014bcc engine, both renderers, prompt, run 51862698186, 867 tests; d301c3e finger tool and rows, fixed by d68b661, run 51900231646, 870 tests; 55dc30e smoke length check). Also fixed: the audio mix lost its end-of-stream marker (0c34e8a: emulator exports went from mostly warned to none, about 3.7 s to 1.6 s on a warned cell) and a video of only text, shapes or drawings was 1 s long. `PathSmokeTest` passes on Canvas and GLES (5014bcc). The drawing screen is compiled, NOT SEEN ON A SCREEN. Checklist step 87 new (next is 88), Self-test document group 116. Stopped at a clean boundary before L4.5. device: NOT TESTED.
 - SESSION 38 (25 Dec 2026, a chat; token in the environment only): L4.4 COMPLETE: imported pictures and sounds on the timeline (4525525 pure part, run 51740794574; c7d3b9b app side, run 51780898928, 859 tests; then a GLES trail fix, see git log). Emulator: the new `MediaSmokeTest` exports a generated picture and tone and passes on Canvas AND GLES (length, colours, sound only inside its window); Device smoke canvas 15/15, GLES 2/2. Import, the Media tab and the preview playback are compiled, NOT SEEN ON A SCREEN. Checklist step 86 new (next is 87), Self-test document group 114. Handoff verified first (8e7e761, 847 tests). Stopped at a clean boundary before L4.6. device: NOT TESTED.
@@ -53,12 +54,14 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - L4.6 drawings (session 39): `engine/draw/` (`PathGeometry`, `PathDrawing`, `PathRules`, `DrawSession`, all pure; twin `tools/acting_proto/path_proto.py`), layer fields `d, stroke, strokeWidth, fill, reveal, repeat`, `OverlayDrawCommand.Mesh` with a union buffer for translucent colour, `DrawScreen` (Media tab, Draw), `doc/DrawingItems` rows. Tests `PathTest`, emulator `PathSmokeTest`.
 
 ### 3. NEXT (in order)
-1. L4.7b: imported sounds (video sound too) drive the mouth and `audioReact` / `cameraReact` (today only narration and music are analysed; an opt-in per layer, pure analysis first).
-2. L4.7c: a step grid to edit music patterns by hand (`audio` section, `SynthSongs`), both ways with the JSON (C4, the registry is the only source of controls).
-3. LOOK AHEAD, build nothing: after V3 comes a hand-drawn look phase, then a lighter, faster, more intuitive pass including the UI. Keep the registry (C4) the only source of controls, and let strokes reach both renderers as resolved geometry through shared pure functions (I3).
+1. Close V3: check gates G1 to G12 (`brief.py G1` and so on) against evidence, write `RELEASE_NOTES_V3.md`, update the README. Fix what a gate shows.
+2. Then write the design note for the hand-drawn phase (the look, feel and movement of manual work: strokes, timing, imperfection), with Python prototypes and contact sheets, and STOP for John's sign-off.
+3. Keep in mind: the registry (C4) stays the only source of controls; strokes reach both renderers as resolved geometry through shared pure functions (I3). After that phase: lighter, faster, more intuitive, including the UI.
 
 ### 4. OPEN QUESTIONS (only the first blocks)
-- Nothing blocks. L4.7 was added at its default. Video `reverse` and pitch-keeping speed are not built. Default: leave both until John asks.
+- Phase L5 (an external live channel from Termux, `am broadcast`, off by default): build it? Default: NO, the brief keeps it for John's word.
+- After V3 is closed, start the hand-drawn phase with a design note for sign-off? Default: yes.
+- Nothing else blocks. Video `reverse` and pitch-keeping speed are not built. Default: leave both until John asks.
 - Make the amplitude-smoothing step frame-rate independent? Default: leave; reconsider only if L3.2 needs it, as a logged LOOK CHANGE (I1').
 - Answered by John (Dec 2026): the hand-drawn look is a planned phase after V3, not part of V3.
 - J1 to J9 of the brief (section 8) stand at their defaults.
@@ -76,7 +79,9 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - (L4.6) Drawings are canvas fractions, so one made at 9:16 is stretched at 16:9 (dual-aspect export).
 - (L4.6) No eraser or point editing for a drawn stroke: delete the layer, or edit `d` as text.
 - (L4.6) Without narration every layer sets the length now, so a silent script with one layer ending far later than the rest exports that long.
-- (L4.4) Imported sounds drive neither the mouth nor `audioReact` / `cameraReact` (only narration and music are analysed). L4.7b.
+- (L4.7b) A driving sound is decoded once more than before (analysis, preview player and export mix each decode). Share the decode if a phone runs short.
+- (L4.7b) Each driving placement is normalised on its own, so a clip of only hiss marked `narration` would move the mouth fully. The timeline waveform still shows the narration only.
+- (L4.7c) The grid has no playhead and does not sound a tapped note; steps past the music's bars are not marked as unheard.
 - (L4.5) A video frame is converted in Kotlin on one thread (about 2 M pixels at 1080p): measure an export on the phone (step 88) before optimising; splitting rows over threads is the first fix.
 - (L4.5) HDR or 10-bit video may show "missing video". A video with sound is decoded whole for the mix (about 10 MB a minute).
 - (L4.7a) Speed and colour cannot be keyframed. Changing a filter re-processes the whole placed stretch in the preview.
@@ -127,7 +132,7 @@ Engine and app facts
 
 ### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder and fill in the answer)
 ```
-Resume the RigScript V3 campaign (session 41). Token (environment only, never
+Resume the RigScript V3 campaign (session 42). Token (environment only, never
 print or store it): <PASTE TOKEN>
 Clone https://github.com/john1183-prog/rigscript.git (branch main). Read
 IMPLEMENTATION_LOG.md ("RESUME HERE", "OPEN QUESTIONS") and docs/L4_DESIGN.md;
@@ -138,10 +143,12 @@ commit as john1183-prog. Work autonomously; ask only when absolutely necessary,
 batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is the next session's message.
-HANDOFF (the repo at HEAD is authoritative): L4.1 to L4.6 and L4.7a done. NEXT:
-L4.7b (imported sounds drive the mouth and audio reactions), then L4.7c (a step
-grid for music patterns). I test on the device only when the whole roadmap is
-done: mark every commit "device: NOT TESTED", keep one list in TEST_CHECKLIST.md
-(next step is 90), keep the self-test current (document group: 119 checks). Read
-the "Device smoke" check after every push that triggers it.
+HANDOFF (the repo at HEAD is authoritative): phase L4 is complete (L4.7b and
+L4.7c done). NEXT: close V3 (gates G1 to G12 with evidence,
+RELEASE_NOTES_V3.md, README), then a design note with prototypes for the
+hand-drawn phase, and stop for my sign-off. Phase L5: <no | build it>.
+I test on the device only when the whole roadmap is done: mark every commit
+"device: NOT TESTED", keep one list in TEST_CHECKLIST.md (next step is 92),
+keep the self-test current (document group: 121 checks). Read the "Device
+smoke" check after every push that triggers it.
 ```

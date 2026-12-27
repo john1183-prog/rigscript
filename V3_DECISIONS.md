@@ -197,3 +197,12 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - A shaped sound is a processed copy of just what is played; a plain one is still mixed straight from the decoded file.
 - Colour is one 3 x 3 matrix and offset (`ColorAdjust`) used by both renderers; the GLES shader for it is built only when used.
 - Proven on the emulator on both renderers (grey values and tone timing at speed 2). Filters and reverse are proven by unit tests only.
+
+## 27 Dec 2026: L4.7b and L4.7c, driving sounds and the step grid
+
+- A media layer opts in with `drives`: `narration` (mouth, acting, narration reactions) or `music` (music reactions); default `none`. Rejected: a third source name, which every reaction and the prompt would have to learn.
+- The sound is analysed as heard (trim, speed, filters, volume, fades), each placement on its own loudness scale, so a quiet recording moves the mouth fully. Where it overlaps narration or music, the louder counts.
+- Narration and imported sounds share one analysis (`EnvelopeMath`); on the emulator the same file read both ways differed by 0.0 and in no mouth class.
+- The step grid is a view of `pattern`, writing through the same registry row; a tap rewrites only its own token. One bar on one canvas. No playhead in the grid.
+- Fixed on the way: the shared preview player kept the previous project's narration when the new project had none.
+

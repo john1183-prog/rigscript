@@ -1,0 +1,8 @@
+{"version":"1.0","events":[
+{"timeSec":0.0,"pose":"stand_straight","duration":0.4},
+{"timeSec":0.8,"pose":"wave","duration":0.45,"expression":"happy"},
+{"timeSec":2.2,"pose":"explain","duration":0.45,"expression":"normal"},
+{"timeSec":3.6,"pose":"point_right","duration":0.35,"expression":"wide"},
+{"timeSec":5.0,"pose":"think","duration":0.5,"expression":"squint"},
+{"timeSec":6.4,"pose":"explain","duration":0.4,"expression":"happy"}
+]}

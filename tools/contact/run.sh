@@ -15,7 +15,7 @@ CP="$KOTLIN_HOME/lib/kotlin-stdlib.jar:$KOTLIN_HOME/lib/kotlin-reflect.jar"
 M="$ROOT/app/src/main/java/com/example"
 T="$ROOT/app/src/test/java/com/example"
 MAIN=$(sed "s#^#$M/#" "$H/main_files.txt" | tr '\n' ' ')
-STUBS="$H/stubs/serialization.kt $H/stubs/mouthshape.kt $H/stubs/androidlog.kt"
+STUBS="$H/stubs/serialization.kt $H/stubs/cuetime.kt $H/stubs/androidlog.kt"
 TOOL="$H/LocalJson.kt $T/EngineHarness.kt $T/TestEnvelopes.kt $C/ContactSheet.kt"
 mkdir -p "$OUT"
 S1=$(cat $STUBS $MAIN | sha1sum | awk '{print $1}')

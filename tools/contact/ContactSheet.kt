@@ -64,6 +64,7 @@ private class Options {
     var wavStart = 0f
     var hands = false
     var feet = false
+    var dump: String? = null
 }
 
 private fun parseArgs(args: Array<String>): Options {
@@ -88,6 +89,7 @@ private fun parseArgs(args: Array<String>): Options {
             "--landscape" -> o.landscape = true
             "--hands" -> o.hands = true
             "--feet" -> o.feet = true
+            "--dump" -> o.dump = next()
             "--env" -> o.env = next()
             "--acting" -> o.acting = next().uppercase()
             "--audio" -> o.audioSec = next().toFloat()
@@ -183,6 +185,31 @@ private class FrameDrawer(val appearance: AppearanceSettings) {
 
         for (l in screenOv) drawOverlay(g, w, h, l)
         e.currentCaption?.takeIf { it.isNotBlank() }?.let { drawCaption(g, w, h, it) }
+    }
+
+    /** The main figure at the engine's current time as plain numbers in pixels (camera not applied), for prototypes. */
+    fun dump(e: PlaybackEngine, w: Int, h: Int, t: Float): String {
+        val ov = e.currentFigureOverrides
+        val figureScaleDim = if (w < h) w.toFloat() else h * (9f / 16f)
+        val scale = figureScaleDim * (ov.scale ?: appearance.characterScale)
+        val mats = fk(e.renderAngles, w * (ov.x ?: appearance.rootAnchorX), h * (ov.y ?: appearance.rootAnchorY) + e.currentHipBobOffset * scale, scale)
+        val out = StringBuilder("t %.4f %.3f\n".format(java.util.Locale.ROOT, t, appearance.boneStrokeNormalized * figureScaleDim))
+        fun row(vararg v: Any) = out.append(v.joinToString(" ") { if (it is Float) "%.2f".format(java.util.Locale.ROOT, it) else it.toString() }).append('\n')
+        for (i in 0 until n) {
+            val b = bones[i]
+            val len = b.normalizedLength * scale * (if (b.isHeadBone) appearance.neckLengthMultiplier else 1f)
+            val s = mapPoint(mats[i], 0f, 0f)
+            val d = mapPoint(mats[i], len, 0f)
+            if (!b.isHeadBone) { row("bone", b.id, s[0], s[1], d[0], d[1]); continue }
+            val headScale = ov.headScale ?: appearance.headScaleMultiplier
+            val r = b.headNormalizedRadius * scale * headScale
+            row("head", d[0], d[1], r)
+            val face = e.renderFace
+            val m = if (face != null) FaceGeometry.mouth(d[0], d[1], s[0], s[1], r, e.currentMouthShape, e.currentAmplitude, face, headScale)
+                    else FaceGeometry.mouth(d[0], d[1], s[0], s[1], r, e.currentMouthShape, e.currentAmplitude, e.currentExpression, headScale)
+            row("mouth", m.cx, m.cy, m.halfWidth, m.halfHeight, m.rotationDeg)
+        }
+        return out.toString()
     }
 
     private fun fk(angles: FloatArray, rootX: Float, rootY: Float, scale: Float): Array<AffineTransform> {
@@ -523,6 +550,7 @@ fun main(args: Array<String>) {
     sg.drawString("${scriptFile.name}  acting=${o.acting}  env=${o.env}${if (o.wav != null) "  wav=" + File(o.wav!!).name + "@" + o.wavStart else ""}${if (o.musicWav != null) "  music=" + File(o.musicWav!!).name else ""}  total=${"%.1f".format(total)}s  ${times.size} tiles", gap, 16)
 
     val drawer = FrameDrawer(appearance)
+    val dumped = StringBuilder()
     for ((idx, t) in times.withIndex()) {
         val tile = BufferedImage(o.tileW, o.tileH, BufferedImage.TYPE_INT_ARGB)
         val g = tile.createGraphics()
@@ -532,6 +560,7 @@ fun main(args: Array<String>) {
         g.clip = Rectangle2D.Float(0f, 0f, o.tileW.toFloat(), o.tileH.toFloat())
         EngineHarness.seekFrame(engine, envelope, t)
         drawer.draw(g, engine, o.tileW, o.tileH, t)
+        if (o.dump != null) dumped.append(drawer.dump(engine, o.tileW, o.tileH, t))
         // label: time, expression-free facts only (what the engine says is on screen)
         g.clip = null
         val ids = engine.currentOverlays.filter { it.opacity > 0.001f }.map { it.id }
@@ -552,6 +581,7 @@ fun main(args: Array<String>) {
         sg.drawImage(tile, cx, cy, null)
     }
     sg.dispose()
+    o.dump?.let { File(it).absoluteFile.apply { parentFile?.mkdirs() }.writeText(dumped.toString()) }
     val outFile = File(o.out)
     outFile.absoluteFile.parentFile?.mkdirs()
     ImageIO.write(sheet, "png", outFile)

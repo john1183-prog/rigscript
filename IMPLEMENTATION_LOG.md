@@ -12,6 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
+- SESSION 42, later: the hand-drawn design note and prototype are written (`docs/HAND_DESIGN.md`, `tools/acting_proto/hand_proto.py`; `tools/contact/run.sh` was broken by a removed stub, fixed, and gained `--dump`). No app code changed.
 - SESSION 42 (27 Dec 2026, a chat; token in the environment only): V3 CLOSED. Gates checked (`RELEASE_NOTES_V3.md`): G9, G10 and G14 half met (the other half needs a phone), the rest met. Fixed on the way: `app.theme` did nothing (4c81f05), gate evidence tests added (be2bdbd, run 52114111334, 904 tests; local suite 861, full; Device smoke canvas 20/20, GLES 6/6, drawing parity 0.15/255). Checklist steps 73 to 92 are one ordered list (next is 93), Self-test document group 121. Handoff verified first (202c241, 898 tests). device: NOT TESTED.
 - SESSION 41 (27 Dec 2026, a chat; token in the environment only): L4.7b and L4.7c COMPLETE, so PHASE L4 IS COMPLETE. 9f4328c (imported sounds drive the mouth and reactions; also fixes the preview keeping another project's narration; run 52065974233, 893 tests; Device smoke canvas 20/20, GLES 5/5) and 49d09eb (step grid for music; run 52066766647, 898 tests; no smoke run, its files do not trigger it). Local suite 855, full. The new Media row and the grid are compiled, NOT SEEN ON A SCREEN. Checklist steps 90 and 91 new (next is 92), Self-test document group 121. Handoff verified first (ffe2a27). device: NOT TESTED.
 - SESSION 40 (26 Dec 2026, a chat; token in the environment only): L4.5 COMPLETE, video clips (1566ac5, fix af56085, run 51956280886, 881 tests; Device smoke canvas 18/18, GLES 4/4) and L4.7a, speed, reverse, filters and colour adjust (ddc1ba2, run 51997258785, 885 tests; Device smoke canvas 19/19, GLES 5/5). Emulator only: import, Media tab rows and preview playback of video are compiled, NOT SEEN ON A SCREEN; video speed and heat NOT MEASURED on a phone. Checklist steps 88 and 89 new (next is 90), Self-test document group 119. Stopped at a clean boundary before the rest of L4.7. device: NOT TESTED.
@@ -55,13 +56,13 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - L4.6 drawings (session 39): `engine/draw/` (`PathGeometry`, `PathDrawing`, `PathRules`, `DrawSession`, all pure; twin `tools/acting_proto/path_proto.py`), layer fields `d, stroke, strokeWidth, fill, reveal, repeat`, `OverlayDrawCommand.Mesh` with a union buffer for translucent colour, `DrawScreen` (Media tab, Draw), `doc/DrawingItems` rows. Tests `PathTest`, emulator `PathSmokeTest`.
 
 ### 3. NEXT (in order)
-1. Close V3: check gates G1 to G12 (`brief.py G1` and so on) against evidence, write `RELEASE_NOTES_V3.md`, update the README. Fix what a gate shows.
-2. Then write the design note for the hand-drawn phase (the look, feel and movement of manual work: strokes, timing, imperfection), with Python prototypes and contact sheets, and STOP for John's sign-off.
-3. Keep in mind: the registry (C4) stays the only source of controls; strokes reach both renderers as resolved geometry through shared pure functions (I3). After that phase: lighter, faster, more intuitive, including the UI.
+1. STOPPED FOR JOHN'S SIGN-OFF of `docs/HAND_DESIGN.md` (its five decisions; the recommendations stand if he just says yes). No hand-drawn product code before that.
+2. Then H1 (stroke core, pure, Python reference rows from `tools/acting_proto/hand_proto.py`), H2, H3, H4 as the note says.
+3. After that phase: lighter, faster, more intuitive, including the UI. Export speed and heat come first there (V2 measurement: about 15 minutes for 3:42 at 1080p; not re-measured).
 
 ### 4. OPEN QUESTIONS (only the first blocks)
 - Phase L5 (an external live channel from Termux, `am broadcast`, off by default): build it? Default: NO, the brief keeps it for John's word.
-- After V3 is closed, start the hand-drawn phase with a design note for sign-off? Default: yes.
+- Sign off `docs/HAND_DESIGN.md`? Default: yes, with its recommendations.
 - Nothing else blocks. Video `reverse` and pitch-keeping speed are not built. Default: leave both until John asks.
 - Make the amplitude-smoothing step frame-rate independent? Default: leave; reconsider only if L3.2 needs it, as a logged LOOK CHANGE (I1').
 - Answered by John (Dec 2026): the hand-drawn look is a planned phase after V3, not part of V3.
@@ -133,23 +134,20 @@ Engine and app facts
 
 ### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder and fill in the answer)
 ```
-Resume the RigScript V3 campaign (session 42). Token (environment only, never
-print or store it): <PASTE TOKEN>
+Resume RigScript (session 43). Token (environment only, never print or store
+it): <PASTE TOKEN>
 Clone https://github.com/john1183-prog/rigscript.git (branch main). Read
-IMPLEMENTATION_LOG.md ("RESUME HERE", "OPEN QUESTIONS") and docs/L4_DESIGN.md;
-use tools/brief.py for the parts of docs/V3_BRIEF.md the work needs. Verify the
-handoff against git log and CI.
+IMPLEMENTATION_LOG.md ("RESUME HERE", "OPEN QUESTIONS") and
+docs/HAND_DESIGN.md. Verify the handoff against git log and CI.
 Authorization: push to main fast-forward only, never force-push, tags allowed;
 commit as john1183-prog. Work autonomously; ask only when absolutely necessary,
 batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is the next session's message.
-HANDOFF (the repo at HEAD is authoritative): phase L4 is complete (L4.7b and
-L4.7c done). NEXT: close V3 (gates G1 to G12 with evidence,
-RELEASE_NOTES_V3.md, README), then a design note with prototypes for the
-hand-drawn phase, and stop for my sign-off. Phase L5: <no | build it>.
+MY SIGN-OFF on docs/HAND_DESIGN.md: <yes to all | changes: ...>
+Then build H1, and go on to H2 if it fits cleanly.
 I test on the device only when the whole roadmap is done: mark every commit
-"device: NOT TESTED", keep one list in TEST_CHECKLIST.md (next step is 92),
+"device: NOT TESTED", keep one list in TEST_CHECKLIST.md (next step is 93),
 keep the self-test current (document group: 121 checks). Read the "Device
 smoke" check after every push that triggers it.
 ```

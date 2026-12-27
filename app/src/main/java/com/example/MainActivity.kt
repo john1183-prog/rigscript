@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.example.ui.MainNavGraph
 import com.example.ui.theme.RigScriptTheme
 import com.example.viewmodel.MainViewModel
@@ -17,7 +19,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            RigScriptTheme {
+            val app by vm.appSettings.collectAsState()
+            RigScriptTheme(app.theme) {
                 MainNavGraph(vm)
             }
         }

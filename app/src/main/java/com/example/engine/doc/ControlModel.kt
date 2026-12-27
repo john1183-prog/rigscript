@@ -78,6 +78,7 @@ object ControlScreens {
     const val EXPORT = "Export"
     const val MUSIC = "Background music"
     const val REFERENCE = "Reference overlay"
+    const val APP = "App look"
 
     /** Settings with no control because nothing reads them yet: a control for them would be a lie. */
     val NOT_YET = setOf("/export/outputFormat")

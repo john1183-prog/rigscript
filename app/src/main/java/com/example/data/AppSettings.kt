@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
  * change the look of the app itself the same way they change a project. Like [AmplitudeSettings] they are stored with the other
  * app-wide settings (shared preferences), not inside a project.
  *
- * Every default is today's look: an app that never touches these fields looks exactly as before. Nothing reads them yet; the screens
- * start following them in Phase L2.
+ * Every default is today's look: an app that never touches these fields looks exactly as before. `ui/theme/Theme.kt`
+ * follows them through `engine/doc/ThemeSpec`.
  */
 @Serializable
 data class AppSettings(

@@ -75,6 +75,7 @@ DocPerfProbeTest.kt
 DocIncrementalTest.kt
 DocTextApplyTest.kt
 ControlModelTest.kt
+ThemeSpecTest.kt
 TimePairsTest.kt
 LiveConsoleTest.kt
 IncrementalPreviewTest.kt

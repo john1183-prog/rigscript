@@ -81,9 +81,10 @@ class ControlModelTest {
     }
 
     @Test
-    fun everySettingExceptTheAppLookHasAPlaceOnAScreen() {
+    fun everySettingHasAPlaceOnAScreen() {
         val lists = ControlScreens.CHARACTER + ControlScreens.SCENE + ControlScreens.MOTION +
-            ControlScreens.EXPORT + ControlScreens.MUSIC + ControlScreens.REFERENCE
-        for (d in SettingsRegistry.all) if (d.section != "app") assertTrue(d.pointer, d.group in lists)
+            ControlScreens.EXPORT + ControlScreens.MUSIC + ControlScreens.REFERENCE +
+            ControlScreens.APP
+        for (d in SettingsRegistry.all) assertTrue(d.pointer, d.group in lists)
     }
 }

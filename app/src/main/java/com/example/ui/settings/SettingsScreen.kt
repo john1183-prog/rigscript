@@ -45,7 +45,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenSelfTest: () -> 
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
 
             // made from the settings registry (V3, C4): the same list the JSON and the AI use
-            for (group in ControlScreens.MOTION) {
+            for (group in ControlScreens.MOTION + ControlScreens.APP) {
                 SectionHeader(group)
                 RegistryGroup(vm, group)
                 Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))

@@ -112,3 +112,4 @@ engine/draw/DrawSession.kt
 engine/doc/DrawingItems.kt
 engine/EnvelopeMath.kt
 engine/media/SoundDrive.kt
+engine/audio/PatternGrid.kt

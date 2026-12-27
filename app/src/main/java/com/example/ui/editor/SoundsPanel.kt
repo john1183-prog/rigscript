@@ -143,7 +143,10 @@ private fun ColumnScope.MusicRows(vm: MainViewModel, i: Int, m: SynthMusic, reci
     Rows(vm, "m$i:${m.id}", SoundItems.music(i))
     m.tracks.forEachIndexed { j, _ ->
         HorizontalDivider()
-        Rows(vm, "m$i:${m.id}:$j/${m.tracks.size}", SoundItems.track(i, j, recipeIds))
+        val item = "m$i:${m.id}:$j/${m.tracks.size}"
+        val defs = SoundItems.track(i, j, recipeIds)
+        Rows(vm, item, defs)
+        key(item) { PatternGridView(vm, remember(item) { defs.first { it.pointer.endsWith("/pattern") } }) }
         TextButton(onClick = { vm.editAudio { SoundItems.removeTrack(it, i, j) } }) { Text("Delete track") }
     }
     HorizontalDivider()

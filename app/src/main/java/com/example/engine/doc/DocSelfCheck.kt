@@ -228,6 +228,12 @@ object DocSelfCheck {
             val heard = drive.analyze(sounds, 3000, emptySet()) { pcm }
             heard != null && heard.amplitudeAt(1.5f) > 0.9f && heard.amplitudeAt(0.5f) == 0f && heard.amplitudeAt(2.5f) == 0f
         }
+        check("the step grid rewrites only the token it touches") {
+            val grid = com.example.engine.audio.PatternGrid
+            val c4 = grid.rows("", 4).first { it.note == "C4" }
+            val put = grid.toggle("E4 . | . .", 2, c4)
+            put == "E4 . | C4 ." && grid.toggle(put, 2, c4) == "E4 . | . ." && grid.toggle("", 1, c4) == ". C4 . . . . . ."
+        }
         check("a video frame is chosen by time and a seek only when it helps") {
             val index = com.example.engine.media.VideoFrameIndex.of(
                 longArrayOf(0, 100_100, 33_367, 66_733, 133_467, 166_833), booleanArrayOf(true, false, false, false, true, false))

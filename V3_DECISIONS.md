@@ -206,3 +206,11 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - The step grid is a view of `pattern`, writing through the same registry row; a tap rewrites only its own token. One bar on one canvas. No playhead in the grid.
 - Fixed on the way: the shared preview player kept the previous project's narration when the new project had none.
 
+
+## 27 Dec 2026: closing V3
+
+- Gate review found `app.theme` settable but read by nothing (J3, O1). Built it rather than removing it: `ThemeSpec` (pure, defaults pinned) feeds `Theme.kt`; an unseen accent is moved toward white or black to 3:1; spacing scales screen density (dialogs keep the normal one). System bar icons now follow the app's mode, not the phone's.
+- `export.outputFormat` stays stored and documented as not implemented. Rejected: removing the field (old projects carry it) and VP9 alpha export (new work, not a close-out fix).
+- G9's two document budgets are asserted on the best of 15 runs (CI: 0.29 ms of 1, 0.46 ms of 20). Rejected: asserting the median, which shared runners make flaky. The device budgets stay null until a phone report exists.
+- G10 runs the real `rigcheck.py stress` files through the import path. G15 compares the whole Canvas and GLES frame (0.15 of 255, limit 6.0).
+- Gates G9, G10 and G14 are recorded as half met: the other half needs a phone.

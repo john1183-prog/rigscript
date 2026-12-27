@@ -1049,7 +1049,15 @@ STEPS = [
     ("62", "AUTO", "SRT file", "srt FILE.srt --script SCRIPT.json"),
     ("63", "SHEET", "hands and feet", "sheet FILE --step 63 --from T --to T"),
     ("64", "AUTO", "big script (the file is made for you; crash or no crash is yours)", "stress --layers 447 --out big.json"),
-    # V3 (the counts below stay the V2 map of 1-64): step 73 is in TEST_CHECKLIST.md section 9.
+    ("65", "MANUAL", "GLES check lines: the size probe and the 720p text frames", "the self-test text; diag diagnostics_report.json"),
+    ("66", "MANUAL", "evidence: the self-test shares the export log", "the shared files"),
+    ("67", "SHEET", "caption line breaks match, Canvas and GLES", "pair CANVAS.mp4 GLES.mp4"),
+    ("68", "MANUAL", "repair prompt hints", "the copied text"),
+    ("69", "AUTO", "GLES at 1080p 9:16", "exports FILE --aspect 9:16 --res 1080p"),
+    ("70", "AUTO", "overlay text sharpness on GLES", "diag diagnostics_report.json"),
+    ("71", "SHEET", "open mouth stays below the eyes", "sheet FILE --from 33 --to 35"),
+    ("72", "MANUAL", "grouped repair prompt", "the copied text"),
+    # V3 (the counts below stay the V2 map of 1-64): steps 73 on are in TEST_CHECKLIST.md section 9.
     ("73", "AUTO", "perf group of the self-test: the numbers, then against the budgets", "perf perf_report.json; budget perf_report.json --baseline BASE.json"),
     ("74", "MANUAL", "staging build installs, opens, and the self-test passes on it", "the self-test text; diag diagnostics_report.json; perf perf_report.json"),
     ("75", "MANUAL", "document group of the self-test passes (settings, text, patch, history); undo and the kept history in the editor", "the self-test text: the DOCUMENT GROUP line"),
@@ -1062,6 +1070,14 @@ STEPS = [
     ("82", "MANUAL", "A 10,000-layer project imports, reopens after a restart, is edited part by part and plays", "your eyes"),
     ("83", "MANUAL", "synthesized cues play in the preview and both exports; the self-test renders the reference samples", "listen to the preview and both exports"),
     ("84", "MANUAL", "The Sounds tab makes, edits, auditions and places sounds; the Pack prompt gets an AI to write its own", "listen and look"),
+    ("85", "MANUAL", "the 14 built-in sounds play from their recipes", "your ears"),
+    ("86", "MANUAL", "imported pictures and sounds on the timeline", "your eyes and ears; exports FILE --audio yes"),
+    ("87", "MANUAL", "finger drawing, and drawings in the export", "your eyes"),
+    ("88", "MANUAL", "video clips: preview, export speed and heat", "exports FILE; sheet FILE --from T0 --to T1"),
+    ("89", "MANUAL", "speed, reverse, filters and colour adjust", "your eyes and ears"),
+    ("90", "MANUAL", "an imported voice moves the figure", "your eyes and ears; exports FILE --audio yes"),
+    ("91", "MANUAL", "step grid for music patterns", "your eyes and ears"),
+    ("92", "MANUAL", "app look: accent colour, light or dark, spacing", "your eyes"),
 ]
 
 

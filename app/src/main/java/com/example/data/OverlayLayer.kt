@@ -474,7 +474,7 @@ data class OverlayLayer(
     // L4.7b: what an imported sound also moves: "narration" (mouth, acting, narration reactions), "music" (music reactions).
     val drives: String = "none",
     // Editing (L4.7). `speed` 0.25 to 4 plays a sound or video faster or slower (faster sounds higher); `reverse` plays a
-    // sound backwards; lowPassHz / highPassHz filter it (0 = off). brightness (-1 to 1), contrast and saturation (0 to 3,
+    // sound or video backwards; lowPassHz / highPassHz filter it (0 = off). brightness (-1 to 1), contrast and saturation (0 to 3,
     // 1 = as it is) adjust a picture or video.
     val speed: Float = 1f,
     val reverse: Boolean = false,

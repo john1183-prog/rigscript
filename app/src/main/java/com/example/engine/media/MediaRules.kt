@@ -47,9 +47,6 @@ object MediaRules {
             "Make trimSec smaller than the file's length.")
         val odd = placed.filter { !(it.speed >= SoundShaping.MIN_SPEED && it.speed <= SoundShaping.MAX_SPEED) }
         if (odd.isNotEmpty()) warn("Media speed outside 0.25 to 4, limited to it: ${names(odd)}", "Use a speed from 0.25 to 4.")
-        val backwards = placed.filter { it.reverse && byId[it.media]?.kind == MediaItem.VIDEO }
-        if (backwards.isNotEmpty()) warn("reverse does not work on video, ignored: ${names(backwards)}",
-            "Remove reverse; it is for imported sounds.")
         val unknownDrive = placed.filter { it.drives !in SoundDrive.CHOICES }
         if (unknownDrive.isNotEmpty()) warn("Unknown media drives value, the sound moves nothing: ${names(unknownDrive)}",
             "Use one of these for drives: ${SoundDrive.CHOICES.joinToString()}.")

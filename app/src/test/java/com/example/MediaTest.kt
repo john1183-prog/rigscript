@@ -298,12 +298,12 @@ class MediaTest {
         val backwards = MediaCues.plan(listOf(layer("hit", 0f, 1f).copy(reverse = true)), library).single()
         assertTrue(backwards.reverse && backwards.shaped)
         val video = MediaItem("clip", MediaItem.VIDEO, "c.mp4", "/p/c.mp4", 640, 360, 5f, hasSound = true)
-        assertTrue("a video's sound does not run backwards",
-            !MediaCues.plan(listOf(layer("clip").copy(reverse = true)), listOf(video)).single().reverse)
+        assertTrue("a video's sound runs backwards with its picture",
+            MediaCues.plan(listOf(layer("clip").copy(reverse = true)), listOf(video)).single().reverse)
         assertEquals(5f, VideoClock.sourceSec(2f, 0f, 1f, 2f))
         assertTrue(VideoClock.stream(0f, 0f, 1f) != VideoClock.stream(0f, 0f, 2f))
         val said = MediaRules.findings(listOf(layer("clip").copy(reverse = true, speed = 9f)), listOf(video)) { false }
-        assertEquals(2, said.size)
+        assertEquals("only the speed is out of range", 1, said.size)
     }
 
     @Test

@@ -91,5 +91,6 @@ MediaTest.kt
 VideoMathTest.kt
 PathTest.kt
 PathEditTest.kt
+VideoReverseTest.kt
 SoundDriveTest.kt
 PatternGridTest.kt

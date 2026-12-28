@@ -57,7 +57,7 @@ object MediaItems {
         if (kind != MediaItem.IMAGE) {
             num("speed", "Speed", SoundShaping.MIN_SPEED.toDouble(), SoundShaping.MAX_SPEED.toDouble(), 0.05,
                 help = "faster also sounds higher") { it.speed }
-            if (kind == MediaItem.AUDIO) bool("reverse", "Backwards") { it.reverse }
+            if (kind != MediaItem.IMAGE) bool("reverse", "Backwards") { it.reverse }
             num("lowPassHz", "Muffle above", 0.0, SoundShaping.MAX_HZ.toDouble(), 100.0, "Hz", "0 is off") { it.lowPassHz }
             num("highPassHz", "Thin below", 0.0, SoundShaping.MAX_HZ.toDouble(), 100.0, "Hz", "0 is off") { it.highPassHz }
             num("trimSec", "Start in the file at", 0.0, 600.0, 0.1, "s") { it.trimSec }

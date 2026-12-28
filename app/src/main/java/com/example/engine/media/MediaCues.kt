@@ -55,10 +55,12 @@ object MediaCues {
         for (l in layers) {
             if (l.type != "media") continue
             val item = sounds[l.media] ?: continue
-            val start = finite(l.startSec).coerceAtLeast(0f)
+            var start = finite(l.startSec).coerceAtLeast(0f)
             val speed = SoundShaping.speed(l.speed)
-            // backwards is for sounds: a video's picture cannot run backwards, so its sound does not either
-            val reverse = l.reverse && item.kind == MediaItem.AUDIO
+            val reverse = l.reverse
+            // A reversed video holds its last frame while its stretch runs past the file's end; its sound waits as long.
+            val inFile = item.durationSec - finite(l.trimSec).coerceAtLeast(0f)
+            if (reverse && item.kind == MediaItem.VIDEO && inFile > 0f) start = maxOf(start, finite(l.endSec) - inFile / speed)
             // a layer that starts before 0 plays what is left of it (backwards, what is left is the start of the stretch)
             val trim = finite(l.trimSec).coerceAtLeast(0f) + (if (reverse) 0f else (start - finite(l.startSec)) * speed)
             val length = finite(l.endSec) - start

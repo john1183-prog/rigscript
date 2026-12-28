@@ -42,10 +42,22 @@ class VideoStream(private val path: String, private val maxSide: Int, buffers: I
     private var ended = false
     private var standard = 0
     private var fullRange = false
-    private var lumaBytes: ByteArray? = null
-    private var cbBytes: ByteArray? = null
-    private var crBytes: ByteArray? = null
     private var pixels: IntArray? = null
+    /** The frame the decoder gave last, -1 when unknown; unlike [current], not moved by showing a kept frame. */
+    private var decoded = -1
+    private var scratch: Planes? = null
+    /**
+     * Frames kept while going backwards (P3): one decode pass from a sync frame then serves several earlier frames, so a
+     * reversed clip does not decode its whole group of pictures for every frame it shows.
+     */
+    private val kept = HashMap<Int, Planes>()
+    private val spare = ArrayList<Planes>()
+
+    /** A decoded frame copied out of the decoder, still in YUV (much smaller than the picture it becomes). */
+    private class Planes(
+        val y: ByteArray, val yRow: Int, val u: ByteArray, val uRow: Int, val uPixel: Int,
+        val v: ByteArray, val vRow: Int, val vPixel: Int, val left: Int, val top: Int, val width: Int, val height: Int
+    )
     private val info = MediaCodec.BufferInfo()
 
     init {
@@ -94,13 +106,38 @@ class VideoStream(private val path: String, private val maxSide: Int, buffers: I
     /** The frame that shows [sourceSec] into the file. Throws when the file cannot be decoded. */
     fun frame(sourceSec: Float): Bitmap {
         val wanted = index.indexAt(sourceSec)
-        if (wanted != current) decode(wanted)
+        if (wanted != current) {
+            val saved = kept[wanted]
+            if (saved != null) {
+                render(saved)
+                current = wanted
+            } else decode(wanted)
+        }
         return bitmaps[front] ?: throw IllegalStateException("no frame could be decoded")
+    }
+
+    /** How many frames may be kept: an eighth of the app's memory limit, at most 96 MB, at 2 bytes a pixel. */
+    private fun keepCount(): Int {
+        val w = if (format.containsKey(MediaFormat.KEY_WIDTH)) format.getInteger(MediaFormat.KEY_WIDTH) else 1920
+        val h = if (format.containsKey(MediaFormat.KEY_HEIGHT)) format.getInteger(MediaFormat.KEY_HEIGHT) else 1080
+        val budget = minOf(Runtime.getRuntime().maxMemory() / 8, 96L shl 20)
+        return (budget / (2L * w * h).coerceAtLeast(1)).toInt().coerceIn(1, 40)
+    }
+
+    /** The frame a decoder output time belongs to. */
+    private fun frameAt(ptsUs: Long): Int {
+        val i = index.ptsUs.binarySearch(ptsUs + HALF_MS_US)
+        return (if (i >= 0) i else -i - 2).coerceIn(0, index.count - 1)
     }
 
     private fun decode(wanted: Int) {
         val decoder = codec ?: throw IllegalStateException("the video is closed")
-        val seek = index.seekFrom(if (ended) -1 else current, wanted)
+        val backwards = current >= 0 && wanted < current
+        val keepFrom = if (backwards) maxOf(0, wanted - keepCount() + 1) else wanted
+        spare.addAll(kept.values)
+        kept.clear()
+        if (!backwards) spare.clear()      // going forwards again: give the memory back
+        val seek = index.seekFrom(if (ended) -1 else decoded, wanted)
         if (seek >= 0) {
             extractor.seekTo(index.ptsUs[seek], MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             if (fed) decoder.flush()
@@ -109,6 +146,7 @@ class VideoStream(private val path: String, private val maxSide: Int, buffers: I
             ended = false
         }
         current = -1     // until the wanted frame is here, a failure leaves the position unknown
+        decoded = -1
         val target = index.ptsUs[wanted]
         var lastProgress = System.nanoTime()
         while (true) {
@@ -132,14 +170,27 @@ class VideoStream(private val path: String, private val maxSide: Int, buffers: I
                 lastProgress = System.nanoTime()
                 val end = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                 val here = info.size > 0 && (info.presentationTimeUs >= target - HALF_MS_US || end)
+                val keeping = !here && backwards && info.size > 0 && info.presentationTimeUs >= index.ptsUs[keepFrom] - HALF_MS_US
                 try {
-                    if (here) convert(decoder, o)
+                    if (here) {
+                        val planes = read(decoder, o, scratch)
+                        scratch = planes
+                        render(planes)
+                    } else if (keeping) {
+                        try {
+                            kept[frameAt(info.presentationTimeUs)] = read(decoder, o, spare.removeLastOrNull())
+                        } catch (e: OutOfMemoryError) {   // keeping is only speed: without it the frame is decoded again
+                            kept.clear()
+                            spare.clear()
+                        }
+                    }
                 } finally {
                     decoder.releaseOutputBuffer(o, false)
                 }
                 if (end) ended = true
                 if (here) {
                     current = wanted
+                    decoded = wanted
                     return
                 }
                 if (end) {
@@ -152,41 +203,45 @@ class VideoStream(private val path: String, private val maxSide: Int, buffers: I
         }
     }
 
-    private fun convert(decoder: MediaCodec, outputIndex: Int) {
+    /** Copies output [outputIndex] out of the decoder, into [reuse]'s arrays when they are big enough. */
+    private fun read(decoder: MediaCodec, outputIndex: Int, reuse: Planes?): Planes {
         val image: Image = decoder.getOutputImage(outputIndex)
             ?: throw IllegalStateException("the decoder gives no readable picture")
         image.use {
             require(it.format == ImageFormat.YUV_420_888) { "unsupported picture format ${it.format}" }
             val crop = it.cropRect
-            val width = crop.width()
-            val height = crop.height()
-            val step = YuvToArgb.stepFor(width, height, maxSide)
-            val w = width / step
-            val h = height / step
-            val turned = rotation == 90 || rotation == 270
-            val outW = if (turned) h else w
-            val outH = if (turned) w else h
             val planes = it.planes
-            val luma = copy(planes[0], lumaBytes).also { a -> lumaBytes = a }
-            val cb = copy(planes[1], cbBytes).also { a -> cbBytes = a }
-            val cr = copy(planes[2], crBytes).also { a -> crBytes = a }
-            var argb = pixels
-            if (argb == null || argb.size < outW * outH) argb = IntArray(outW * outH).also { a -> pixels = a }
-            YuvToArgb.convert(
-                luma, planes[0].rowStride, cb, planes[1].rowStride, planes[1].pixelStride,
-                cr, planes[2].rowStride, planes[2].pixelStride,
-                crop.left, crop.top, width, height, step, rotation,
-                YuvToArgb.matrix(standard, fullRange, minOf(width, height)), argb
+            return Planes(
+                copy(planes[0], reuse?.y), planes[0].rowStride,
+                copy(planes[1], reuse?.u), planes[1].rowStride, planes[1].pixelStride,
+                copy(planes[2], reuse?.v), planes[2].rowStride, planes[2].pixelStride,
+                crop.left, crop.top, crop.width(), crop.height()
             )
-            val next = (front + 1) % bitmaps.size
-            var bitmap = bitmaps[next]
-            if (bitmap == null || bitmap.width != outW || bitmap.height != outH) {
-                bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-                bitmaps[next] = bitmap
-            }
-            bitmap.setPixels(argb, 0, outW, 0, 0, outW, outH)
-            front = next
         }
+    }
+
+    /** Turns [p] into the next bitmap, upright and reduced to the size asked for. */
+    private fun render(p: Planes) {
+        val step = YuvToArgb.stepFor(p.width, p.height, maxSide)
+        val w = p.width / step
+        val h = p.height / step
+        val turned = rotation == 90 || rotation == 270
+        val outW = if (turned) h else w
+        val outH = if (turned) w else h
+        var argb = pixels
+        if (argb == null || argb.size < outW * outH) argb = IntArray(outW * outH).also { a -> pixels = a }
+        YuvToArgb.convert(
+            p.y, p.yRow, p.u, p.uRow, p.uPixel, p.v, p.vRow, p.vPixel, p.left, p.top, p.width, p.height, step, rotation,
+            YuvToArgb.matrix(standard, fullRange, minOf(p.width, p.height)), argb
+        )
+        val next = (front + 1) % bitmaps.size
+        var bitmap = bitmaps[next]
+        if (bitmap == null || bitmap.width != outW || bitmap.height != outH) {
+            bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            bitmaps[next] = bitmap
+        }
+        bitmap.setPixels(argb, 0, outW, 0, 0, outW, outH)
+        front = next
     }
 
     private fun copy(plane: Image.Plane, into: ByteArray?): ByteArray {

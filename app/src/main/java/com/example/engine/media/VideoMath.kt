@@ -6,18 +6,29 @@ package com.example.engine.media
  */
 object VideoClock {
     /**
-     * Where in the file a layer is at time [timeSec]: it starts [trimSec] in and then runs with the timeline. A frame
-     * at time t depends on the file and t alone, however playback got there (I2).
+     * Where in the file a layer is at time [timeSec]: it starts [trimSec] in and then runs with the timeline. With
+     * [reverse] it shows what it would show forwards, backwards, and arrives at [trimSec] when the layer ends at
+     * [endSec] (a file that ends early holds its last frame first, then runs back). A frame at time t depends on the
+     * file and t alone, however playback got there (I2).
      */
-    fun sourceSec(timeSec: Float, startSec: Float, trimSec: Float, speed: Float = 1f): Float {
-        val s = trimSec.coerceAtLeast(0f) + (timeSec - startSec).coerceAtLeast(0f) * SoundShaping.speed(speed)
+    fun sourceSec(
+        timeSec: Float, startSec: Float, trimSec: Float, speed: Float = 1f, reverse: Boolean = false, endSec: Float = 0f
+    ): Float {
+        val trim = trimSec.coerceAtLeast(0f)
+        val rate = SoundShaping.speed(speed)
+        val s = if (!reverse) trim + (timeSec - startSec).coerceAtLeast(0f) * rate
+        else maxOf(trim, trim + (endSec - maxOf(timeSec, startSec)) * rate - BACK_STEP_SEC)
         return if (s.isFinite()) s.coerceAtLeast(0f) else 0f
     }
 
+    /** Backwards, the frame wanted is the one ending at the mirrored instant: just before it, past the 1 ms rounding. */
+    private const val BACK_STEP_SEC = 0.002f
+
     /** One decoder serves every layer that shows the same file at the same file time: this names that set of layers. */
-    fun stream(startSec: Float, trimSec: Float, speed: Float = 1f): Long =
+    fun stream(startSec: Float, trimSec: Float, speed: Float = 1f, reverse: Boolean = false, endSec: Float = 0f): Long =
         ((startSec.toRawBits().toLong() shl 32) or (trimSec.toRawBits().toLong() and 0xFFFFFFFFL)) xor
-            (SoundShaping.speed(speed).toRawBits() * -7046029254386353131L)
+            (SoundShaping.speed(speed).toRawBits() * -7046029254386353131L) xor
+            (if (reverse) endSec.toRawBits() * 6364136223846793005L + 1 else 0L)
 }
 
 /**

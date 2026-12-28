@@ -353,8 +353,10 @@ object OverlayResolver {
             screenSpace = layer.screenSpace,
             textUnits = textUnits,
             media = layer.media, fit = layer.fit,
-            mediaSec = if (layer.type == "media") VideoClock.sourceSec(timeSec, layer.startSec, layer.trimSec, layer.speed) else 0f,
-            mediaStream = if (layer.type == "media") VideoClock.stream(layer.startSec, layer.trimSec, layer.speed) else 0L,
+            mediaSec = if (layer.type == "media") VideoClock.sourceSec(
+                timeSec, layer.startSec, layer.trimSec, layer.speed, layer.reverse, layer.endSec) else 0f,
+            mediaStream = if (layer.type == "media") VideoClock.stream(
+                layer.startSec, layer.trimSec, layer.speed, layer.reverse, layer.endSec) else 0L,
             adjust = if (layer.type == "media") ColorAdjust.of(layer.brightness, layer.contrast, layer.saturation) else null,
             path = if (layer.type == "path") pathLook(layer, tSinceStart) else null
         )

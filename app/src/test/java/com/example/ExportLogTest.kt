@@ -9,6 +9,13 @@ import org.junit.Test
 /** P0.2: the export log line, its cap, and the share text. Pure. */
 class ExportLogTest {
 
+    @Test
+    fun theFrameTimingFollowsTheRetryOnlyWhenThereIsOne() {
+        val timed = ExportLog.Entry("t", "a.mp4", "CANVAS", "enc", 720, 1280, 30, 1.0, "none", "draw 1.0")
+        assertTrue(ExportLog.jsonLine(timed).endsWith("\"retry\":\"none\",\"timing\":\"draw 1.0\"}"))
+        assertTrue(ExportLog.jsonLine(entry()).endsWith("\"retry\":\"none\"}"))
+    }
+
     private fun entry(file: String = "/storage/emulated/0/Movies/RigScript/First.mp4", retry: String = "none") = ExportLog.Entry(
         at = "2026-12-13 18:20:00", file = file, renderer = "GLES", encoder = "c2.mtk.avc.encoder",
         width = 720, height = 1280, fps = 30, seconds = 187.04, retry = retry

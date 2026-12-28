@@ -27,16 +27,19 @@ object ExportLog {
         val fps: Int,
         val seconds: Double,
         /** "none", "auto fallback from GLES after 3.2 s: reason", or "user retry with Canvas after a failed GLES export". */
-        val retry: String
+        val retry: String,
+        /** Where the frame loop's time went, per frame (P1); empty when the backend does not report it. */
+        val timing: String = ""
     )
 
     fun baseName(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')
 
-    /** One line of JSON, no newline inside; keys: at, file, renderer, encoder, size, fps, seconds, retry. */
+    /** One line of JSON, no newline inside; keys: at, file, renderer, encoder, size, fps, seconds, retry, timing if known. */
     fun jsonLine(e: Entry): String =
         "{\"at\":${quote(e.at)},\"file\":${quote(baseName(e.file))},\"renderer\":${quote(e.renderer)}," +
             "\"encoder\":${quote(e.encoder)},\"size\":${quote("${e.width}x${e.height}")},\"fps\":${e.fps}," +
-            "\"seconds\":${secondsText(e.seconds)},\"retry\":${quote(e.retry)}}"
+            "\"seconds\":${secondsText(e.seconds)},\"retry\":${quote(e.retry)}" +
+            (if (e.timing.isEmpty()) "" else ",\"timing\":${quote(e.timing)}") + "}"
 
     private fun secondsText(x: Double): String =
         if (x.isNaN() || x.isInfinite()) "null" else String.format(Locale.ROOT, "%.1f", x)

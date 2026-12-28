@@ -32,7 +32,7 @@ object ExportRouter {
         runCatching {
             val at = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date())
             ExportLogFile.append(context, results.map {
-                ExportLog.Entry(at, it.location, it.renderer, it.encoder, it.width, it.height, it.fps, seconds, retry)
+                ExportLog.Entry(at, it.location, it.renderer, it.encoder, it.width, it.height, it.fps, seconds, retry, it.timing)
             })
         }
     }

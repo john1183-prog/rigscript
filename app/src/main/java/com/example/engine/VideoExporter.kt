@@ -19,6 +19,7 @@ import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.util.Log
+import android.view.Surface
 import androidx.core.content.FileProvider
 import com.example.data.ProjectDef
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.Locale
+import java.util.concurrent.Future
 
 /**
  * Result of one completed export output file.
@@ -52,7 +55,9 @@ data class ExportResult(
     val encoder: String = "",
     val width: Int = 0,
     val height: Int = 0,
-    val fps: Int = 0
+    val fps: Int = 0,
+    /** Where the time of the frame loop went, per frame (P1), for the export log. */
+    val timing: String = ""
 )
 
 /**
@@ -62,9 +67,11 @@ data class ExportResult(
  * verbatim (no re-encoding, lossless, fast) or a mixed background-music/
  * sound-effect track (see [AudioMixer]).
  *
- * Each frame is drawn onto an off-screen [Bitmap], converted to NV12
- * (YUV420SemiPlanar) in software, then queued to [MediaCodec] as a byte-buffer
- * input. This works on all API 26+ devices without EGL.
+ * Each frame is drawn onto an off-screen [Bitmap] by the software Canvas. P1:
+ * the bitmap then goes into the encoder's input surface through
+ * [VideoSurfaceWriter] (the video hardware converts the colours) while the next
+ * frame is drawn. A phone that cannot do that gets the older path: convert to
+ * NV12 (YUV420SemiPlanar) in Kotlin, queue as a byte-buffer input, no EGL.
  *
  * Dual-aspect export is a genuine single-pass optimization, not two
  * sequential exports: [PlaybackEngine.seekToWithAmplitude] — the actual
@@ -104,12 +111,17 @@ object VideoExporter {
         val output: OutputTarget,
         val encoder: MediaCodec,
         val muxer: MediaMuxer,
-        val encoderName: String = ""
+        val encoderName: String = "",
+        /** P1: the encoder's input surface; null on the CPU path. */
+        val inputSurface: Surface? = null
     ) {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val pixels = IntArray(width * height)
-        val nv12   = ByteArray(width * height * 3 / 2)
+        /** With surface input two bitmaps take turns: the next frame is drawn while the last one is still being encoded. */
+        val bitmaps = Array(if (inputSurface != null) 2 else 1) { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888) }
+        val canvases = Array(bitmaps.size) { Canvas(bitmaps[it]) }
+        /** The writer's work on each bitmap, if it may still be reading it. */
+        val pending = arrayOfNulls<Future<*>>(bitmaps.size)
+        val pixels = IntArray(if (inputSurface == null) width * height else 0)
+        val nv12   = ByteArray(if (inputSurface == null) width * height * 3 / 2 else 0)
         val bufferInfo = MediaCodec.BufferInfo()
         var videoTrackIdx      = -1
         var audioTrackIdx      = -1
@@ -122,13 +134,43 @@ object VideoExporter {
 
     // ── Public API ────────────────────────────────────────────────────────────
 
+    /** The GPU input failed (setup or a frame): the export is run again on the CPU path. */
+    private class GpuInputFailed(cause: Throwable) : Exception(cause.message ?: cause.javaClass.simpleName, cause)
+
+    /**
+     * [gpuInput] false forces the CPU colour path (the emulator speed test measures both). With it on, any failure of the
+     * GPU input restarts the whole export on the CPU path, so a phone that cannot do it still gets its video.
+     */
     suspend fun export(
         context: Context,
         project: ProjectDef,
         keyframes: List<BakedKeyframe>,
         amplitudeSettings: com.example.data.AmplitudeSettings = com.example.data.AmplitudeSettings(),
         onProgress: (progress: Float, etaSec: Float?) -> Unit,
-        outputDir: File? = null
+        outputDir: File? = null,
+        gpuInput: Boolean = true
+    ): List<ExportResult> {
+        if (gpuInput) {
+            try {
+                return exportFrames(context, project, keyframes, amplitudeSettings, onProgress, outputDir, gpuInput = true)
+            } catch (e: GpuInputFailed) {
+                Log.w(TAG, "GPU input failed, exporting on the CPU path: ${e.message}", e)
+                onProgress(0f, null)
+                return exportFrames(context, project, keyframes, amplitudeSettings, onProgress, outputDir, gpuInput = false)
+                    .map { it.copy(timing = "GPU input failed (${e.message?.take(120)}); ${it.timing}") }
+            }
+        }
+        return exportFrames(context, project, keyframes, amplitudeSettings, onProgress, outputDir, gpuInput = false)
+    }
+
+    private suspend fun exportFrames(
+        context: Context,
+        project: ProjectDef,
+        keyframes: List<BakedKeyframe>,
+        amplitudeSettings: com.example.data.AmplitudeSettings,
+        onProgress: (progress: Float, etaSec: Float?) -> Unit,
+        outputDir: File?,
+        gpuInput: Boolean
     ): List<ExportResult> = withContext(Dispatchers.Default) {
 
         val settings   = project.exportSettings
@@ -213,7 +255,8 @@ object VideoExporter {
                 val (w, h) = settings.dimensions(aspect)
                 val videoFormat = MediaFormat.createVideoFormat(MIME, w, h).apply {
                     setInteger(MediaFormat.KEY_COLOR_FORMAT,
-                        MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
+                        if (gpuInput) MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
+                        else MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
                     setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
                     setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                     // 1 I-frame/sec was needlessly dense for a final shareable
@@ -245,22 +288,37 @@ object VideoExporter {
                 if (supportsVbr) {
                     videoFormat.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
                 }
+                if (gpuInput) {
+                    // Set after the encoder lookup above, which is strict about colour keys. BT.601 limited range is what
+                    // the CPU path's NV12 coefficients produce, so both paths give the same colours.
+                    videoFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT601_PAL)
+                    videoFormat.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
+                }
                 val encoder = MediaCodec.createEncoderByType(MIME)
                 var createdOutput: OutputTarget? = null
+                var inputSurface: Surface? = null
                 try {
-                    encoder.configure(videoFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                    encoder.start()
+                    try {
+                        encoder.configure(videoFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                        if (gpuInput) inputSurface = encoder.createInputSurface()
+                        encoder.start()
+                    } catch (e: Exception) {
+                        if (gpuInput) throw GpuInputFailed(e)
+                        throw e
+                    }
 
                     val labelSuffix = if (aspectsToExport.size > 1) "_${aspect.replace(":", "x")}" else ""
                     val output = OutputTarget.create(context, project.projectName + labelSuffix, outputDir)
                     createdOutput = output
                     val muxer  = output.openMuxer()
 
-                    ExportTarget(aspect, w, h, output, encoder, muxer, runCatching { encoder.name }.getOrDefault("")).also { builtTargets += it }
+                    ExportTarget(aspect, w, h, output, encoder, muxer, runCatching { encoder.name }.getOrDefault(""), inputSurface)
+                        .also { builtTargets += it }
                 } catch (e: Throwable) {
                     // This target failed half-built: release its own encoder and partial output file.
                     runCatching { encoder.stop() }
                     runCatching { encoder.release() }
+                    runCatching { inputSurface?.release() }
                     createdOutput?.let { o -> runCatching { o.abort(context) } }
                     throw e
                 }
@@ -269,12 +327,14 @@ object VideoExporter {
             // WP0.5: the targets built before the failure (encoder started, output file created) would
             // otherwise leak, because the `finally` below only covers a build that succeeded.
             for (t in builtTargets) {
-                t.bitmap.recycle()
+                t.bitmaps.forEach { it.recycle() }
                 runCatching { t.encoder.stop() }
                 runCatching { t.encoder.release() }
+                runCatching { t.inputSurface?.release() }
                 runCatching { t.muxer.release() }
                 runCatching { t.output.abort(context) }
             }
+            runCatching { media.close() }
             throw e
         }
 
@@ -372,7 +432,23 @@ object VideoExporter {
         }
 
         var overallSuccess = false
+        var writer: VideoSurfaceWriter? = null
+        /** Per-stage totals in ns: draw, wait for the writer, colour conversion, queue, drain (the last three CPU path). */
+        var drawNs = 0L; var waitNs = 0L; var copyNs = 0L; var queueNs = 0L; var drainNs = 0L
+        /** Runs a step of the GPU path; its failure means "use the CPU path". */
+        fun <T> onGpu(step: () -> T): T = try {
+            step()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw GpuInputFailed(e)
+        }
         try {
+            if (gpuInput) {
+                val w = VideoSurfaceWriter(targets.map { it.inputSurface!! }, targets.map { it.width to it.height })
+                writer = w
+                onGpu { w.init() }
+            }
             // ── Render + encode loop — ONE pass shared across all targets ─────
             // ensureActive() every 10 frames is the key fix for real cancellation.
             // Coroutine cancellation is cooperative — without a suspension/check
@@ -413,8 +489,14 @@ object VideoExporter {
                 // dual-aspect target.
                 val figureOverrides = engine.currentFigureOverrides
 
-                for (t in targets) {
-                    renderer.draw(t.canvas, engine.renderAngles, appearance, t.width, t.height,
+                for ((targetIndex, t) in targets.withIndex()) {
+                    val slot = frameIdx % t.bitmaps.size
+                    val waitStart = System.nanoTime()
+                    t.pending[slot]?.let { f -> onGpu { writer!!.await(f) } }    // this bitmap has been uploaded
+                    t.pending[slot] = null
+                    val drawStart = System.nanoTime()
+                    waitNs += drawStart - waitStart
+                    renderer.draw(t.canvases[slot], engine.renderAngles, appearance, t.width, t.height,
                         forExport              = true,
                         mouthShape             = engine.currentMouthShape,
                         mouthOpenness          = engine.currentAmplitude,
@@ -438,19 +520,41 @@ object VideoExporter {
                         overrides              = figureOverrides,
                         face                   = engine.renderFace,
                         media                  = media)
+                    val drawn = System.nanoTime()
+                    drawNs += drawn - drawStart
 
-                    t.bitmap.getPixels(t.pixels, 0, t.width, 0, 0, t.width, t.height)
-                    argbToNV12(t.pixels, t.width, t.height, t.nv12)
-                    queueFrame(t, t.nv12, presentationTimeUs, isEos)
-                    drainAvailable(t)
+                    val w = writer
+                    if (w != null) {
+                        val future = w.submit(targetIndex, t.bitmaps[slot], frameIdx.toLong() * 1_000_000_000L / fps) { drainAvailable(t) }
+                        t.pending[slot] = future
+                        // the first frame is waited for, so a phone that cannot do this falls back before rendering more
+                        if (frameIdx == 0) onGpu { w.await(future) }
+                    } else {
+                        t.bitmaps[0].getPixels(t.pixels, 0, t.width, 0, 0, t.width, t.height)
+                        argbToNV12(t.pixels, t.width, t.height, t.nv12)
+                        val converted = System.nanoTime()
+                        queueFrame(t, t.nv12, presentationTimeUs, isEos)
+                        val queued = System.nanoTime()
+                        drainAvailable(t)
+                        copyNs += converted - drawn
+                        queueNs += queued - converted
+                        drainNs += System.nanoTime() - queued
+                    }
                 }
 
                 onProgress(frameIdx.toFloat() / totalFrames * 0.90f, computeEtaSec(frameIdx + 1, totalFrames, exportStartMs))
             }
 
             // ── Drain + audio + finish, per target ─────────────────────────────
+            writer?.let { w ->
+                val waitStart = System.nanoTime()
+                for (t in targets) for (f in t.pending) f?.let { onGpu { w.await(it) } }
+                waitNs += System.nanoTime() - waitStart
+                for (t in targets) onGpu { t.encoder.signalEndOfInputStream() }
+            }
+            val loopMs = System.currentTimeMillis() - exportStartMs
             for (t in targets) {
-                drainUntilEndOfStream(t)
+                if (writer != null) onGpu { drainUntilEndOfStream(t) } else drainUntilEndOfStream(t)
                 writeAudio(t)
             }
             onProgress(1f, 0f)
@@ -465,16 +569,27 @@ object VideoExporter {
             Log.i(TAG, "Exported $totalFrames frames x ${targets.size} target(s) -> " +
                 targets.joinToString { it.output.location })
 
+            fun perFrame(ns: Long) = String.format(Locale.ROOT, "%.1f", ns / 1e6 / totalFrames)
+            val w = writer
+            val timing = "ms per frame: total ${String.format(Locale.ROOT, "%.1f", loopMs.toDouble() / totalFrames)}, " +
+                "draw ${perFrame(drawNs)}, " + if (w != null)
+                "wait ${perFrame(waitNs)} | on the encode thread: upload ${perFrame(w.uploadNs)}, swap ${perFrame(w.swapNs)}, " +
+                    "drain ${perFrame(w.afterNs)} (GPU input)"
+            else "pixels+colour ${perFrame(copyNs)}, queue ${perFrame(queueNs)}, drain ${perFrame(drainNs)} (CPU input)"
+            Log.i(TAG, timing)
+
             val warnings = (audio.allWarnings + audioWriteWarnings + media.problems()).distinct()
-            targets.map { ExportResult(it.output.uri, it.output.location, it.aspectLabel, warnings, "CANVAS", it.encoderName, it.width, it.height, fps) }
+            targets.map { ExportResult(it.output.uri, it.output.location, it.aspectLabel, warnings, "CANVAS", it.encoderName, it.width, it.height, fps, timing) }
 
         } finally {
+            writer?.release()      // first: it may still be reading a bitmap, and its EGL surfaces use the encoders'
             media.close()
             for (t in targets) {
-                t.bitmap.recycle()
+                t.bitmaps.forEach { it.recycle() }
                 // Release hardware resources if the success path didn't get there —
                 // covers both cancellation (CancellationException) and unexpected errors.
                 if (!t.encoderReleased) { runCatching { t.encoder.stop() }; runCatching { t.encoder.release() } }
+                runCatching { t.inputSurface?.release() }
                 if (t.muxerStarted && !t.muxerReleased) { runCatching { t.muxer.stop() }; runCatching { t.muxer.release() } }
                 if (!overallSuccess) t.output.abort(context)
             }

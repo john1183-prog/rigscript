@@ -137,9 +137,12 @@ object VideoExporter {
     /** The GPU input failed (setup or a frame): the export is run again on the CPU path. */
     private class GpuInputFailed(cause: Throwable) : Exception(cause.message ?: cause.javaClass.simpleName, cause)
 
+    /** How frames reach the encoder (P1). AUTO times both once per size on this phone and keeps the faster. */
+    enum class ColourPath { AUTO, GPU, CPU }
+
     /**
-     * [gpuInput] false forces the CPU colour path (the emulator speed test measures both). With it on, any failure of the
-     * GPU input restarts the whole export on the CPU path, so a phone that cannot do it still gets its video.
+     * GPU and CPU force a path (the emulator speed test compares them). On the GPU path any failure restarts the whole
+     * export on the CPU path, so a phone that cannot do it still gets its video.
      */
     suspend fun export(
         context: Context,
@@ -148,13 +151,23 @@ object VideoExporter {
         amplitudeSettings: com.example.data.AmplitudeSettings = com.example.data.AmplitudeSettings(),
         onProgress: (progress: Float, etaSec: Float?) -> Unit,
         outputDir: File? = null,
-        gpuInput: Boolean = true
+        colourPath: ColourPath = ColourPath.AUTO
     ): List<ExportResult> {
-        if (gpuInput) {
+        val settings = project.exportSettings
+        val (width, height) = settings.dimensions(if (settings.dualAspectExport) "9:16" else settings.aspectRatio)
+        val useGpu = when (colourPath) {
+            ColourPath.GPU -> true
+            ColourPath.CPU -> false
+            ColourPath.AUTO -> withContext(Dispatchers.Default) {
+                VideoColourProbe.preferGpu(context, width, height, settings.fps, settings.bitrateMbps * 1_000_000)
+            }
+        }
+        if (useGpu) {
             try {
                 return exportFrames(context, project, keyframes, amplitudeSettings, onProgress, outputDir, gpuInput = true)
             } catch (e: GpuInputFailed) {
                 Log.w(TAG, "GPU input failed, exporting on the CPU path: ${e.message}", e)
+                if (colourPath == ColourPath.AUTO) VideoColourProbe.gpuFailed(context, width, height)
                 onProgress(0f, null)
                 return exportFrames(context, project, keyframes, amplitudeSettings, onProgress, outputDir, gpuInput = false)
                     .map { it.copy(timing = "GPU input failed (${e.message?.take(120)}); ${it.timing}") }
@@ -790,7 +803,7 @@ object VideoExporter {
      * matching the code at commit dc1c11d (V2_DECISIONS.md — "argbToNV12
      * performance regression").
      */
-    private fun argbToNV12(pixels: IntArray, w: Int, h: Int, out: ByteArray) {
+    internal fun argbToNV12(pixels: IntArray, w: Int, h: Int, out: ByteArray) {
         var yOff  = 0
         var uvOff = w * h
         for (row in 0 until h) {

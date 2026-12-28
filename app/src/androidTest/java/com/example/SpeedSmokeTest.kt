@@ -61,7 +61,8 @@ class SpeedSmokeTest {
                         exportSettings = ExportSettings(resolution = resolution, renderer = "CANVAS"), lastModifiedMs = 0L)
                     runCatching {
                         runBlocking {
-                            VideoExporter.export(ctx, project, keyframes, onProgress = { _, _ -> }, outputDir = dir, gpuInput = gpu)
+                            VideoExporter.export(ctx, project, keyframes, onProgress = { _, _ -> }, outputDir = dir,
+                                colourPath = if (gpu) VideoExporter.ColourPath.GPU else VideoExporter.ColourPath.CPU)
                         }.first()
                     }.onSuccess { results[gpu] = it }.onFailure { failures += "${if (gpu) "gpu" else "cpu"} export: $it" }
                 }
@@ -91,6 +92,16 @@ class SpeedSmokeTest {
                 problems += failures
                 results.values.forEach { File(it.location).delete() }
             }
+            // AUTO times both paths once and picks one: which one is in the timing line
+            runCatching {
+                val project = ProjectDef(id = "smoke_speed", projectName = "smoke_speed_auto", script = script,
+                    exportSettings = ExportSettings(resolution = "720p", renderer = "CANVAS"), lastModifiedMs = 0L)
+                val auto = runBlocking {
+                    VideoExporter.export(ctx, project, keyframes, onProgress = { _, _ -> }, outputDir = dir)
+                }.first()
+                Log.i("SMOKE", "SMOKE|TIMING|720p auto: ${auto.timing}")
+                File(auto.location).delete()
+            }.onFailure { problems += "auto export: $it" }
         } finally {
             runCatching { dir.deleteRecursively() }
         }

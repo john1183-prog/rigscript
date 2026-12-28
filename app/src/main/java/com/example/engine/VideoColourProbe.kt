@@ -12,6 +12,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.util.Log
 import android.view.Surface
+import java.util.Locale
 
 /**
  * P1: which way of getting a drawn frame into the encoder is faster here, its input surface (GPU) or NV12 made in Kotlin
@@ -35,9 +36,16 @@ internal object VideoColourProbe {
         val choice = gpu.isSuccess && (cpu.isFailure || gpu.getOrThrow() < cpu.getOrThrow())
         Log.i(TAG, "colour path for ${width}x$height: gpu ${gpu.fold({ "%.1f ms".format(it) }, { "failed: ${it.message}" })}, " +
             "cpu ${cpu.fold({ "%.1f ms".format(it) }, { "failed: ${it.message}" })} -> ${if (choice) "GPU" else "CPU"}")
-        if (gpu.isSuccess || cpu.isSuccess) prefs.edit().putBoolean(key, choice).apply()
+        fun ms(r: Result<Double>) = r.fold({ String.format(Locale.ROOT, "%.1f", it) }, { "failed" })
+        if (gpu.isSuccess || cpu.isSuccess) {
+            prefs.edit().putBoolean(key, choice).putString("${key}_ms", "gpu ${ms(gpu)}, cpu ${ms(cpu)} ms").apply()
+        }
         return choice
     }
+
+    /** What both paths measured for this size, for the export log; null before any measurement. */
+    fun measured(context: Context, width: Int, height: Int): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("${key(width, height)}_ms", null)
 
     /** A real export's GPU input failed: use the CPU path for this size from now on. */
     fun gpuFailed(context: Context, width: Int, height: Int) {

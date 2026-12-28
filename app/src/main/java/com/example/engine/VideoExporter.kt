@@ -162,9 +162,12 @@ object VideoExporter {
                 VideoColourProbe.preferGpu(context, width, height, settings.fps, settings.bitrateMbps * 1_000_000)
             }
         }
+        val measured = if (colourPath == ColourPath.AUTO) VideoColourProbe.measured(context, width, height) else null
+        fun noted(results: List<ExportResult>) =
+            if (measured == null) results else results.map { it.copy(timing = "${it.timing}; measured $measured") }
         if (useGpu) {
             try {
-                return exportFrames(context, project, keyframes, amplitudeSettings, onProgress, outputDir, gpuInput = true)
+                return noted(exportFrames(context, project, keyframes, amplitudeSettings, onProgress, outputDir, gpuInput = true))
             } catch (e: GpuInputFailed) {
                 Log.w(TAG, "GPU input failed, exporting on the CPU path: ${e.message}", e)
                 if (colourPath == ColourPath.AUTO) VideoColourProbe.gpuFailed(context, width, height)
@@ -173,7 +176,7 @@ object VideoExporter {
                     .map { it.copy(timing = "GPU input failed (${e.message?.take(120)}); ${it.timing}") }
             }
         }
-        return exportFrames(context, project, keyframes, amplitudeSettings, onProgress, outputDir, gpuInput = false)
+        return noted(exportFrames(context, project, keyframes, amplitudeSettings, onProgress, outputDir, gpuInput = false))
     }
 
     private suspend fun exportFrames(

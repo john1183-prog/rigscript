@@ -70,17 +70,7 @@ object PathEdit {
         val filled = layer.fill != null
         val reach = radius + inkRadius(layer, w, h)
         if ((layer.repeat?.count ?: 1) > 1) {
-            val flat = PathGeometry.flatten(d, layer.repeat, w.roundToInt(), h.roundToInt())
-            val hit = flat.lines.any { line ->
-                val xy = line.xy
-                val pts = FloatArray(xy.size)
-                for (i in 0 until xy.size / 2) {
-                    val p = place.surface((xy[2 * i] + flat.offsetX + w.roundToInt() / 2f) / w,
-                        (xy[2 * i + 1] + flat.offsetY + h.roundToInt() / 2f) / h)
-                    pts[2 * i] = p[0]; pts[2 * i + 1] = p[1]
-                }
-                touches(pts, trail, reach) || (filled && inside(pts, trail))
-            }
+            val hit = outlines(layer, w, h).any { touches(it, trail, reach) || (filled && inside(it, trail)) }
             return if (hit) null else layer
         }
         val out = ArrayList<Sub>()
@@ -106,6 +96,22 @@ object PathEdit {
         if (!changed) return layer
         if (out.isEmpty()) return null
         return inPlace(layer, layer.copy(d = write(out)), w, h)
+    }
+
+    /** The drawing as polylines on the surface (every copy of a repeated one), for showing it while it is edited. */
+    fun outlines(layer: OverlayLayer, w: Float, h: Float): List<FloatArray> {
+        val d = layer.d ?: return emptyList()
+        val place = Placement(layer, w, h)
+        val flat = PathGeometry.flatten(d, layer.repeat, w.roundToInt(), h.roundToInt())
+        return flat.lines.map { line ->
+            FloatArray(line.xy.size).also { out ->
+                for (i in 0 until line.xy.size / 2) {
+                    val p = place.surface((line.xy[2 * i] + flat.offsetX + w.roundToInt() / 2f) / w,
+                        (line.xy[2 * i + 1] + flat.offsetY + h.roundToInt() / 2f) / h)
+                    out[2 * i] = p[0]; out[2 * i + 1] = p[1]
+                }
+            }
+        }
     }
 
     /** Every point of the drawing on the surface. A repeated drawing has none. */

@@ -1220,9 +1220,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         scheduleSave()
     }
 
-    /** The frame the drawing screen draws over, or null when it cannot be rendered (the screen is then plain). */
-    suspend fun drawingBackdrop(context: Context, aspect: String, timeSec: Float): android.graphics.Bitmap? {
-        val project = _activeProject.value ?: return null
+    /** A drawing edit (P2: erase, move points): one change of the overlay layers, one undo step. */
+    fun editDrawings(label: String, transform: (List<com.example.data.OverlayLayer>) -> List<com.example.data.OverlayLayer>) {
+        updateActive(label = label) { p -> p.copy(script = p.script.copy(overlayLayers = transform(p.script.overlayLayers))) }
+        scheduleSave()
+    }
+
+    /**
+     * The frame the drawing screen draws over, without the layers [hide] picks (those being edited are drawn live), or null
+     * when it cannot be rendered (the screen is then plain).
+     */
+    suspend fun drawingBackdrop(
+        context: Context, aspect: String, timeSec: Float, hide: (com.example.data.OverlayLayer) -> Boolean = { false }
+    ): android.graphics.Bitmap? {
+        val active = _activeProject.value ?: return null
+        val project = active.copy(script = active.script.copy(overlayLayers = active.script.overlayLayers.filterNot(hide)))
         return try {
             com.example.engine.ReviewSheetExporter.still(
                 context.applicationContext, project, compileTimeline(project.script), _amplitudeSettings.value, aspect, timeSec

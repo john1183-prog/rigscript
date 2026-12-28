@@ -268,6 +268,18 @@ object DocSelfCheck {
             flat.length > 319f && flat.length < 321f && mesh.fillTriangles.size == 12 && mesh.strokeContours.isNotEmpty() &&
                 com.example.engine.draw.PathGeometry.parse("M0 0 X").error != null
         }
+        check("erasing part of a drawing is one undo step") {
+            val s = DocStore(base, codec)
+            s.applyText("{\"script\":{\"overlayLayers\":[{\"type\":\"path\",\"d\":\"M0.1 0.5 L0.9 0.5\",\"startSec\":0,\"endSec\":2}]}}")
+            val before = s.state.project.script.overlayLayers.single()
+            val cut = com.example.engine.draw.PathEdit.erase(before, floatArrayOf(500f, 1000f), 30f, 1000f, 2000f)!!
+            val applied = s.update { st ->
+                st.copy(project = st.project.copy(script = st.project.script.copy(overlayLayers = listOf(cut))))
+            }
+            val after = s.state.project.script.overlayLayers.single().d
+            applied is ApplyResult.Applied && com.example.engine.draw.PathGeometry.parse(after!!).subs.size == 2 &&
+                s.undo() is ApplyResult.Applied && s.state.project.script.overlayLayers.single().d == before.d
+        }
         return Result(total, failures)
     }
 }

@@ -12,6 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
+- SESSION 43 (28 Dec 2026): handoff verified (6d16aea, 904 tests). T0 walk and turn prototype made (`tools/acting_proto/walk_proto.py`, video given to John; NOT ported, needs his yes). P1 done: Canvas frames can go through the encoder's surface (`VideoSurfaceWriter`), drawn while encoding; the emulator measured that SLOWER (720p 17.5 against 11.4 ms a frame), so `VideoColourProbe` times both once per size on the phone and keeps the faster, with both numbers in the export log. P2 done: `engine/draw/PathEdit` (erase, split, drag points), Draw/Erase/Move on the drawing screen (compiled, NOT SEEN ON A SCREEN). Self-test document group 122, checklist 93 and 94 (next is 95). device: NOT TESTED.
 - SESSION 42, end: John signed off the hand-drawn note with changes (recorded in it) and asked for the V3 limits and a figure ready for 3D and turning. Plan: `docs/NEXT_PLAN.md`. No code yet.
 - SESSION 42, later: the hand-drawn design note and prototype are written (`docs/HAND_DESIGN.md`, `tools/acting_proto/hand_proto.py`; `tools/contact/run.sh` was broken by a removed stub, fixed, and gained `--dump`). No app code changed.
 - SESSION 42 (27 Dec 2026, a chat; token in the environment only): V3 CLOSED. Gates checked (`RELEASE_NOTES_V3.md`): G9, G10 and G14 half met (the other half needs a phone), the rest met. Fixed on the way: `app.theme` did nothing (4c81f05), gate evidence tests added (be2bdbd, run 52114111334, 904 tests; local suite 861, full; Device smoke canvas 20/20, GLES 6/6, drawing parity 0.15/255). Checklist steps 73 to 92 are one ordered list (next is 93), Self-test document group 121. Handoff verified first (202c241, 898 tests). device: NOT TESTED.
@@ -61,7 +62,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 
 ### 4. OPEN QUESTIONS (only the first blocks)
 - Phase L5 (an external live channel from Termux, `am broadcast`, off by default): build it? Default: NO, the brief keeps it for John's word.
-- The walk and turn prototype (T0 in `docs/NEXT_PLAN.md`), once it exists.
+- The walk and turn prototype (T0): sent 28 Dec 2026, waiting for John's yes. It asks: port it as shown (default yes); feet on while walking or turned (default yes, off for old projects).
 - Nothing else blocks. Video `reverse` and pitch-keeping speed are not built. Default: leave both until John asks.
 - Make the amplitude-smoothing step frame-rate independent? Default: leave; reconsider only if L3.2 needs it, as a logged LOOK CHANGE (I1').
 - Answered by John (Dec 2026): the hand-drawn look is a planned phase after V3, not part of V3.

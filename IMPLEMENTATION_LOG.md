@@ -12,7 +12,7 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 5. Stop at a clean boundary with the Session Report: what was done, what changed, what is verified and how, what John does next, and the NEXT-SESSION MESSAGE as its last item.
 
 ### 1. STATE
-- SESSION 43 (28 Dec 2026): handoff verified (6d16aea, 904 tests). T0 walk and turn prototype made (`tools/acting_proto/walk_proto.py`, video given to John; NOT ported, needs his yes). P1 done: Canvas frames can go through the encoder's surface (`VideoSurfaceWriter`), drawn while encoding; the emulator measured that SLOWER (720p 17.5 against 11.4 ms a frame), so `VideoColourProbe` times both once per size on the phone and keeps the faster, with both numbers in the export log. P2 done: `engine/draw/PathEdit` (erase, split, drag points), Draw/Erase/Move on the drawing screen (compiled, NOT SEEN ON A SCREEN). Self-test document group 122, checklist 93 and 94 (next is 95). device: NOT TESTED.
+- SESSION 43 (28 Dec 2026): handoff verified (6d16aea, 904 tests). T0 walk and turn prototype made (`tools/acting_proto/walk_proto.py`; video given to John; NOT ported, needs his yes). P1, P2, P3 done (details in V3_DECISIONS). CI of 8c72f02: 919 tests, one G9 timing flake (see KNOWN ISSUES), Device smoke canvas 23/23, GLES 6/6. P2 and the Backwards switch are compiled, NOT SEEN ON A SCREEN. Self-test document group 122, checklist 93 to 95 (next is 96). device: NOT TESTED.
 - SESSION 42, end: John signed off the hand-drawn note with changes (recorded in it) and asked for the V3 limits and a figure ready for 3D and turning. Plan: `docs/NEXT_PLAN.md`. No code yet.
 - SESSION 42, later: the hand-drawn design note and prototype are written (`docs/HAND_DESIGN.md`, `tools/acting_proto/hand_proto.py`; `tools/contact/run.sh` was broken by a removed stub, fixed, and gained `--dump`). No app code changed.
 - SESSION 42 (27 Dec 2026, a chat; token in the environment only): V3 CLOSED. Gates checked (`RELEASE_NOTES_V3.md`): G9, G10 and G14 half met (the other half needs a phone), the rest met. Fixed on the way: `app.theme` did nothing (4c81f05), gate evidence tests added (be2bdbd, run 52114111334, 904 tests; local suite 861, full; Device smoke canvas 20/20, GLES 6/6, drawing parity 0.15/255). Checklist steps 73 to 92 are one ordered list (next is 93), Self-test document group 121. Handoff verified first (202c241, 898 tests). device: NOT TESTED.
@@ -58,12 +58,12 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - L4.6 drawings (session 39): `engine/draw/` (`PathGeometry`, `PathDrawing`, `PathRules`, `DrawSession`, all pure; twin `tools/acting_proto/path_proto.py`), layer fields `d, stroke, strokeWidth, fill, reveal, repeat`, `OverlayDrawCommand.Mesh` with a union buffer for translucent colour, `DrawScreen` (Media tab, Draw), `doc/DrawingItems` rows. Tests `PathTest`, emulator `PathSmokeTest`.
 
 ### 3. NEXT (in order)
-`docs/NEXT_PLAN.md` is the plan, all of it approved: T0 walk and turn prototype (needs John's yes, do not wait), then P1 to P4 and H1; after the yes F1, walking, H2 to H4; then features 2 to 7. Walking matters most to John.
+`docs/NEXT_PLAN.md` is the plan, all of it approved. Done: T0 (awaiting yes), P1, P2, P3. Next: P4 (export formats; `export.outputFormat` is stored and read by nothing), then H1 (hand-drawn stroke core). After the yes: F1, walking (port `walk_proto.py`), H2 to H4; then features 2 to 7. Left from P3 "if they fit": speed and colour keyframes, pitch-keeping speed. Walking matters most to John.
 
 ### 4. OPEN QUESTIONS (only the first blocks)
 - Phase L5 (an external live channel from Termux, `am broadcast`, off by default): build it? Default: NO, the brief keeps it for John's word.
 - The walk and turn prototype (T0): sent 28 Dec 2026, waiting for John's yes. It asks: port it as shown (default yes); feet on while walking or turned (default yes, off for old projects).
-- Nothing else blocks. Video `reverse` and pitch-keeping speed are not built. Default: leave both until John asks.
+- Nothing else blocks. Pitch-keeping speed is not built. Default: build it with the speed keyframes, after P4 and H1.
 - Make the amplitude-smoothing step frame-rate independent? Default: leave; reconsider only if L3.2 needs it, as a logged LOOK CHANGE (I1').
 - Answered by John (Dec 2026): the hand-drawn look is a planned phase after V3, not part of V3.
 - J1 to J9 of the brief (section 8) stand at their defaults.
@@ -77,9 +77,11 @@ The plan is `docs/V3_BRIEF.md`. The V2 history (decisions per work package, the 
 - May a merge object pasted in the Live tab replace the whole script, so that a new video and its settings arrive in one paste? Today: no (the AI sends the script for the editor and the settings for Live). Recommended: yes for merge objects, keeping the item rule for operation lists.
 
 ### 5. KNOWN ISSUES (logged, not scheduled)
+- G9 (`DocPerfProbeTest`, one appearance change on 10,000 layers, budget 1 ms) failed once on a slow runner: 1.03 ms (usually about 0.3). A/B on one machine, five interleaved runs: old code mean 1.24 ms, new 1.15. Not a regression; the job was re-run. If it fails often, look at the path, do not raise the budget quietly.
+- (P1) The GPU colour path is measured slower on the emulator (software GPU and encoder). Which the phone picks is in the export log.
+- (P3) A video with many seconds between keyframes plays backwards slowly in the preview and exports slower: the kept frames cover about one second of 1080p.
 - (L4.6) GLES rebuilds a drawing's triangles every frame, and each translucent drawing layer costs a full-frame clear and copy. Measured on the JVM only (200 curves at 1080x1920: GLES triangles 0.39 ms a frame but 182,000 vertices, half revealed 0.42 ms, first build about 126 ms in a cold JVM), never on a phone, against the design's 2 ms. If it is slow there: cache the triangles of still layers and share one union pass.
 - (L4.6) Drawings are canvas fractions, so one made at 9:16 is stretched at 16:9 (dual-aspect export).
-- (L4.6) No eraser or point editing for a drawn stroke: delete the layer, or edit `d` as text.
 - (L4.6) Without narration every layer sets the length now, so a silent script with one layer ending far later than the rest exports that long.
 - (L4.7b) A driving sound is decoded once more than before (analysis, preview player and export mix each decode). Share the decode if a phone runs short.
 - (L4.7b) Each driving placement is normalised on its own, so a clip of only hiss marked `narration` would move the mouth fully. The timeline waveform still shows the narration only.
@@ -134,7 +136,7 @@ Engine and app facts
 
 ### 7. NEXT-SESSION MESSAGE (paste into a new chat; put the token in place of the placeholder)
 ```
-Resume RigScript (session 43). Token (environment only, never print or store
+Resume RigScript (session 44). Token (environment only, never print or store
 it): <PASTE TOKEN>
 Clone https://github.com/john1183-prog/rigscript.git (branch main). Read
 IMPLEMENTATION_LOG.md ("RESUME HERE", "OPEN QUESTIONS"), docs/NEXT_PLAN.md and
@@ -145,23 +147,22 @@ batched, each with a recommended default. Keep RESUME HERE current after every
 work package, stop early at a clean boundary, and end with the Session Report
 whose last item is the next session's message.
 GOAL: an app that never limits creativity, creates and edits audio and visuals,
-stays lightweight, and is operated live by JSON and by hand.
-DO all of docs/NEXT_PLAN.md (I approve all eight features), in its order:
-1. A walk and turn prototype video. Port it only after my yes, but carry on.
-2. Export speed, drawing eraser and point editing, video reverse, export
-   formats beyond MP4, the hand-drawn stroke core.
-3. After my yes: one figure model (3D-ready, turning, any character, any number
-   of figures), then walking, then the hand-drawn look.
-4. Touch puppeteering, values driven by time, loudness or beat, reusable groups,
-   depth layers, morphing with masks and gradients, swinging soft parts.
-WALKING matters most: the current one is terrible. Feet planted with no sliding,
-a few natural styles, and custom styles I or the AI can make and save.
+stays lightweight, and is operated live by JSON and by hand. Follow animation
+principles.
+WALK PROTOTYPE: <yes, port it | changes: ...>. Feet on walking figures: <yes|no>.
+DO the rest of docs/NEXT_PLAN.md (all approved), in its order: P4 export formats
+beyond MP4, H1 hand-drawn stroke core; after my yes F1 (one figure model),
+walking, H2 to H4; then features 2 to 7 (touch puppeteering, values driven by
+time, loudness or beat, reusable groups, depth layers, morphing with masks and
+gradients, swinging soft parts).
+WALKING matters most: feet planted with no sliding, a few natural styles, and
+custom styles I or the AI can make and save.
 HAND-DRAWN, signed off: off by default, switchable per project and per figure;
 head ring or filled, default filled; light strength, editable; poses held 12 a
 second as its own setting; head over arms, can be turned off.
 Suggest more whenever you see something the app cannot make.
 I test on the device only when the whole roadmap is done: mark every commit
-"device: NOT TESTED", keep one list in TEST_CHECKLIST.md (next step is 93),
-keep the self-test current (document group: 121 checks). Read the "Device
+"device: NOT TESTED", keep one list in TEST_CHECKLIST.md (next step is 96),
+keep the self-test current (document group: 122 checks). Read the "Device
 smoke" check after every push that triggers it.
 ```

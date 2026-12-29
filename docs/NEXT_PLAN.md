@@ -37,9 +37,10 @@ Suggest more whenever something cannot be made in the app.
 ## Order
 1. **T0, walk and turn prototype** (Python, one video): planted feet, the styles side by side, turning while walking, joints with depth, the face moving round the head. Needs John's yes before porting. Do not wait for it: go on with step 2.
 2. While it waits:
-   - **P1, export speed.** Time each stage first. Likely fixes: draw to the encoder's input surface (no CPU colour conversion), and make GLES text pass the sharpness check. Done: before and after per frame from the emulator. Claim nothing about the phone.
-   - **P2, drawing edits.** Erase whole strokes, erase parts of a stroke (the path is split), drag points. The result is still plain path layers, one undo step each.
-   - **P3, video reverse.** Make a reversed copy once, keep it, play it forward. Say its size before making it. Then, if they fit: speed and colour keyframes, speed that keeps the pitch.
+   - **P1, export speed. DONE (43):** encoder-surface input, chosen per size by measurement; the emulator is faster without it. Asked:
+   Time each stage first. Likely fixes: draw to the encoder's input surface (no CPU colour conversion), and make GLES text pass the sharpness check. Done: before and after per frame from the emulator. Claim nothing about the phone.
+   - **P2, drawing edits. DONE (43).** Erase whole strokes, erase parts of a stroke (the path is split), drag points. The result is still plain path layers, one undo step each.
+   - **P3, video reverse. DONE (43)** without a second copy: the decoder keeps frames while going backwards. Then, if they fit: speed and colour keyframes, speed that keeps the pitch.
    - **P4, export formats.** GIF, an animated format with transparency (APNG or animated WebP, whichever measures better), a PNG sequence, one still frame, sound only. Write the small containers here rather than add a library. WebM only if the phone has an encoder; check whether Android can store its transparency before offering that.
    - **H1, stroke core** of the hand-drawn look.
 3. After the yes, in this order:

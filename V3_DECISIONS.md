@@ -214,3 +214,12 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - G9's two document budgets are asserted on the best of 15 runs (CI: 0.29 ms of 1, 0.46 ms of 20). Rejected: asserting the median, which shared runners make flaky. The device budgets stay null until a phone report exists.
 - G10 runs the real `rigcheck.py stress` files through the import path. G15 compares the whole Canvas and GLES frame (0.15 of 255, limit 6.0).
 - Gates G9, G10 and G14 are recorded as half met: the other half needs a phone.
+
+## 28 Dec 2026: session 43 (T0, P1 to P3)
+
+- T0: the walk is planned footsteps, hips over them, two-bone legs, every pose a pure function of time (`tools/acting_proto/walk_proto.py`). Measured: planted points 0 px, no leg short, no knee backwards. Waiting for John's yes.
+- P1: frames are still drawn by the software Canvas (same pixels, mean difference 0.53 of 255); only the way into the encoder changed. The emulator measured it slower (720p 23.2 against 18.0 ms a frame), so `AUTO` times both once per size and keeps the faster. Rejected: assuming a phone behaves differently.
+- P1: the GLES sharpness gate was already axis-aligned at 720p (P0.1c, P0.7); nothing more can be settled without a phone.
+- P2: erase and point moves write ordinary `path` layers, one undo step per gesture; filled and repeated drawings are erased whole.
+- P3: NO reversed copy of the file, against the plan's wording: the decoder keeps a window of YUV frames while going backwards. No transcode, no quality loss, no temporary files, same in preview and export. Reversed = what forward shows, backwards; sound follows.
+

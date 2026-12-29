@@ -223,3 +223,8 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - P2: erase and point moves write ordinary `path` layers, one undo step per gesture; filled and repeated drawings are erased whole.
 - P3: NO reversed copy of the file, against the plan's wording: the decoder keeps a window of YUV frames while going backwards. No transcode, no quality loss, no temporary files, same in preview and export. Reversed = what forward shows, backwards; sound follows.
 
+## 29 Dec 2026: walk approved, handoff compacted
+
+- John approved the walk prototype as shown, feet on walking or turned figures (old projects unchanged), and features 8 to 10 (stairs and slopes; sitting, falling, getting up; two figures holding or passing). Walking is now first, before P4.
+- The log was compacted to what the next session needs; its history is at `git show 522a43b:IMPLEMENTATION_LOG.md`. The next-session message is now four lines, the standing direction lives in the log.
+

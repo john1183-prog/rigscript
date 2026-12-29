@@ -35,7 +35,7 @@ Build it new, on the figure model:
 Suggest more whenever something cannot be made in the app.
 
 ## Order
-1. **T0, walk and turn prototype** (Python, one video): planted feet, the styles side by side, turning while walking, joints with depth, the face moving round the head. Needs John's yes before porting. Do not wait for it: go on with step 2.
+1. **T0, walk and turn prototype** (Python, one video): planted feet, the styles side by side, turning while walking, joints with depth, the face moving round the head. APPROVED 29 Dec 2026; port it as in `docs/WALK_DESIGN.md`.
 2. While it waits:
    - **P1, export speed. DONE (43):** encoder-surface input, chosen per size by measurement; the emulator is faster without it. Asked:
    Time each stage first. Likely fixes: draw to the encoder's input surface (no CPU colour conversion), and make GLES text pass the sharpness check. Done: before and after per frame from the emulator. Claim nothing about the phone.
@@ -43,7 +43,7 @@ Suggest more whenever something cannot be made in the app.
    - **P3, video reverse. DONE (43)** without a second copy: the decoder keeps frames while going backwards. Then, if they fit: speed and colour keyframes, speed that keeps the pitch.
    - **P4, export formats.** GIF, an animated format with transparency (APNG or animated WebP, whichever measures better), a PNG sequence, one still frame, sound only. Write the small containers here rather than add a library. WebM only if the phone has an encoder; check whether Android can store its transparency before offering that.
    - **H1, stroke core** of the hand-drawn look.
-3. After the yes, in this order:
+3. **Now** (the yes is given), in this order, then P4 and H1 before H2:
    - **F1, one figure model:** a skeleton that is data (so any character fits), joints with depth, `turn` per figure, any number of figures, each with its own poses, expressions, gestures, mouth and style over time. At `turn` 0 an old project looks as it does today.
    - **W, walking.**
    - **H2 to H4**, the hand-drawn look, switchable per project and per figure.
@@ -51,3 +51,8 @@ Suggest more whenever something cannot be made in the app.
 
 ## Unchanged
 No phone testing until the whole roadmap is done. Old projects load and look the same. Preview and export match. The later phase (lighter, faster, more intuitive) still follows.
+
+## Added and approved by John, 29 Dec 2026 (after features 2 to 7)
+8. **Stairs and slopes:** the ground is a height the footstep planner lands on.
+9. **Sitting, kneeling, falling and getting up,** the body resting on the ground or a seat.
+10. **Two figures holding hands or passing an object,** arms solved toward a shared point like the legs.

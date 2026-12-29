@@ -1,12 +1,11 @@
 # CLAUDE.md — start here (Claude sessions on RigScript)
 
-RigScript is an offline Android app (Kotlin, Jetpack Compose) for John (github.com/john1183-prog). The "V3 Live Document campaign" is in progress; its plan is `docs/V3_BRIEF.md`.
+RigScript is an offline Android app (Kotlin, Jetpack Compose) for John (github.com/john1183-prog). V3 is closed; the plan now is `docs/NEXT_PLAN.md`.
 
-Read in this order (about 20k tokens; do not read old history):
-1. `GEMINI.md` — project rules that still bind you.
-2. `IMPLEMENTATION_LOG.md` — "RESUME HERE": how to start, STATE, NEXT, OPEN QUESTIONS, FIELD NOTES, the next-session message. Verify it against `git log`, `git tag` and CI before trusting it.
-3. `python3 tools/brief.py core` (constraints, the V2 rules that still bind, process) and `python3 tools/brief.py L<phase>` for the phase you are doing (`list` shows every section).
-Shortcut: `sh tools/orient.sh` prints items 1 to 3 and the handoff check in one call; put `TOKEN` in the environment to include the CI result of HEAD.
+Read in this order (about 8k tokens; do not read old history):
+1. `IMPLEMENTATION_LOG.md` "RESUME HERE". 2. `docs/NEXT_PLAN.md`. 3. Only the design note of your work package (`docs/WALK_DESIGN.md`, `docs/HAND_DESIGN.md`).
+`sh tools/orient.sh` prints 1 and 2 and the handoff check; put `TOKEN` in the environment for the CI result of HEAD.
+`docs/V3_BRIEF.md` still holds the rules that bind (`python3 tools/brief.py core`, when a rule is in doubt).
 L4 design (signed off): `docs/L4_DESIGN.md`. Decisions: `V3_DECISIONS.md` (dated entries; holds the LOOK CHANGES protocol and the P0 summary). Device-only checks: `TEST_CHECKLIST.md`, section 9 (V3 steps from 73). Phone checks of exports: `python3 tools/rigcheck.py` (`selftest` first).
 Shipping: `TOKEN=... tools/ci/push_and_wait.sh` (leak gate, fast-forward push, waits for CI). CI scripts live in `tools/ci/`; the release-like build is checked by `ci_poll.py <sha> 300 --check "Staging build"`.
 

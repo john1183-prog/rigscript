@@ -53,6 +53,9 @@ data class AmplitudeSettings(
      */
     val easeAllWithSpring: Boolean = true,
 
+    /** How pose changes move: NATURAL, CARTOON or SNAPPY (the old instant-spring timing). See engine.MotionFeel. */
+    val motionFeel: String = "NATURAL",
+
     // ── Eyes / blinking (V2) ──────────────────────────────────────────────────
     /** Automatic idle blinking, independent of [com.example.data.AnimScript.blinkEvents]. */
     val naturalBlinkEnabled: Boolean = true,

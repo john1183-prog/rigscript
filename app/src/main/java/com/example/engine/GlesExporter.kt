@@ -263,7 +263,7 @@ object GlesExporter {
                             val rootX = t.width * (overrides.x ?: appearance.rootAnchorX)
                             val rootY = t.height * (overrides.y ?: appearance.rootAnchorY) + engine.currentHipBobOffset * scale
 
-                            RigRenderer.computeFkMatrices(engine.renderAngles, rootX, rootY, scale, matrices)
+                            RigRenderer.computeFkMatrices(engine.renderAngles, rootX, rootY, scale, matrices, overrides.stretch)
                             val frame = GlesFigureFrame.fromFkMatrices(
                                 matrices, appearance, overrides, t.width, t.height, scale, showJoints,
                                 mouthShape             = engine.currentMouthShape,

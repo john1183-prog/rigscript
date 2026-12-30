@@ -98,8 +98,25 @@ object FaceGeometry {
         mouthShape: Int, mouthOpenness: Float, face: ResolvedFace,
         headScaleMultiplier: Float
     ): FaceOval =
-        if (face.mouthActed) mouthActed(hx, hy, nx, ny, r, face, headScaleMultiplier)
-        else mouthCore(hx, hy, nx, ny, r, mouthShape, mouthOpenness, face.mouthWidthMul, face.mouthCyBiasFrac, headScaleMultiplier)
+        turned(
+            if (face.mouthActed) mouthActed(hx, hy, nx, ny, r, face, headScaleMultiplier)
+            else mouthCore(hx, hy, nx, ny, r, mouthShape, mouthOpenness, face.mouthWidthMul, face.mouthCyBiasFrac, headScaleMultiplier),
+            hx, hy, nx, ny, r, face
+        )
+
+    /** The pixel offset of a turned face ([ResolvedFace.turnX], [ResolvedFace.turnY]) in the head's own frame. */
+    private fun turnOffset(hx: Float, hy: Float, nx: Float, ny: Float, r: Float, turnX: Float, turnY: Float): Pair<Float, Float> {
+        val len = kotlin.math.sqrt((nx - hx) * (nx - hx) + (ny - hy) * (ny - hy)).let { if (it < 0.0001f) 1f else it }
+        val downX = (nx - hx) / len
+        val downY = (ny - hy) / len
+        return (downY * turnX + downX * turnY) * r to (-downX * turnX + downY * turnY) * r
+    }
+
+    private fun turned(g: FaceOval, hx: Float, hy: Float, nx: Float, ny: Float, r: Float, face: ResolvedFace): FaceOval {
+        if (face.turnX == 0f && face.turnY == 0f) return g
+        val (dx, dy) = turnOffset(hx, hy, nx, ny, r, face.turnX, face.turnY)
+        return FaceOval(g.cx + dx, g.cy + dy, g.halfWidth * (1f - 0.35f * kotlin.math.abs(face.turnX)), g.halfHeight, g.rotationDeg)
+    }
 
     /**
      * WP2.4: the mouth from the continuous speech parameters (see `MouthTrack`). Same anchor and head rotation as
@@ -214,7 +231,17 @@ object FaceGeometry {
         hx: Float, hy: Float, nx: Float, ny: Float, r: Float,
         face: ResolvedFace, headScaleMultiplier: Float,
         appearance: AppearanceSettings
-    ): FaceEyes = eyesCore(hx, hy, nx, ny, r, face.eyeOpenness, face.eyeRadiusFrac, face.eyeHeightMul, face.gazeX, face.gazeY, headScaleMultiplier, appearance)
+    ): FaceEyes {
+        val eyes = eyesCore(hx, hy, nx, ny, r, face.eyeOpenness, face.eyeRadiusFrac, face.eyeHeightMul, face.gazeX, face.gazeY, headScaleMultiplier, appearance)
+        if (face.turnX == 0f && face.turnY == 0f) return eyes
+        // the face slides over the head and the eyes draw together as it turns away
+        val (dx, dy) = turnOffset(hx, hy, nx, ny, r, face.turnX, face.turnY)
+        val midX = (eyes.left.cx + eyes.right.cx) / 2f
+        val midY = (eyes.left.cy + eyes.right.cy) / 2f
+        val narrow = 1f - 0.5f * kotlin.math.abs(face.turnX)
+        fun move(e: FaceOval) = FaceOval(midX + (e.cx - midX) * narrow + dx, midY + (e.cy - midY) * narrow + dy, e.halfWidth, e.halfHeight, e.rotationDeg)
+        return eyes.copy(left = move(eyes.left), right = move(eyes.right))
+    }
 
     private fun eyesCore(
         hx: Float, hy: Float, nx: Float, ny: Float, r: Float,

@@ -363,7 +363,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
             else height * (9f / 16f)
         val scale  = figureScaleDim * appearance.characterScale
         val rootX  = width  * appearance.rootAnchorX
-        val rootY  = height * appearance.rootAnchorY
+        val rootY  = height * appearance.rootAnchorY + engine.currentHipBobOffset * scale
 
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {

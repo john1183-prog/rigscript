@@ -79,7 +79,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=2.2500
-ang -83.3613 -19.3193 80.0000 -90.0000 -160.0000 -10.0000 80.0000 5.0000 100.0000 -5.0000
+ang -83.8538 -18.0881 76.9220 -85.0752 -160.0000 -10.0000 80.0000 5.0000 100.0000 -5.0000
 st mouth=0 expr=0 eye=0.3333 hip=0.0000 amp=0.0000
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-
@@ -115,7 +115,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=5.2500
-ang -86.4438 0.4218 104.8693 -98.0000 -159.8693 -10.0000 80.0000 5.0000 100.0000 -5.0000
+ang -87.2441 0.7296 102.0991 -94.1217 -153.7133 -7.2298 80.0000 5.0000 100.0000 -5.0000
 st mouth=1 expr=0 eye=1.0000 hip=0.0000 amp=0.1507
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-
@@ -151,7 +151,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=8.2500
-ang -100.4641 8.7662 47.9036 -15.0000 -47.9036 15.0000 68.0000 5.0000 112.0000 -5.0000
+ang -99.5407 7.6581 51.5972 -18.2627 -51.5972 18.2627 68.7387 5.0000 111.2613 -5.0000
 st mouth=1 expr=0 eye=1.0000 hip=0.0000 amp=0.2059
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-
@@ -160,7 +160,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=8.3570
-ang -100.8549 8.1647 47.8666 -15.0000 -47.8666 15.0000 68.0000 5.0000 112.0000 -5.0000
+ang -101.3766 8.7907 45.7799 -13.1567 -45.7799 13.1567 67.5827 5.0000 112.4173 -5.0000
 st mouth=1 expr=0 eye=1.0000 hip=0.0000 amp=0.1506
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-
@@ -187,7 +187,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=11.1430
-ang -98.5201 5.6217 28.0701 -14.9988 -28.0701 14.9988 72.0000 5.0000 108.0000 -5.0000
+ang -67.6623 -25.2361 157.2425 33.0820 -157.2425 -33.0820 72.0000 5.0000 108.0000 -5.0000
 st mouth=1 expr=0 eye=1.0000 hip=0.0000 amp=0.1569
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-
@@ -196,7 +196,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=11.2500
-ang -100.4977 3.8946 29.0253 -15.0000 -29.0253 15.0000 72.0000 5.0000 108.0000 -5.0000
+ang -97.8506 1.2475 40.1061 -10.8755 -40.1061 10.8755 72.0000 5.0000 108.0000 -5.0000
 st mouth=2 expr=0 eye=1.0000 hip=0.0000 amp=0.6349
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-
@@ -223,7 +223,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=13.7500
-ang -99.6061 5.4279 27.9323 -15.0000 -27.9323 15.0000 72.0000 5.0000 108.0000 -5.0000
+ang -99.6061 5.4279 28.0554 -14.3844 -28.0554 14.3844 70.5226 9.1861 109.4774 -9.1861
 st mouth=1 expr=0 eye=0.9790 hip=0.0000 amp=0.1684
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-
@@ -232,7 +232,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=13.9290
-ang -101.3039 3.8741 28.8619 -15.0000 -28.8619 15.0000 72.0000 5.0000 108.0000 -5.0000
+ang -101.3039 3.8741 28.8297 -15.1610 -28.8297 15.1610 72.3864 3.9051 107.6136 -3.9051
 st mouth=2 expr=0 eye=1.0000 hip=0.0000 amp=0.5909
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-
@@ -250,7 +250,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=16.7140
-ang -91.1331 0.5666 159.9999 10.0000 -160.0000 -10.0000 80.0000 5.0000 100.0000 -5.0000
+ang -92.1726 -0.4729 129.2326 8.9606 -160.0000 -10.0000 80.0000 5.0000 100.0000 -5.0000
 st mouth=0 expr=0 eye=1.0000 hip=0.0000 amp=0.0000
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-

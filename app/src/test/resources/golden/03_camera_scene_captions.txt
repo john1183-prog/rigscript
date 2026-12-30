@@ -59,12 +59,12 @@ scene shape=city atmos=rain sky=ff87ceeb ground=ffe8f4f8 horizon=0.6800
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=2.8000
-ang -95.3989 -0.0687 85.1446 -20.0000 -85.1446 20.0000 80.0000 5.0000 100.0000 -5.0000
+ang -95.0911 -0.0687 89.7616 -18.1532 -89.7616 18.1532 80.0000 5.0000 100.0000 -5.0000
 st mouth=1 expr=0 eye=1.0000 hip=0.0000 amp=0.1560
-cam zoom=1.2000 panx=-0.0600 pany=0.0000 shake=0.0000
+cam zoom=1.1000 panx=-0.0300 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-
 col bone=- head=- joint=- bg=- grad=- style=- line=ff4fc3f7 showline=true liney=0.8000 mouth=- eye=- brow=-
-scene shape=city atmos=rain sky=ff16213e ground=ff0f3443 horizon=0.7200
+scene shape=city atmos=rain sky=ff4e7794 ground=ff7b949d horizon=0.7000
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=3.5000
@@ -95,18 +95,18 @@ scene shape=clouds atmos=fog sky=ff9bb7d4 ground=ffdce8f0 horizon=0.7000
 caption A longer caption that has to wrap over several lines so the caption fitting code~
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=7.9000
-ang -84.2512 -19.9033 78.9039 -90.0000 -158.9039 -10.0000 80.0000 5.0000 100.0000 -5.0000
+ang -85.2361 -18.3643 77.6727 -86.6142 -152.7479 -7.2298 80.0000 5.0000 100.0000 -5.0000
 st mouth=2 expr=0 eye=1.0000 hip=0.0000 amp=0.6349
-cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
+cam zoom=1.0000 panx=0.0000 pany=0.0200 shake=0.0000
 fig x=- y=- scale=- head=- op=-
 col bone=- head=- joint=- bg=- grad=ff283593 style=gradient line=ff4fc3f7 showline=true liney=0.8000 mouth=- eye=- brow=-
 scene shape=clouds atmos=fog sky=ff9bb7d4 ground=ffdce8f0 horizon=0.7000
 caption A longer caption that has to wrap over several lines so the caption fitting code~
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=8.1430
-ang -85.0894 -20.8038 80.8984 -90.0000 -160.8983 -10.0000 80.0000 5.0000 100.0000 -5.0000
+ang -84.6840 -21.4372 81.4051 -91.3936 -163.4321 -11.1402 80.0000 5.0000 100.0000 -5.0000
 st mouth=2 expr=0 eye=1.0000 hip=0.0000 amp=0.5790
-cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
+cam zoom=1.0000 panx=0.0000 pany=0.0012 shake=0.0000
 fig x=- y=- scale=- head=- op=-
 col bone=- head=- joint=- bg=- grad=ff283593 style=gradient line=ff4fc3f7 showline=true liney=0.8000 mouth=- eye=- brow=-
 scene shape=clouds atmos=fog sky=ff9bb7d4 ground=ffdce8f0 horizon=0.7000
@@ -140,12 +140,12 @@ scene shape=beach atmos=none sky=fff3e5d0 ground=ffc9a876 horizon=0.6800
 caption Zoomed out and shaking
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=12.8000
-ang -98.0506 4.7540 27.8537 -15.0000 -27.8536 15.0000 72.0000 5.0000 108.0000 -5.0000
+ang -98.1756 4.8321 27.8224 -15.0781 -25.7912 15.3906 71.8750 5.0000 108.1250 -5.0000
 st mouth=1 expr=5 eye=1.0000 hip=0.0000 amp=0.1569
-cam zoom=0.8000 panx=0.1000 pany=-0.0500 shake=0.0000
+cam zoom=0.7844 panx=0.1000 pany=-0.0500 shake=0.0000
 fig x=- y=- scale=- head=- op=-
 col bone=- head=- joint=- bg=ff3e2723 grad=ff283593 style=solid line=ff4fc3f7 showline=true liney=0.8000 mouth=- eye=- brow=-
-scene shape=beach atmos=none sky=ff1a2744 ground=ff0d1b2a horizon=0.6200
+scene shape=beach atmos=none sky=ff1a2744 ground=ff0d1b2a horizon=0.6191
 caption Zoomed out and shaking
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=13.5000
@@ -176,7 +176,7 @@ scene shape=none atmos=none sky=ff1a2744 ground=ff0d1b2a horizon=0.6200
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=17.2500
-ang -99.4796 -9.4279 81.0559 5.0000 -159.0559 -10.0000 80.0000 5.0000 100.0000 -5.0000
+ang -98.9871 -8.9354 85.8576 5.3078 -159.0559 -10.0000 80.0000 5.0000 100.0000 -5.0000
 st mouth=2 expr=5 eye=1.0000 hip=0.0000 amp=0.5909
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=0.3000 y=0.5500 scale=0.8000 head=1.2000 op=0.6000
@@ -212,10 +212,10 @@ scene shape=none atmos=none sky=ff1a2744 ground=ff0d1b2a horizon=0.6200
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=22.2500
-ang -89.5549 1.9451 160.3910 10.0000 -160.3911 -10.0000 80.0000 5.0000 100.0000 -5.0000
+ang -89.0625 2.4376 160.3910 10.0000 -155.5894 -9.6922 80.0000 5.0000 100.0000 -5.0000
 st mouth=2 expr=5 eye=1.0000 hip=0.0000 amp=0.5909
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
-fig x=0.5000 y=0.5200 scale=1.0000 head=1.0000 op=1.0000
+fig x=0.6000 y=0.5350 scale=1.1500 head=0.9500 op=1.0000
 col bone=- head=- joint=- bg=ff3e2723 grad=ff283593 style=solid line=ff4fc3f7 showline=false liney=0.8000 mouth=- eye=- brow=-
 scene shape=none atmos=none sky=ff1a2744 ground=ff0d1b2a horizon=0.6200
 caption -
@@ -230,11 +230,11 @@ scene shape=none atmos=none sky=ff1a2744 ground=ff0d1b2a horizon=0.6200
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=24.4290
-ang -100.8848 7.9013 47.9076 -15.0000 -47.9076 15.0000 68.0000 5.0000 112.0000 -5.0000
+ang -101.0458 8.0301 46.1043 -15.4025 -46.1043 15.4025 67.8068 5.0000 112.1932 -5.0000
 st mouth=1 expr=5 eye=1.0000 hip=0.0000 amp=0.2932
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=0.5000 y=0.5200 scale=1.0000 head=1.0000 op=1.0000
-col bone=ffff7043 head=ffffcc80 joint=ffffffff bg=ff1b5e20 grad=ff004d40 style=gradient line=ff4fc3f7 showline=false liney=0.8000 mouth=ff3e2723 eye=ff3e2723 brow=ff3e2723
+col bone=ffff7043 head=ffffcc80 joint=ffffffff bg=ff1b5d20 grad=ff004c40 style=gradient line=ff4fc3f7 showline=false liney=0.8000 mouth=ff3e2723 eye=ff3e2723 brow=ff3e2723
 scene shape=none atmos=none sky=ff1a2744 ground=ff0d1b2a horizon=0.6200
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
@@ -248,11 +248,11 @@ scene shape=none atmos=none sky=ff1a2744 ground=ff0d1b2a horizon=0.6200
 caption Line one\nLine two
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=27.2500
-ang -92.1332 -1.1011 160.9441 10.0000 -160.9441 -10.0000 80.0000 5.0000 100.0000 -5.0000
+ang -92.7488 -0.6086 154.0494 8.4610 -154.0494 -8.4610 79.2613 5.0000 100.7387 -5.0000
 st mouth=2 expr=5 eye=1.0000 hip=0.0000 amp=0.5909
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=0.5000 y=0.5200 scale=1.0000 head=1.0000 op=1.0000
-col bone=ff0000ff head=ff0000ff joint=ff0000ff bg=ff1a1a2e grad=ff004d40 style=solid line=ff4fc3f7 showline=false liney=0.8000 mouth=ff0d0d14 eye=ff0d0d14 brow=ff0d0d14
+col bone=ff7f38a1 head=ff7f66bf joint=ff7f7fff bg=ff1a3c27 grad=ff004d40 style=solid line=ff4fc3f7 showline=false liney=0.8000 mouth=ff251a1b eye=ff251a1b brow=ff251a1b
 scene shape=none atmos=none sky=ff1a2744 ground=ff0d1b2a horizon=0.6200
 caption Line one\nLine two
 ov n=0 sumx=0.0000 sumy=0.0000

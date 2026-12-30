@@ -97,6 +97,8 @@ class ActingFrame(val angles: FloatArray) {
      * paused seek): the idle-breath amplitude and frequency, and the talk-sway plus fidget degrees it added to the torso, head and
      * the two upper arms. The mood idles scale these; they never change the legacy arithmetic.
      */
+    /** The figure shows a nod and a head shake by turning its face, not by tilting its head (natural figure style). */
+    var faceTurns: Boolean = false
     var ampBreathDeg: Float = 0f
     var ampBreathHz: Float = 0f
     val ampSway: FloatArray = FloatArray(4)

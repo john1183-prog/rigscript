@@ -667,7 +667,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val project = _activeProject.value ?: return emptyList()
         if (exportJob != null) { _message.emit("An export is running; try the review sheet when it has finished"); return emptyList() }
         return try {
-            val compiled = compileTimeline(project.script)
+            val compiled = compileTimeline(project.script, project.appearance.figureStyle)
             com.example.engine.ReviewSheetExporter.render(context.applicationContext, project, compiled, _amplitudeSettings.value)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -1237,7 +1237,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val project = active.copy(script = active.script.copy(overlayLayers = active.script.overlayLayers.filterNot(hide)))
         return try {
             com.example.engine.ReviewSheetExporter.still(
-                context.applicationContext, project, compileTimeline(project.script), _amplitudeSettings.value, aspect, timeSec
+                context.applicationContext, project, compileTimeline(project.script, project.appearance.figureStyle), _amplitudeSettings.value, aspect, timeSec
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -1368,7 +1368,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Applies a saved preset's appearance to the ACTIVE project — same update path as any other appearance edit. */
     fun applyAppearancePreset(preset: com.example.data.AppearancePreset) {
         // A preset is a look; the acting intensity is a motion setting of the project, so a preset keeps the project's own.
-        updateActive { it.copy(appearance = preset.appearance.copy(actingIntensity = it.appearance.actingIntensity)) }
+        updateActive { it.copy(appearance = preset.appearance.copy(actingIntensity = it.appearance.actingIntensity, figureStyle = it.appearance.figureStyle)) }
         saveActiveProject()
         viewModelScope.launch { _message.emit("Applied '${preset.name}'") }
     }
@@ -1379,11 +1379,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── Timeline compilation ──────────────────────────────────────────────────
 
-    suspend fun compileTimeline(script: AnimScript): List<BakedKeyframe> =
+    suspend fun compileTimeline(script: AnimScript, figureStyle: String?): List<BakedKeyframe> =
         withContext(Dispatchers.Default) {
-            TimelineCompiler.compile(script) { poseId ->
+            TimelineCompiler.compile(script, NaturalPoses.resolver(FigureStyle.parse(figureStyle)) { poseId ->
                 poses.value.find { it.id == poseId } ?: StickFigureRig.BUILT_IN_POSE_INDEX[poseId]
-            }
+            })
         }
 
     // ── Export ────────────────────────────────────────────────────────────────
@@ -1440,7 +1440,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _canvasRetryOffer.value = null
             pendingCanvasRetry = null
             try {
-                val compiled = compileTimeline(project.script)
+                val compiled = compileTimeline(project.script, project.appearance.figureStyle)
                 val outcome = ExportRouter.export(
                     context           = context,
                     project           = exportProject,
@@ -1533,7 +1533,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _canvasRetryOffer.value = null
             pendingCanvasRetry = null
             try {
-                val compiled = compileTimeline(project.script)
+                val compiled = compileTimeline(project.script, project.appearance.figureStyle)
                 val outcome = ExportRouter.export(
                     context           = context,
                     project           = previewProject,
@@ -1604,7 +1604,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pm       = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RigScript:GlesSmokeTest")
         exportJob = viewModelScope.launch {
-            val compiled = compileTimeline(project.script)
+            val compiled = compileTimeline(project.script, project.appearance.figureStyle)
             // Same formula export() itself uses for its own totalSec, so a
             // stress run tests the project's actual real length, not a
             // guess. Plain mode keeps the original 3f quick-check value.

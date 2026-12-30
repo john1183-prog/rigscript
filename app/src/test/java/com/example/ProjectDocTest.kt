@@ -129,11 +129,11 @@ class ProjectDocTest {
     fun theFullTreeListsEveryField() {
         val t = ProjectDoc.tree(busy(), codec, lean = false)
         fun count(section: String) = (t[section] as J.Obj).members.size
-        assertEquals(42, count(Sections.APPEARANCE))
+        assertEquals(43, count(Sections.APPEARANCE))
         assertEquals(8, count(Sections.EXPORT))
         assertEquals(4, count(Sections.MUSIC))
         assertEquals(15, count(Sections.REFERENCE))
-        assertEquals(21, count(Sections.AMPLITUDE))
+        assertEquals(22, count(Sections.AMPLITUDE))
         assertEquals(1, count(Sections.APP))
         assertEquals(3, ((t[Sections.APP] as J.Obj)["theme"] as J.Obj).members.size)
         assertEquals(7, count(Sections.PROJECT))

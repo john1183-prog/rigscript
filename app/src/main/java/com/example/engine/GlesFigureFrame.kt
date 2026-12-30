@@ -477,9 +477,9 @@ data class GlesFigureFrame(
             val boneAnchors: MutableMap<String, Pair<Float, Float>>? =
                 if (needsBoneAnchors) HashMap(n) else null
 
-            for (i in 0 until n) {
+            for (i in FigureDrawOrder.of(appearance.figureStyle)) {
                 val bone = bones[i]
-                val lengthMultiplier = if (bone.id == "head") appearance.neckLengthMultiplier else 1f
+                val lengthMultiplier = if (bone.id == "head") appearance.neckLengthMultiplier else if (bone.id == "torso") overrides.stretch else 1f
                 val length = bone.normalizedLength * scale * lengthMultiplier
 
                 pts[0] = 0f; pts[1] = 0f
@@ -493,7 +493,11 @@ data class GlesFigureFrame(
 
                 if (bone.isHeadBone) {
                     val r = bone.headNormalizedRadius * scale * headScaleMultiplier
-                    commands += DrawCommand.Head(endX, endY, r, headColor)
+                    if (overrides.stretch == 1f) commands += DrawCommand.Head(endX, endY, r, headColor)
+                    else {
+                        val k = kotlin.math.sqrt(overrides.stretch)
+                        commands += DrawCommand.Oval(endX, endY, r / k, r * k, headColor, FaceGeometry.headRotationDeg(endX, endY, startX, startY))
+                    }
 
                     // Mouth/eyes/eyebrows, in that order — mirrors RigRenderer.draw's
                     // showMouth-then-showEyes ordering exactly (see that function's

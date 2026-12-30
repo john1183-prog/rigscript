@@ -71,7 +71,7 @@ scene shape=none atmos=none sky=- ground=- horizon=-
 caption -
 ov n=0 sumx=0.0000 sumy=0.0000
 cp t=2.2500
-ang -91.3613 0.6807 30.0000 -10.0000 -160.0000 -10.0000 80.0000 5.0000 100.0000 -5.0000
+ang -91.3613 0.6807 38.0028 -8.7688 -160.0000 -10.0000 80.0000 5.0000 100.0000 -5.0000
 st mouth=0 expr=0 eye=1.0000 hip=0.0000 amp=0.0000
 cam zoom=1.0000 panx=0.0000 pany=0.0000 shake=0.0000
 fig x=- y=- scale=- head=- op=-

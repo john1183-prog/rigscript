@@ -72,6 +72,10 @@ class VerbPlacement {
 class VerbOffsets {
     val b = DoubleArray(StickFigureRig.BONE_COUNT)
     var eyeH = 0.0
+    /** A nod (0..1, down) and a head shake (-1..1, right positive), for figures whose face turns; [headTilt] is the head-bone degrees they also added. */
+    var headPitch = 0.0
+    var headYaw = 0.0
+    var headTilt = 0.0
     var eyeR = 0.0
     var gx = 0.0
     var gy = 0.0
@@ -88,6 +92,7 @@ class VerbOffsets {
 
     fun clear() {
         java.util.Arrays.fill(b, 0.0)
+        headPitch = 0.0; headYaw = 0.0; headTilt = 0.0
         eyeH = 0.0; eyeR = 0.0; gx = 0.0; gy = 0.0; gw = 0.0; browH = 0.0; browL = 0.0; mouthW = 0.0; mouthB = 0.0; laugh = 0.0
         active = false
     }
@@ -226,6 +231,7 @@ object ActVerbModel {
             VerbParams.NOD -> {
                 val w = bump(u, 0.45)
                 o.b[IX_HEAD] += 16.0 * a * w
+                o.headTilt += 16.0 * a * w; o.headPitch += a * w
                 o.b[IX_TORSO] += 3.0 * a * w
                 o.gy += -0.55 * cap * a * w; o.gw += 0.6 * a * w
                 o.eyeH += -0.20 * a * w
@@ -234,6 +240,7 @@ object ActVerbModel {
                 val env = bump(u, 0.6)
                 val s = sin(4 * Math.PI * u / 0.6)
                 o.b[IX_HEAD] += 18.0 * a * s * env
+                o.headTilt += 18.0 * a * s * env; o.headYaw += a * s * env
                 o.gx += 0.6 * cap * a * s * env; o.gw += 0.6 * a * env
                 o.b[IX_TORSO] += -2.0 * a * s * env
             }

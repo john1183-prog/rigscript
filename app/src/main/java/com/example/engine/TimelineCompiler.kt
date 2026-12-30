@@ -131,7 +131,12 @@ data class BakedKeyframe(
     val act: String? = null,
     val actTarget: String? = null,
     val actIntensity: Float = 0.7f,
-    val emote: String? = null
+    val emote: String? = null,
+    /** The motion feel an event asked for (carried forward); null = the project's. */
+    val feel: MotionFeel? = null,
+    /** Grounded (natural) figures only: how far the feet leave the ground in the old and new pose; NaN = not grounded. */
+    val fromLift: Float = Float.NaN,
+    val toLift: Float = Float.NaN
 )
 
 /**
@@ -192,7 +197,12 @@ object TimelineCompiler {
         val sorted = script.events.sortedBy { it.timeSec }
 
         val result = mutableListOf<BakedKeyframe>()
+        // A natural-style resolver gives the redrawn standing pose: start from it, and ground every keyframe's figure.
+        val rest = poseResolver("stand_straight")
+        val grounded = rest != null && rest === NaturalPoses.of("stand_straight")
+        var prevLift = if (grounded) 0f else Float.NaN
         var prevAngles = defaultAngles.copyOf()   // angles at the END of previous keyframe
+        if (grounded) for (i in 0 until n) prevAngles[i] += rest!!.joints[bones[i].id] ?: 0f
         // Matches prevAngles' own "as if we came from rest" initialization —
         // stand_straight is the pose whose angles ARE defaultAngles (emptyMap
         // deltas). See StickFigureRig.WALK_STANCE_TARGET_Y_NORMALIZED's doc comment
@@ -203,6 +213,7 @@ object TimelineCompiler {
         // carry-forward semantics identical to pose: a null field on the event
         // means "keep whatever was active", not "reset to default/NORMAL".
         var currentExpression = Expression.NORMAL
+        var currentFeel: MotionFeel? = null
         var prevZoom = 1f
         var prevPanX = 0f
         var prevPanY = 0f
@@ -255,10 +266,12 @@ object TimelineCompiler {
                 bones[i].defaultAngleDegrees + (pose.joints[boneId] ?: 0f)
             }
             val toPoseId = if (hold) prevPoseId else poseId!!
+            val toLift = if (!grounded) Float.NaN else if (hold) prevLift else NaturalPoses.lift(toPoseId)
 
             if (event.expression != null) {
                 currentExpression = Expression.fromString(event.expression)
             }
+            if (event.motion != null) currentFeel = MotionFeel.values().firstOrNull { it.name.equals(event.motion.trim(), ignoreCase = true) } ?: currentFeel
             val toZoom = event.cameraZoom ?: prevZoom
             val toPanX = event.cameraPanX ?: prevPanX
             val toPanY = event.cameraPanY ?: prevPanY
@@ -296,6 +309,9 @@ object TimelineCompiler {
                 springStiffness = event.springStiffness,
                 springDamping   = event.springDamping,
                 expression      = currentExpression,
+                feel            = currentFeel,
+                fromLift        = prevLift,
+                toLift          = toLift,
                 fromCameraZoom  = prevZoom,
                 toCameraZoom    = toZoom,
                 fromCameraPanX  = prevPanX,
@@ -353,6 +369,7 @@ object TimelineCompiler {
 
             prevAngles = toAngles.copyOf()
             prevPoseId = toPoseId
+            prevLift = toLift
             prevZoom = toZoom
             prevPanX = toPanX
             prevPanY = toPanY

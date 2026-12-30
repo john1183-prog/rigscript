@@ -69,8 +69,8 @@ class SettingsRegistryTest {
         assertEquals("no path twice", actual.size, actual.toSet().size)
         assertEquals("fields without an entry", emptyList<String>(), (expected - actual.toSet()).sorted())
         assertEquals("entries that are no field", emptyList<String>(), (actual.toSet() - expected).sorted())
-        assertEquals(93, SettingsRegistry.all.size)
-        assertEquals(90, SettingsRegistry.all.count { !it.path[0].equals("app") })
+        assertEquals(95, SettingsRegistry.all.size)
+        assertEquals(92, SettingsRegistry.all.count { !it.path[0].equals("app") })
     }
 
     @Test

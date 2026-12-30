@@ -219,14 +219,16 @@ class ActingMotionTest {
     @Test
     fun theLegacyPoseIsExactlyTheEnginesBasePose() {
         val kfs = EngineHarness.compile(refScript)
-        val m = ActingMotion(kfs, true)
-        val e = EngineHarness.create(refScript, TestEnvelopes.silence(8f), AmplitudeSettings(enabled = false), kfs)
-        var i = 0
-        while (i <= 700) {
-            val t = i / 120f
-            e.seekTo(t)
-            for (b in 0 until 10) near("bone $b t=$t", e.currentAngles[b].toDouble(), ActingMotionModel.legacyAngle(m, b, t.toDouble()), 1e-4)
-            i++
+        for (feel in com.example.engine.MotionFeel.values()) {
+            val m = ActingMotion(kfs, true, feel)
+            val e = EngineHarness.create(refScript, TestEnvelopes.silence(8f), AmplitudeSettings(enabled = false, motionFeel = feel.name), kfs)
+            var i = 0
+            while (i <= 700) {
+                val t = i / 120f
+                e.seekTo(t)
+                for (b in 0 until 10) near("$feel bone $b t=$t", e.currentAngles[b].toDouble(), ActingMotionModel.legacyAngle(m, b, t.toDouble()), 1e-4)
+                i++
+            }
         }
     }
 

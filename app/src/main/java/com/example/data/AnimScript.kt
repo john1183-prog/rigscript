@@ -169,7 +169,9 @@ data class ScriptEvent(
     /** Strength of the verb, 0..1 (clamped). */
     val actIntensity: Float = 0.7f,
     /** One of the closed `emote` marks (exclaim, question, sweat, sparkle, heart, idea, anger, zzz, dots); unknown = ignored with a warning. */
-    val emote: String? = null
+    val emote: String? = null,
+    /** Motion feel from this event on: natural, cartoon or snappy (see engine.MotionFeel); absent keeps the current one. */
+    val motion: String? = null
 )
 
 /**

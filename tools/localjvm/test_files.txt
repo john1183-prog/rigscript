@@ -94,3 +94,5 @@ PathEditTest.kt
 VideoReverseTest.kt
 SoundDriveTest.kt
 PatternGridTest.kt
+MotionFeelTest.kt
+NaturalPosesTest.kt

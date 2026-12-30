@@ -143,5 +143,8 @@ data class AppearanceSettings(
      * by any build decodes; an unknown value is read as NORMAL (see ActingIntensity.parse). "OFF" gives the legacy motion
      * bit for bit. Direction (the script's own `act` and `emote` fields, WP2.5) is not affected by this setting.
      */
-    val actingIntensity: String = "NORMAL"
+    val actingIntensity: String = "NORMAL",
+
+    /** NATURAL (redrawn poses, grounded feet, head over the upper arms) or CLASSIC (as before). See engine.FigureStyle. */
+    val figureStyle: String = "NATURAL"
 )

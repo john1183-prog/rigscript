@@ -33,5 +33,7 @@ data class FigureOverrides(
     val groundLineYFraction: Float? = null,
     val mouthColor: Long? = null,
     val eyeColor: Long? = null,
-    val eyebrowColor: Long? = null
+    val eyebrowColor: Long? = null,
+    /** Cartoon squash and stretch of the torso and head (1 = the figure's own shape). */
+    val stretch: Float = 1f
 )

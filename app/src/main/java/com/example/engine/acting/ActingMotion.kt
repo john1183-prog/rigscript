@@ -2,6 +2,7 @@ package com.example.engine.acting
 
 import com.example.engine.BakedKeyframe
 import com.example.engine.EasingMath
+import com.example.engine.MotionFeel
 import com.example.engine.StickFigureRig
 import kotlin.math.abs
 import kotlin.math.exp
@@ -14,7 +15,10 @@ import kotlin.math.sqrt
  * The compiled timeline as the acting layer needs it (WP2.2): the keyframes plus a few per-keyframe numbers measured
  * once (when the timeline loads), so the per-frame evaluation does no searching. Pure data, immutable after init (I2).
  */
-class ActingMotion(val keyframes: List<BakedKeyframe>, val easeAllWithSpring: Boolean) {
+class ActingMotion(
+    val keyframes: List<BakedKeyframe>, val easeAllWithSpring: Boolean, val defaultFeel: MotionFeel = MotionFeel.SNAPPY
+) {
+    fun feelOf(k: BakedKeyframe): MotionFeel = k.feel ?: defaultFeel
     val size: Int = keyframes.size
     /** The expression changes of the same timeline, for the face model (WP2.3). */
     val face: FaceTimeline = FaceTimeline.fromKeyframes(keyframes)
@@ -41,10 +45,11 @@ class ActingMotion(val keyframes: List<BakedKeyframe>, val easeAllWithSpring: Bo
             val k = keyframes[i]
             val loco = isLocomotion(k.fromPoseId) || isLocomotion(k.toPoseId)
             locomotion[i] = loco
-            ownOvershoot[i] = loco || k.ease == "spring" || k.ease == "back" || k.ease == "elastic_out" || k.ease == "bounce"
+            ownOvershoot[i] = loco || k.ease == "spring" || k.ease == "back" || k.ease == "elastic_out" || k.ease == "bounce" ||
+                feelOf(k) == MotionFeel.CARTOON   // the cartoon shape winds up and overshoots by itself
             if (k.ease == "rigid") continue
-            val key = k.ease + "|" + k.springStiffness + "|" + k.springDamping
-            val m = cache.getOrPut(key) { measure(k, easeAllWithSpring) }
+            val key = k.ease + "|" + k.springStiffness + "|" + k.springDamping + "|" + feelOf(k)
+            val m = cache.getOrPut(key) { measure(k, easeAllWithSpring, feelOf(k)) }
             arrivalProgress[i] = m[0]
             shapeOvershoot[i] = m[1]
         }
@@ -63,21 +68,18 @@ class ActingMotion(val keyframes: List<BakedKeyframe>, val easeAllWithSpring: Bo
     companion object {
         fun isLocomotion(poseId: String): Boolean = poseId.startsWith("walk_") || poseId.startsWith("jog_")
 
-        /** The legacy eased progress of a keyframe at progress [p] (the same rule as `PlaybackEngine.resolveBaseAngles`). */
-        fun shape(k: BakedKeyframe, p: Float, easeAll: Boolean): Float = when {
-            k.ease == "rigid" -> 1f
-            k.ease == "spring" || easeAll -> EasingMath.springAnalytical(p, k.springStiffness, k.springDamping)
-            else -> EasingMath.ease(k.ease, p)
-        }
+        /** The engine's eased progress of a keyframe at progress [p] (the same rule as `PlaybackEngine.resolveBaseAngles`). */
+        fun shape(k: BakedKeyframe, p: Float, easeAll: Boolean, feel: MotionFeel = MotionFeel.SNAPPY): Float =
+            MotionFeel.shape(feel, k.ease, p, easeAll, k.springStiffness, k.springDamping)
 
-        private fun measure(k: BakedKeyframe, easeAll: Boolean): FloatArray {
+        private fun measure(k: BakedKeyframe, easeAll: Boolean, feel: MotionFeel): FloatArray {
             val g = ActingParams.SHAPE_GRID
             var arrival = 1f
             var found = false
             var peak = 0f
             for (i in 0..g) {
                 val p = i.toFloat() / g
-                val v = shape(k, p, easeAll)
+                val v = shape(k, p, easeAll, feel)
                 if (!found && v >= ActingParams.ARRIVAL_FRACTION) { arrival = p; found = true }
                 if (v > peak) peak = v
             }
@@ -147,7 +149,7 @@ object ActingMotionModel {
 
     private fun dipEligible(m: ActingMotion, idx: Int, move: Double): Boolean {
         val k = m.keyframes[idx]
-        return k.ease != "rigid" && !m.locomotion[idx] &&
+        return k.ease != "rigid" && !m.locomotion[idx] && m.feelOf(k) != MotionFeel.CARTOON &&
             abs(move) >= ActingParams.ANTICIPATION_MIN_MOVE_DEG && k.duration >= ActingParams.ANTICIPATION_MIN_DURATION_SEC
     }
 
@@ -163,7 +165,7 @@ object ActingMotionModel {
         val move = to - fe
         val sg = if (move >= 0.0) 1.0 else -1.0
         val p = min(e / dS, 1.0)
-        var v = fe + move * ActingMotion.shape(k, p.toFloat(), m.easeAllWithSpring)
+        var v = fe + move * ActingMotion.shape(k, p.toFloat(), m.easeAllWithSpring, m.feelOf(k))
         if (!m.ownOvershoot[idx]) {
             val tau = t - (s + dS * m.arrivalProgress[idx] - OS_LEAD)
             if (tau > 0.0) {
@@ -183,7 +185,7 @@ object ActingMotionModel {
         val k = m.keyframes[if (idx >= 0) idx else 0]
         val elapsed = max((t - k.timeSec).toFloat(), 0f)
         val p = (elapsed / k.duration).coerceIn(0f, 1f)
-        val eased = ActingMotion.shape(k, p, m.easeAllWithSpring)
+        val eased = ActingMotion.shape(k, p, m.easeAllWithSpring, m.feelOf(k))
         return (k.fromAngles[b] + (k.toAngles[b] - k.fromAngles[b]) * eased).toDouble()
     }
 

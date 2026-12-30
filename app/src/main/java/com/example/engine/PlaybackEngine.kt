@@ -47,6 +47,10 @@ class PlaybackEngine {
      */
     val renderFace: com.example.engine.ResolvedFace? get() = if (actedActive) actingOut.face else null
 
+    /** Cartoon squash and stretch of the body this frame (1 = none; see [MotionFeel.stretch]). Read by the renderers. */
+    @Volatile var currentStretch: Float = 1f
+        private set
+
     /** Coarse mouth shape for the current frame — see [MouthShape]. Read by RigRenderer. */
     @Volatile var currentMouthShape: Int = MouthShape.CLOSED
 
@@ -150,7 +154,7 @@ class PlaybackEngine {
      */
     val currentFigureOverrides: FigureOverrides get() = FigureOverrides(
         x = currentFigureX, y = currentFigureY, scale = currentFigureScale, headScale = currentHeadScale,
-        opacity = currentFigureOpacity,
+        opacity = currentFigureOpacity, stretch = currentStretch,
         boneColor = currentBoneColor, headColor = currentHeadColor, jointColor = currentJointColor,
         bgColor = currentBgColor, backgroundGradientColor = currentBackgroundGradientColor,
         backgroundStyle = currentBackgroundStyle, groundLineColor = currentGroundLineColor,
@@ -340,7 +344,7 @@ class PlaybackEngine {
      */
     fun loadTimeline(keyframes: List<BakedKeyframe>, snapToCurrentTime: Boolean = true) {
         timeline = keyframes
-        resolveBaseAngles(currentTimeSec, useAnalyticalSpring = true)
+        resolveBaseAngles(currentTimeSec)
         if (snapToCurrentTime) {
             baseAngles.copyInto(currentAngles)
             clearAmplitudeRecord()
@@ -433,7 +437,7 @@ class PlaybackEngine {
         smoothedAmplitude = 0f
         springVelocities.fill(0f)
         reloadChase = false
-        resolveBaseAngles(0f, useAnalyticalSpring = true)
+        resolveBaseAngles(0f)
         baseAngles.copyInto(currentAngles)
         clearAmplitudeRecord()
         lastCueScanTimeSec = cueScanStart(0f)
@@ -468,7 +472,7 @@ class PlaybackEngine {
         //    events and, with easeAllWithSpring, for every non-rigid ease; the event's own stiffness and
         //    damping apply). Preview therefore shows what the export will contain (WP0.5, spring parity;
         //    before this, the preview chased the eased value with a fixed stiffness 320 / damping 32 spring).
-        resolveBaseAngles(currentTimeSec, useAnalyticalSpring = true)
+        resolveBaseAngles(currentTimeSec)
 
         // 2. currentAngles is that evaluation. The one exception is a hot reload while playing
         //    (loadTimeline with snapToCurrentTime = false): chase the new target with the spring until it
@@ -498,7 +502,7 @@ class PlaybackEngine {
         currentTimeSec = timeSec
         springVelocities.fill(0f)
         reloadChase = false
-        resolveBaseAngles(timeSec, useAnalyticalSpring = true)
+        resolveBaseAngles(timeSec)
         baseAngles.copyInto(currentAngles)
         clearAmplitudeRecord()
         // V2 — a seek/scrub should never replay every sound effect between the
@@ -525,7 +529,7 @@ class PlaybackEngine {
         currentTimeSec = timeSec
         springVelocities.fill(0f)
         reloadChase = false
-        resolveBaseAngles(timeSec, useAnalyticalSpring = true)
+        resolveBaseAngles(timeSec)
         baseAngles.copyInto(currentAngles)
         clearAmplitudeRecord()
         applyAmplitudeMotion(1f / 30f, rawAmp)
@@ -556,6 +560,15 @@ class PlaybackEngine {
      * it only clears the flag, so the legacy path does no work and allocates nothing.
      */
     private fun applyActing(timeSec: Float) {
+        applyActingLayer(timeSec)
+        // natural figures: hips placed from the legs as finally posed, so bent or spread legs keep the feet on the ground
+        if (!groundLift.isNaN()) currentHipBobOffset = NaturalPoses.groundOffset(renderAngles, groundLift)
+    }
+
+    /** The lift of the current keyframe (see [BakedKeyframe.toLift]); NaN when the figure is not grounded. */
+    private var groundLift = Float.NaN
+
+    private fun applyActingLayer(timeSec: Float) {
         val ctx = actingContext
         val off = ctx == null || ctx.intensity == ActingIntensity.OFF
         // WP2.5: the intent verbs are Direction and run at every intensity. A script without verbs (every legacy script) has an empty
@@ -574,6 +587,7 @@ class PlaybackEngine {
         actingBase.ampBreathHz = ampBreathHz
         ampSway.copyInto(actingBase.ampSway)
         actingBase.verbs = verbs
+        actingBase.faceTurns = !groundLift.isNaN()
         val stage = ctx?.stage ?: ActingStage.DEFAULT
         val place = actingBase.verbPlacement
         place.aspect = stage.aspect.toDouble()
@@ -587,9 +601,10 @@ class PlaybackEngine {
         } else {
             // The motion model reads the compiled timeline; it is rebuilt only when the timeline or the spring setting changes.
             val easeAll = amplitudeSettings.easeAllWithSpring
+            val feel = MotionFeel.parse(amplitudeSettings.motionFeel)
             var motion = actingMotion
-            if (motion == null || motion.keyframes !== timeline || motion.easeAllWithSpring != easeAll) {
-                motion = ActingMotion(timeline, easeAll)
+            if (motion == null || motion.keyframes !== timeline || motion.easeAllWithSpring != easeAll || motion.defaultFeel != feel) {
+                motion = ActingMotion(timeline, easeAll, feel)
                 actingMotion = motion
             }
             actingBase.motion = motion
@@ -658,7 +673,7 @@ class PlaybackEngine {
      * progress [t] is computed and the appropriate easing applied.
      * The LAST matching keyframe wins (since events are sorted by time).
      */
-    private fun resolveBaseAngles(timeSec: Float, useAnalyticalSpring: Boolean) {
+    private fun resolveBaseAngles(timeSec: Float) {
         if (timeline.isEmpty()) {
             bones.forEachIndexed { i, b -> baseAngles[i] = b.defaultAngleDegrees }
             activeKeyframeIsRigid = false
@@ -690,6 +705,8 @@ class PlaybackEngine {
             currentEyeColor = null
             currentEyebrowColor = null
             currentHipBobOffset = 0f
+            currentStretch = 1f
+            groundLift = Float.NaN
             return
         }
 
@@ -719,24 +736,25 @@ class PlaybackEngine {
 
         activeKeyframeIsRigid = kf.ease == "rigid"
 
-        // "rigid" snaps straight to the target — no curve, no spring, in either
-        // path. Otherwise, non-"spring"-tagged transitions get the analytical
-        // spring treatment on the SEEK/EXPORT path too when
-        // [AmplitudeSettings.easeAllWithSpring] is on, so exported video matches
-        // what the live tick()-path spring chase already produces in preview —
-        // the same "must be unified" reasoning documented on [applySpringIntegration].
-        val easedT = when {
-            activeKeyframeIsRigid -> 1f
-            kf.ease == "spring" && useAnalyticalSpring ->
-                EasingMath.springAnalytical(t, kf.springStiffness, kf.springDamping)
-            kf.ease == "spring" -> t   // real-time spring uses the Euler path in applySpringIntegration
-            useAnalyticalSpring && amplitudeSettings.easeAllWithSpring ->
-                EasingMath.springAnalytical(t, kf.springStiffness, kf.springDamping)
-            else -> EasingMath.ease(kf.ease, t)
-        }
+        // The motion feel shapes the joints; camera, scene and colours follow the plain authored ease (in SNAPPY, the joints'
+        // own curve, as before). "rigid" snaps in every feel.
+        val feel = kf.feel ?: MotionFeel.parse(amplitudeSettings.motionFeel)
+        val easeAll = amplitudeSettings.easeAllWithSpring
+        val poseT = MotionFeel.shape(feel, kf.ease, t, easeAll, kf.springStiffness, kf.springDamping)
+        val easedT = if (feel == MotionFeel.SNAPPY) poseT
+            else MotionFeel.shape(MotionFeel.NATURAL, kf.ease, t, false, kf.springStiffness, kf.springDamping)
+        currentStretch = if (feel == MotionFeel.CARTOON && !activeKeyframeIsRigid) {
+            var largest = 0f
+            for (i in 0 until n) largest = max(largest, abs(kf.toAngles[i] - kf.fromAngles[i]))
+            MotionFeel.stretch(feel, t, if (largest < 15f) 0f else largest / 90f)
+        } else 1f
 
+        groundLift = if (kf.toLift.isNaN()) Float.NaN else {
+            val from = if (kf.fromLift.isNaN()) 0f else kf.fromLift
+            from + (kf.toLift - from) * easedT.coerceIn(0f, 1f)
+        }
         for (i in 0 until n) {
-            baseAngles[i] = kf.fromAngles[i] + (kf.toAngles[i] - kf.fromAngles[i]) * easedT
+            baseAngles[i] = kf.fromAngles[i] + (kf.toAngles[i] - kf.fromAngles[i]) * poseT
         }
 
         // ── V2 — face + camera, resolved from the same active keyframe/progress ──

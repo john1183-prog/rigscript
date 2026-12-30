@@ -286,7 +286,7 @@ class RigRenderer {
         // V2_DECISIONS.md) needs this exact computation too, and duplicating
         // it there would be exactly the parity risk the whole "export-only,
         // not a preview rewrite" decision was contingent on mitigating.
-        computeFkMatrices(angles, rootX, rootY, scale, matrices)
+        computeFkMatrices(angles, rootX, rootY, scale, matrices, overrides.stretch)
 
         // ── Bone anchors + overlay resolution ───────────────────────────────
         // Moved ahead of the actual draw pass below (previously computed as
@@ -344,7 +344,7 @@ class RigRenderer {
             )
         } else null
 
-        for (i in 0 until n) {
+        for (i in FigureDrawOrder.of(appearance.figureStyle)) {
             val bone   = bones[i]
             // neckLengthMultiplier only affects the head bone's own length
             // (how far the head CENTER sits above the torso tip) — it has
@@ -352,7 +352,7 @@ class RigRenderer {
             // position. See AppearanceSettings.neckLengthMultiplier's doc
             // comment for why this needed to be separate from
             // headScaleMultiplier (which controls head SIZE, not position).
-            val lengthMultiplier = if (bone.id == "head") appearance.neckLengthMultiplier else 1f
+            val lengthMultiplier = if (bone.id == "head") appearance.neckLengthMultiplier else if (bone.id == "torso") overrides.stretch else 1f
             val length = bone.normalizedLength * scale * lengthMultiplier
 
             pts[0] = 0f;    pts[1] = 0f       // bone origin (local)
@@ -369,7 +369,15 @@ class RigRenderer {
                 // visible. Previously it was drawn at startX/startY (the
                 // origin), where rotation has no effect on position.
                 val r = bone.headNormalizedRadius * scale * headScaleMultiplier
-                canvas.drawCircle(endX, endY, r, headPaint)
+                if (overrides.stretch == 1f) canvas.drawCircle(endX, endY, r, headPaint)
+                else {
+                    // squash and stretch keeps the head's area: longer along the neck means narrower across it
+                    val k = kotlin.math.sqrt(overrides.stretch)
+                    canvas.save()
+                    canvas.rotate(FaceGeometry.headRotationDeg(endX, endY, startX, startY), endX, endY)
+                    canvas.drawOval(endX - r / k, endY - r * k, endX + r / k, endY + r * k, headPaint)
+                    canvas.restore()
+                }
                 if (appearance.showMouth) {
                     drawMouth(canvas, endX, endY, startX, startY, r, mouthShape, mouthOpenness, expression, headScaleMultiplier, face, appearance)
                 }
@@ -1344,7 +1352,7 @@ class RigRenderer {
          */
         fun computeFkMatrices(
             angles: FloatArray, rootX: Float, rootY: Float, scale: Float,
-            outMatrices: Array<Matrix>
+            outMatrices: Array<Matrix>, torsoStretch: Float = 1f
         ) {
             val rig = StickFigureRig
             val bones = rig.BONES
@@ -1358,7 +1366,8 @@ class RigRenderer {
                 } else {
                     val pIdx = rig.BONE_INDEX[bone.parentId] ?: continue
                     matrix.set(outMatrices[pIdx])
-                    matrix.preTranslate(bones[pIdx].normalizedLength * scale, 0f)
+                    val stretch = if (bones[pIdx].id == "torso") torsoStretch else 1f
+                    matrix.preTranslate(bones[pIdx].normalizedLength * scale * stretch, 0f)
                     matrix.preRotate(angles[i])
                 }
             }

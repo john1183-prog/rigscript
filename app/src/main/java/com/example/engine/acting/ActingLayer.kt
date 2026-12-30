@@ -124,8 +124,10 @@ object ActingLayer {
         ActVerbModel.evaluate(vt, timeSec.toDouble(), base.verbPlacement, base.verbTargets, out.angles, o)
         if (!o.active) return false
         val bones = StickFigureRig.BONES
+        val turns = base.faceTurns
         for (i in 0 until out.angles.size) {
-            val d = o.b[i]
+            // a turning face shows most of a nod or shake, the head bone keeps a little of it
+            val d = if (turns && i == HEAD_IDX) o.b[i] - 0.85 * o.headTilt else o.b[i]
             if (d == 0.0) continue
             val b = base.angles[i]
             var v = (out.angles[i] + d).toFloat()
@@ -137,6 +139,10 @@ object ActingLayer {
             out.angles[i] = v
         }
         val f = out.face
+        if (turns && o.headPitch.isFinite() && o.headYaw.isFinite()) {
+            f.turnY = (0.26 * o.headPitch.coerceIn(-1.0, 1.0)).toFloat()
+            f.turnX = (0.30 * o.headYaw.coerceIn(-1.0, 1.0)).toFloat()
+        } else { f.turnX = 0f; f.turnY = 0f }
         if (o.eyeH.isFinite()) f.eyeHeightMul = maxOf(0.2f, f.eyeHeightMul + o.eyeH.toFloat())
         if (o.eyeR.isFinite()) f.eyeRadiusFrac += o.eyeR.toFloat()
         val gw = o.gw.coerceIn(0.0, 1.0)

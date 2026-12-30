@@ -32,6 +32,9 @@ class ResolvedFace {
      * discrete shape and openness the renderers pass are ignored; false (legacy, and acting with no envelope) keeps the
      * legacy shape table. [mouthOpen] is the vertical aperture, [mouthWidth] 0 = narrow .. 1 = wide, [mouthRound] 0..1.
      */
+    /** The face turned on the head (a nod or a shake): offsets as fractions of the head radius, right and down positive. */
+    var turnX: Float = 0f
+    var turnY: Float = 0f
     var mouthActed: Boolean = false
     var mouthOpen: Float = 0f
     var mouthWidth: Float = 0f
@@ -60,6 +63,7 @@ class ResolvedFace {
             Expression.WORRIED, Expression.ANGRY -> { mouthWidthMul = 0.90f; mouthCyBiasFrac = 0.05f }
             else -> { mouthWidthMul = 1f; mouthCyBiasFrac = 0f }
         }
+        turnX = 0f; turnY = 0f
         mouthActed = false
         mouthOpen = 0f; mouthWidth = 0f; mouthRound = 0f
         return this
@@ -70,6 +74,6 @@ class ResolvedFace {
         gazeX = o.gazeX; gazeY = o.gazeY
         browsVisible = o.browsVisible; browHeight = o.browHeight; browInnerLift = o.browInnerLift
         mouthWidthMul = o.mouthWidthMul; mouthCyBiasFrac = o.mouthCyBiasFrac
-        mouthActed = o.mouthActed; mouthOpen = o.mouthOpen; mouthWidth = o.mouthWidth; mouthRound = o.mouthRound
+        mouthActed = o.mouthActed; mouthOpen = o.mouthOpen; mouthWidth = o.mouthWidth; mouthRound = o.mouthRound; turnX = o.turnX; turnY = o.turnY
     }
 }

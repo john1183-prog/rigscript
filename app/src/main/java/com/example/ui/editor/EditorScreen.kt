@@ -626,7 +626,7 @@ fun EditorScreen(
                     onShare      = { shareExport(it) },
                     modifier     = Modifier.fillMaxSize()
                 )
-                LIVE_TAB -> LiveConsole(vm, Modifier.fillMaxSize())
+                LIVE_TAB -> LiveConsole(vm, Modifier.fillMaxSize(), playhead = { scrubberPos })
                 SOUNDS_TAB -> SoundsPanel(vm, project?.audio ?: com.example.engine.audio.SynthBank(), { scrubberPos }, Modifier.fillMaxSize())
                 MEDIA_TAB -> MediaPanel(vm, project?.media ?: emptyList(), project?.script?.overlayLayers ?: emptyList(),
                     { scrubberPos }, Modifier.fillMaxSize(),

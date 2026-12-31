@@ -949,6 +949,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * A walk, turn or facing placed by hand at [atSec]: added to the event already there (within a twentieth of a second), else
+     * as an event of its own that keeps the current pose.
+     */
+    fun insertMovement(atSec: Float, walk: WalkOrder? = null, turn: Float? = null, facing: String? = null) {
+        if (!hasProject) return
+        flushEditor()
+        updateActive(label = if (walk != null) "walk" else "turn") { p ->
+            val events = p.script.events
+            val at = events.indexOfFirst { kotlin.math.abs(it.timeSec - atSec) < 0.05f }
+            val next = if (at >= 0) events.mapIndexed { i, e -> if (i == at) e.copy(walk = walk, turn = turn, facing = facing) else e }
+            else (events + ScriptEvent(timeSec = atSec, walk = walk, turn = turn, facing = facing)).sortedBy { it.timeSec }
+            p.copy(script = p.script.copy(events = next))
+        }
+    }
+
+    /**
      * Inserts a ready-made [OverlayLayer] (from one of the Script tab's
      * "Overlay" preset buttons) into the active project's script. Same
      * parse-modify-reserialize pattern as [insertScriptEvent] — the JSON

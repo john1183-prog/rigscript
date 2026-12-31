@@ -44,7 +44,7 @@ private const val MAX_SHOWN_CHARS = 20_000
  * can be tapped to go back or forward to that step. The Live tab and the script editor's Patch dialog are both this one composable.
  */
 @Composable
-fun LiveConsole(vm: MainViewModel, modifier: Modifier = Modifier, onApplied: () -> Unit = {}) {
+fun LiveConsole(vm: MainViewModel, modifier: Modifier = Modifier, playhead: (() -> Float)? = null, onApplied: () -> Unit = {}) {
     val context = LocalContext.current
     var text by remember { mutableStateOf(vm.consoleDraft) }
     var allowWarnings by remember { mutableStateOf(vm.consoleAllowWarnings) }
@@ -90,6 +90,8 @@ fun LiveConsole(vm: MainViewModel, modifier: Modifier = Modifier, onApplied: () 
         report.forEach { line -> Text(line, fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
         if (onlyWarnings && !allowWarnings) Text("Turn on Allow new warnings to apply it anyway.", fontSize = 11.sp)
         status?.let { Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary) }
+
+        playhead?.let { StageMove(vm, it) }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("History", fontSize = 13.sp, modifier = Modifier.weight(1f))

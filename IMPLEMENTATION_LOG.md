@@ -16,18 +16,17 @@ Older sessions (22 to 43), the V3 work-package records and the long known-issue 
 - WALKING matters most: feet planted with no sliding, a few natural styles, and custom styles he or the AI can make and save.
 - HAND-DRAWN, signed off: off by default, switchable per project and per figure; head ring or filled (default filled); light strength, editable; poses held 12 a second as its own setting; head over arms, can be turned off.
 - Suggest more whenever you see something the app cannot make.
-- He tests on the device only when the whole roadmap is done. One list in `TEST_CHECKLIST.md` (next step is 96). Keep the Self-test current (document group: 122 checks). Read the "Device smoke" check after every push that triggers it.
+- He tests on the device only when the whole roadmap is done. One list in `TEST_CHECKLIST.md` (next step is 99). Keep the Self-test current (document group: 122 checks). Read the "Device smoke" check after every push that triggers it.
 - Work autonomously; ask only when absolutely necessary, batched, each with a recommended default.
 
-### 2. STATE (29 Dec 2026)
-- Done: T0 walk prototype (APPROVED, with feet, and features 8 to 10 added), P1 export speed, P2 drawing eraser and points, P3 video backwards. Last code: 8c72f02 (919 tests; Device smoke canvas 23/23, GLES 6/6). P2 and the Backwards switch are compiled, NOT SEEN ON A SCREEN. P4 was only read, nothing written.
+### 2. STATE (31 Dec 2026)
+- Done: T0, P1, P2, P3, then (31 Dec) figure composure, motion feels, walking and turning (F1/W), feet switches, walk control on the Live tab. Last code: 57725ea (CI 940 tests, 0 failed; staging ok; Device smoke on 0cff23b canvas 23/23, GLES 6/6, but its projects do not walk). NOT SEEN ON A SCREEN: walking, the new poses, the Live tab control, P2, P3. P4 only read.
 - Phone facts (TECNO KL5, Android 14): Canvas 1080p 9:16, a 3:42 project, 15 min (4x real time), phone warm. GLES 720p took a few minutes, matched Canvas within 0.9/255; GLES 1080p was refused (probe fixed since, untested). John prefers Acting Normal.
 
 ### 3. NEXT (in order) AND WHERE THINGS ARE
-1. **F1 and W, walking**: `docs/WALK_DESIGN.md`.
-   - Poses and rig `engine/StickFigureRig.kt` (`walk_a`, `walk_b` near line 79, `WALK_POSE_PAIR`); hip bob hack `engine/PlaybackEngine.kt` near 807; `figureX/Y/Scale` carry-forward `engine/TimelineCompiler.kt` near 272; event fields `data/AnimScript.kt` near 146.
-   - Drawing: `engine/RigRenderer.kt` near 255 to 420 (head, face, feet at 382 with `LimbEnds.toe`), `engine/GlesFigureFrame.kt` near 538, `engine/FaceGeometry.kt`. Feet setting `appearance/showFeet`.
-   - Rules `engine/ScriptRules.kt` near 217, `engine/ScriptValidator.kt` near 290. Prompt `app/src/main/assets/prompt/system_prompt.txt`.
+1. **Walking follow-ups** (small, any order): second characters (overlay figures) still use the old poses and cannot walk; walking has no depth or curved paths (the prototype has a circle path); walking `figureScale` changes mid-walk re-plan the steps; nod and shake do not turn the face while walking.
+   - Code: `engine/walk/` (`Walker` = port of `walk_proto.py`, `WalkPlan`, `FigureDraw` = the one draw list for both renderers), `engine/NaturalPoses.kt`, `engine/MotionFeel.kt`, `ui/editor/StageMove.kt`.
+   - LOOK before you change the figure: `OUT=/tmp/x sh tools/figure_audit/run.sh [acting] [NATURAL|CLASSIC] [NATURAL|CARTOON|SNAPPY]` renders every pose, transition, verb, face and walk from the real engine. Pose numbers come from `tools/figure_audit/pose_proto.py`.
 2. **P4, export formats** (GIF, APNG or animated WebP by measurement, PNG sequence, still, sound only).
    - `engine/ExportRouter.kt` `export()`; output files `engine/VideoExporter.kt` `OutputTarget` near 700 (Movies/RigScript, `video/mp4`); `engine/ReviewSheetExporter.kt` `painter()` draws any moment as export does (the frame source); `ui/editor/EditorScreen.kt` near 285 (open and share hard-code `video/mp4`).
    - Setting: `engine/doc/SettingsRegistry.kt` `export/outputFormat` (offers WEBM, not implemented), hidden by `doc/ControlModel.kt` `NOT_YET`. Android's muxer stores no transparency, so do not offer transparent WebM.
@@ -49,6 +48,7 @@ Older sessions (22 to 43), the V3 work-package records and the long known-issue 
 ### 6. FIELD NOTES
 - `bash_tool` is dash (no `time`, no arrays). Each call is a new shell; no background process survives. No Android SDK: CI is the compiler (3 to 4 minutes). CI logs cannot be downloaded: read the check runs "CI report" (`ci_poll.py <sha> 30 --text`) and "Device smoke" (its own check run, title and text). Re-run a flaky job with POST `/actions/runs/<id>/rerun-failed-jobs`.
 - The repo tracks `app/debug.keystore`: never touch it. Stage explicit paths. Patch scripts assert `count == 1`.
+- A full local run needs two calls: `COMPILE_ONLY=1 sh tools/localjvm/run.sh`, then `RUN_ONLY=1 ...` (900 tests).
 - Local tests `tools/localjvm/run.sh [Class ...]` compile about 2 to 3 minutes on one CPU: run only the classes you need; `OUT=/tmp/x` keeps two builds for A/B. New pure sources go in `main_files.txt`, tests in `test_files.txt` and the default list in `run.sh`. The JUnit stub lacks `assertSame` and message overloads; `AppJson` tests are CI-only. Regenerate goldens only for an intended change, after a FULL run.
 - Not on the JVM (compiled by CI, never run except on the emulator): renderers, exporters, `VideoFrames`, `ExportAudio`, Room, Compose. A function that must be tested goes in its own pure file.
 - Logic lives in the shared engine, renderers only draw; preview and export must match. Draw from `engine.renderAngles`; anything that replaces `timeline` goes through `loadTimeline`.
@@ -63,3 +63,9 @@ Repo: https://github.com/john1183-prog/rigscript.git, branch main.
 Read IMPLEMENTATION_LOG.md "RESUME HERE" and carry on. Work autonomously, push to
 main fast-forward only (never force), commit as john1183-prog.
 ```
+
+## 31 Dec 2026: composure, motion feels, walking
+
+- Asked for: toes switchable while walking, every action visually natural, an animated feel on demand. Audit of the real engine found: every move landed in its first tenth (spring on every move), raised arms crossed the face, several poses did not read, nod and shake tilted sideways. All fixed; see V3_DECISIONS.
+- Old look is one switch away: Figure style CLASSIC plus Motion feel SNAPPY (the pre-change goldens pass unchanged in SNAPPY).
+- Honest limits: looked at with our own drawing of the engine's primitives, not on a screen; think and point_self read weakly (hand is the same colour as the body); a figure standing in profile is nearly one line; 16:9 walking tested for arrival, not looked at.

@@ -228,3 +228,14 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - John approved the walk prototype as shown, feet on walking or turned figures (old projects unchanged), and features 8 to 10 (stairs and slopes; sitting, falling, getting up; two figures holding or passing). Walking is now first, before P4.
 - The log was compacted to what the next session needs; its history is at `git show 522a43b:IMPLEMENTATION_LOG.md`. The next-session message is now four lines, the standing direction lives in the log.
 
+## Motion feel (31 Dec 2026)
+- NATURAL (default) spreads a move over its authored duration with a 3.5% settle. CARTOON adds wind-up, 14% overshoot, a bounce, squash and stretch. SNAPPY is the old spring over normalized progress.
+- Why the default changed: the old shape did 95% of a move in its first tenth. An event's `motion` carries forward.
+
+## Figure style (31 Dec 2026)
+- NATURAL: redrawn poses, hips placed from the legs so feet stay on the ground, head over the upper arms, nod and shake turn the face. CLASSIC: exactly the earlier drawing. Applies to all projects, old ones too (John's "every action must look natural").
+
+## Walking (31 Dec 2026)
+- `walk`, `turn`, `facing` on events; custom styles in top-level `walkStyles`. Footsteps are planned per canvas shape; drawing is one primitive list for Canvas and GLES.
+- Feet: `appearance/walkFeet` (default on, for the whole video so they never pop), a walk's own `feet` overrides it.
+- A gesture keeps the arms while walking and stays turned toward the viewer. Hip pop at walk start and end fixed in the prototype and the port.

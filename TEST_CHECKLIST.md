@@ -295,3 +295,10 @@ Each step ends with its check. `python3 rigcheck.py steps` prints the same map; 
 94. **Drawing edits (P2).** **Media** tab, **Draw**: draw three lines and a filled blob, **Add**. Press **Draw** again, then **Erase**: rub across the lines with Small and Large, and once inside the blob. **Expect:** lines split where rubbed, the blob goes whole, and **Undo** takes back one rub at a time. **Move points:** drag a line's end, then drag the middle of a line with **Soft bend** and with **One point**. **Expect:** the point follows the finger; Soft bend curves the line near it. Open the drawing under **On the timeline**, set Scale 1.5 and Turn 30, erase one line: the others stay where they are. Export with Canvas: the video shows the edited drawing. **Check:** no command: your eyes.
 
 95. **Video backwards (P3).** Put a video from the library on the timeline (with sound if it has one), 3 to 5 s, and turn on **Backwards** in its rows. **Expect:** it plays backwards, picture and sound together, smoothly enough to watch; export it: the exported video runs backwards too. If the layer is longer than the file, the last frame holds first. **Check:** no command: your eyes and ears.
+
+96. **Natural figure and motion.** Play an older project. **Expect:** moves take their time, no arm crosses the face, feet stay on the floor. In **Settings** try Motion feel CARTOON and SNAPPY, and Figure style CLASSIC. **Send:** anything that looks wrong, as a screenshot.
+
+97. **Walking by hand.** **Live** tab, move the playhead, **tap the floor** on the right; try the style chips, **Feet**, **Spin**, **Face left**. Play, then **Undo**. **Expect:** planted steps with no sliding, the figure arrives where you tapped.
+
+98. **Walking export.** Export a project with a walk at 1080p 9:16 and at 16:9 with Canvas, and at 720p with GLES. **Expect:** the three match the preview. **Send:** the videos.
+

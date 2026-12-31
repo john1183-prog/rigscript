@@ -96,3 +96,5 @@ SoundDriveTest.kt
 PatternGridTest.kt
 MotionFeelTest.kt
 NaturalPosesTest.kt
+WalkerTest.kt
+FigureDrawTest.kt

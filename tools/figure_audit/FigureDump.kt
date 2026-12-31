@@ -4,6 +4,7 @@ import com.example.data.AmplitudeSettings
 import com.example.data.AnimScript
 import com.example.data.AppearanceSettings
 import com.example.data.ScriptEvent
+import com.example.data.WalkOrder
 import com.example.engine.Expression
 import com.example.engine.FaceGeometry
 import com.example.engine.FigureDrawOrder
@@ -15,6 +16,8 @@ import com.example.engine.PlaybackEngine
 import com.example.engine.ResolvedFace
 import com.example.engine.StickFigureRig
 import com.example.engine.TimelineCompiler
+import com.example.engine.walk.FigureDraw
+import com.example.engine.walk.FigurePrim
 import com.example.engine.acting.ActingContext
 import com.example.engine.acting.ActingIntensity
 import java.util.Locale
@@ -39,6 +42,21 @@ private fun dumpFigure(engine: PlaybackEngine) {
     val angles = engine.renderAngles
     val dim = W
     val scale = dim * (engine.currentFigureScale ?: appearance.characterScale)
+    val overrides = engine.currentFigureOverrides
+    overrides.walk?.let { w ->
+        val frame = FigureDraw.build(
+            w.plan.moment(w.time, W / scale, appearance.rootAnchorX, appearance.walkFeet), angles, appearance, overrides,
+            W.toInt(), H.toInt(), dim, engine.currentHipBobOffset, engine.currentMouthShape, engine.currentAmplitude,
+            engine.currentExpression, engine.currentEyeOpenness, engine.renderFace, false, 0xFF1A1A2E.toInt()
+        )
+        fun hex(c: Int) = String.format("#%06X", c and 0xFFFFFF)
+        for (p in frame.prims) when (p) {
+            is FigurePrim.Line -> println("L ${f(p.x1)} ${f(p.y1)} ${f(p.x2)} ${f(p.y2)} ${f(p.width)} ${hex(p.color)}")
+            is FigurePrim.Circle -> println("C ${f(p.cx)} ${f(p.cy)} ${f(p.r)} ${hex(p.color)}")
+            is FigurePrim.Oval -> println("E ${f(p.cx)} ${f(p.cy)} ${f(p.halfWidth)} ${f(p.halfHeight)} ${f(p.rotationDeg)} ${hex(p.color)}")
+        }
+        return
+    }
     val rootX = W * (engine.currentFigureX ?: appearance.rootAnchorX)
     val rootY = H * (engine.currentFigureY ?: appearance.rootAnchorY) + engine.currentHipBobOffset * scale
     val abs = FloatArray(bones.size)
@@ -90,7 +108,12 @@ private fun engineFor(events: List<ScriptEvent>, intensity: ActingIntensity): Pl
 
 private fun tile(sheet: String, row: Int, col: Int, label: String, engine: PlaybackEngine, t: Float) {
     engine.seekTo(t)
-    println("T $sheet $row $col ${label.replace(' ', '_')} ${f(engine.currentFigureX ?: appearance.rootAnchorX)}")
+    var fx = engine.currentFigureX ?: appearance.rootAnchorX
+    engine.currentFigureOverrides.walk?.let { w ->
+        val m = w.plan.moment(w.time, W / (W * (engine.currentFigureScale ?: 1f)), appearance.rootAnchorX, appearance.walkFeet)
+        if (m.governsX) fx = 0.5f + m.place.toFloat()
+    }
+    println("T $sheet $row $col ${label.replace(' ', '_')} ${f(fx)}")
     dumpFigure(engine)
 }
 
@@ -134,6 +157,24 @@ fun main(args: Array<String>) {
             tile("dense", row, col, "$pair@${f(k)}", e, 1.0f + 0.8f * k)
         }
     }
+    // 3c. walking and turning, one row each
+    fun walkRow(row: Int, name: String, first: ScriptEvent, rest: List<ScriptEvent>, from: Float, step: Float) {
+        val e = engineFor(listOf(first) + rest, intensity)
+        for (col in 0 until 14) tile("walk", row, col, "$name@${f(from + step * col)}", e, from + step * col)
+    }
+    fun start(pose: String = "stand_straight") = ScriptEvent(timeSec = 0f, pose = pose, duration = 0.1f, figureX = 0.2f)
+    fun go(style: String, pose: String = "stand_straight", feet: Boolean? = null, motion: String? = null) =
+        ScriptEvent(timeSec = 1f, pose = pose, duration = 0.4f, motion = motion, walk = WalkOrder(to = 0.75f, style = style, feet = feet))
+    com.example.engine.walk.WalkStyle.NAMES.forEachIndexed { row, s ->
+        walkRow(row, s, start(), listOf(go(s)), 0.95f, if (s == "tired" || s == "sneak") 0.42f else if (s == "run") 0.16f else 0.24f)
+    }
+    walkRow(8, "wave+walk", start(), listOf(go("normal", "wave")), 0.95f, 0.24f)
+    walkRow(9, "explain+walk_nofeet", start(), listOf(go("stroll", "explain", feet = false)), 0.95f, 0.3f)
+    walkRow(10, "sit>walk", start("sit"), listOf(go("normal")), 0.95f, 0.22f)
+    walkRow(11, "turn360", ScriptEvent(timeSec = 0f, pose = "stand_straight", duration = 0.1f, expression = "happy"),
+        listOf(ScriptEvent(timeSec = 1f, turn = 360f)), 0.95f, 0.2f)
+    walkRow(12, "face_left+point", ScriptEvent(timeSec = 0f, pose = "stand_straight", duration = 0.1f),
+        listOf(ScriptEvent(timeSec = 1f, facing = "left"), ScriptEvent(timeSec = 2f, pose = "point_left")), 0.95f, 0.22f)
     // 4. expressions
     listOf("normal", "wide", "squint", "worried", "angry", "happy").forEachIndexed { k, x ->
         val e = engineFor(listOf(ev(0f, "stand_straight", 0.1f, expression = x)), intensity)

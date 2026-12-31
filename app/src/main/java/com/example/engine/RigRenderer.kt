@@ -1,5 +1,8 @@
 package com.example.engine
 
+import com.example.engine.walk.FigureDraw
+import com.example.engine.walk.FigurePrim
+
 import android.graphics.*
 import android.text.Layout
 import android.text.StaticLayout
@@ -32,6 +35,8 @@ class RigRenderer {
     private val bonePaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val headPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val jointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val walkLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val walkFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val handPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val mouthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val gridPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -288,6 +293,16 @@ class RigRenderer {
         // not a preview rewrite" decision was contingent on mitigating.
         computeFkMatrices(angles, rootX, rootY, scale, matrices, overrides.stretch)
 
+        // A script that walks or turns draws its figure from one list of primitives shared with the GLES path.
+        val walking = overrides.walk?.let { w ->
+            FigureDraw.build(
+                w.plan.moment(w.time, canvasW / scale, appearance.rootAnchorX, appearance.walkFeet),
+                angles, appearance, overrides, canvasW, canvasH, figureScaleDim, hipBobNormalized,
+                mouthShape, mouthOpenness, expression, eyeOpenness, face, showJoints,
+                (if (forExport) appearance.exportBgColor else appearance.previewBgColor).toInt()
+            )
+        }
+
         // ── Bone anchors + overlay resolution ───────────────────────────────
         // Moved ahead of the actual draw pass below (previously computed as
         // a side effect of it) so overlays with inFrontOfFigure = false can
@@ -304,7 +319,8 @@ class RigRenderer {
         val boneAnchors: MutableMap<String, Pair<Float, Float>>? =
             if (needsBoneAnchors) HashMap(n) else null
 
-        if (boneAnchors != null) {
+        if (boneAnchors != null && walking != null) boneAnchors.putAll(walking.anchors)
+        if (boneAnchors != null && walking == null) {
             for (i in 0 until n) {
                 val bone = bones[i]
                 val lengthMultiplier = if (bone.id == "head") appearance.neckLengthMultiplier else 1f
@@ -344,7 +360,8 @@ class RigRenderer {
             )
         } else null
 
-        for (i in FigureDrawOrder.of(appearance.figureStyle)) {
+        if (walking != null) drawFigure(canvas, walking.prims)
+        else for (i in FigureDrawOrder.of(appearance.figureStyle)) {
             val bone   = bones[i]
             // neckLengthMultiplier only affects the head bone's own length
             // (how far the head CENTER sits above the torso tip) — it has
@@ -1109,6 +1126,29 @@ class RigRenderer {
      * a meaningfully bigger geometry change than this — not something worth
      * risking without being able to see it rendered.
      */
+    private fun drawFigure(canvas: Canvas, prims: List<FigurePrim>) {
+        for (p in prims) when (p) {
+            is FigurePrim.Line -> {
+                walkLinePaint.color = p.color
+                walkLinePaint.strokeWidth = p.width
+                canvas.drawLine(p.x1, p.y1, p.x2, p.y2, walkLinePaint)
+            }
+            is FigurePrim.Circle -> {
+                walkFillPaint.color = p.color
+                canvas.drawCircle(p.cx, p.cy, p.r, walkFillPaint)
+            }
+            is FigurePrim.Oval -> {
+                walkFillPaint.color = p.color
+                if (p.rotationDeg != 0f) {
+                    canvas.save()
+                    canvas.rotate(p.rotationDeg, p.cx, p.cy)
+                }
+                canvas.drawOval(p.cx - p.halfWidth, p.cy - p.halfHeight, p.cx + p.halfWidth, p.cy + p.halfHeight, walkFillPaint)
+                if (p.rotationDeg != 0f) canvas.restore()
+            }
+        }
+    }
+
     private fun drawMouth(
         canvas: Canvas,
         hx: Float, hy: Float,   // head centre (tip)

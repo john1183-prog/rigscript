@@ -35,5 +35,7 @@ data class FigureOverrides(
     val eyeColor: Long? = null,
     val eyebrowColor: Long? = null,
     /** Cartoon squash and stretch of the torso and head (1 = the figure's own shape). */
-    val stretch: Float = 1f
+    val stretch: Float = 1f,
+    /** Set when the script walks or turns: the figure is then drawn by [com.example.engine.walk.FigureDraw]. */
+    val walk: com.example.engine.walk.WalkFrame? = null
 )

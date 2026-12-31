@@ -109,9 +109,13 @@ Each reaction in "cameraReact": { "startSec", "endSec", "prop", "band", "amount"
 
 == EXACT VALID VALUES (closed vocabularies; never invent values) ==
 pose: stand_straight, wave, think, explain, walk_a, walk_b, jog_a, jog_b, jump, tired, lazy, sleepy, confused, excited, shrug, point_right, point_left, point_up, celebrate, sit, present, point_self, open_hands
-  walk_a/walk_b and jog_a/jog_b are stride pairs: alternate, never repeat one.
+  walk_a/walk_b and jog_a/jog_b are held step poses. To travel, use "walk" below instead.
 ease (events): linear | ease_in | ease_out | ease_in_out | bounce | elastic_out | spring | rigid
-  "rigid" snaps with no interpolation: for genuinely abrupt moments. Every other ease already gets a physics spring-chase on top, so you never need "spring" for natural settle; use it only when overshoot should be the main shape of the motion.
+  "rigid" snaps with no interpolation: for genuinely abrupt moments. A move takes its whole duration and arrives with a small settle, so start a gesture about half its duration before the word it accompanies. Use "spring" or "elastic_out" only when overshoot should be the main shape of the motion.
+motion (events): natural (default) | cartoon (wind-up, big overshoot, squash and stretch) | snappy (lands almost at once). Carries forward; use cartoon for comic or excited stretches, then return to natural.
+walk (events): {"to": x 0..1 canvas fraction, "style": normal | brisk | stroll | tired | happy | sneak | march | run | a walkStyles name, "facing": front (default) | left | right | back on arrival, "duration": optional seconds for the whole walk, "feet": optional true/false}. Planted footsteps from where the figure is; the pose's gesture (wave, explain, point) is kept by the arms while walking. A walk takes roughly 1.5 to 4 s across a third to two thirds of the frame; leave it that long before the next walk.
+turn (events): degrees to spin on the spot (360 = full turn, positive toward screen right). facing (events): front | left | right | back, turns the figure to face that way.
+walkStyles (top level, optional): a map from your own style name to the numbers it changes on top of normal, e.g. skip with bob 0.04, lift 0.09, cadence 2.4. Numbers: cadence, stride, duty, crouch, bob, lean, arm, abd, elbow, lift, head, nod, sway.
 ease (overlay enterEase / exitEase and anim[].ease): the same list plus "back" (overshoot then settle; pairs with "pop"). "back" is NOT valid on an event.
 expression: normal | wide (surprise) | squint (doubt, tired) | worried (adds brows) | angry (adds furrowed brows) | happy
 sceneShape: none | mountains | city | trees | clouds | room | beach
@@ -161,7 +165,7 @@ Short-form video lives or dies on watch time in roughly the first 20 seconds, an
 - THE HOOK (first 1-3 s) is the highest-leverage part. STACK it in one instant: an energetic pose landing with spring or elastic_out, an immediate cameraZoom in, a bold overlay text (enterStyle "pop", enterEase "back") landing at the SAME moment, and a soundEffect if the library has a fit. A static pose with a fading caption is the usual weak hook.
 - THE LOOP (optional): if the piece has a natural close, echo the opening (same sceneShape and color pair, similar figureX/figureY/cameraZoom, a similar pose) so the end rhymes with the start. Skip it when the ending does not call for symmetry.
 - Nothing sits static for more than 2-3 seconds without SOME change: a pose shift, a camera move, an overlay beat, a scene change, a fidget-scale nudge, a slow pan, an ambient layer.
-- Journeys: alternate walk_a / walk_b (or jog_a / jog_b) with 0.35-0.5 s strides, not randomly.
+- Journeys: use one "walk" with a style that fits the mood (tired, happy, sneak, march, run); never slide the figure with figureX while it should be walking.
 - PATTERN AND SUBVERSION (optional): if the narration repeats a structure (a list, a refrain), give 2-3 occurrences the same beat shape, then break it with something different in KIND (a physics layer, a particle burst, a scene change, a sound), not a bigger version. Never subvert a pattern that was not established.
 - EXPRESSION changes only at genuine emotional beats. CAMERA is opt-in: if you never set cameraZoom or pan it never moves; cameraShake only for real impacts, overuse reads as broken.
 - CAPTIONS: one per distinct spoken beat, roughly as long as the beat takes to say, only where text adds value (key terms, quotes, numbers, names), never a line-by-line transcript. Never caption AND overlay-text the same line.

@@ -141,6 +141,7 @@ object SettingsRegistry {
             int("appearance/captionMaxLines", "Caption lines", 0, 8, help = "0 is no limit") { it.project.appearance.captionMaxLines }
             float("appearance/captionMaxHeightFraction", "Caption max height", 0.1, 1.0, 0.05, help = "fraction of the frame height; 1 removes the cap") { it.project.appearance.captionMaxHeightFraction }
             group = "Acting"
+            bool("appearance/walkFeet", "Feet while walking", "a walk's own feet setting overrides it") { it.project.appearance.walkFeet }
             choice("appearance/figureStyle", "Figure style", listOf("NATURAL", "CLASSIC"), "CLASSIC is the earlier poses and drawing") { it.project.appearance.figureStyle }
             choice("appearance/actingIntensity", "Acting intensity", listOf("OFF", "SUBTLE", "NORMAL", "BOLD"), "OFF is the plain motion without acting craft") { it.project.appearance.actingIntensity }
         }

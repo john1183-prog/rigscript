@@ -1,5 +1,8 @@
 package com.example.engine
 
+import com.example.engine.walk.FigureDraw
+import com.example.engine.walk.FigurePrim
+
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import com.example.data.AppearanceSettings
@@ -434,7 +437,10 @@ data class GlesFigureFrame(
             // WP2.3: the acted face (PlaybackEngine.renderFace); null = the legacy face from expression/eyeOpenness.
             face: ResolvedFace? = null,
             // L4.4: the pictures of `media` layers; null draws none.
-            media: MediaBitmaps? = null
+            media: MediaBitmaps? = null,
+            // The engine's angles and hip offset, for a script that walks or turns (overrides.walk).
+            angles: FloatArray? = null,
+            hipDrop: Float = 0f
         ): GlesFigureFrame {
             val rig    = StickFigureRig
             val bones  = rig.BONES
@@ -477,6 +483,21 @@ data class GlesFigureFrame(
             val boneAnchors: MutableMap<String, Pair<Float, Float>>? =
                 if (needsBoneAnchors) HashMap(n) else null
 
+            val walking = overrides.walk?.let { w ->
+                FigureDraw.build(
+                    w.plan.moment(w.time, canvasW / scale, appearance.rootAnchorX, appearance.walkFeet),
+                    angles!!, appearance, overrides, canvasW, canvasH, figureScaleDim, hipDrop,
+                    mouthShape, mouthOpenness, expression, eyeOpenness, face, showJoints, appearance.exportBgColor.toInt()
+                )
+            }
+            if (walking != null) {
+                boneAnchors?.putAll(walking.anchors)
+                for (p in walking.prims) commands += when (p) {
+                    is FigurePrim.Line -> DrawCommand.BoneLine(p.x1, p.y1, p.x2, p.y2, p.width / 2f, p.color)
+                    is FigurePrim.Circle -> DrawCommand.Head(p.cx, p.cy, p.r, p.color)
+                    is FigurePrim.Oval -> DrawCommand.Oval(p.cx, p.cy, p.halfWidth, p.halfHeight, p.color, p.rotationDeg)
+                }
+            } else
             for (i in FigureDrawOrder.of(appearance.figureStyle)) {
                 val bone = bones[i]
                 val lengthMultiplier = if (bone.id == "head") appearance.neckLengthMultiplier else if (bone.id == "torso") overrides.stretch else 1f

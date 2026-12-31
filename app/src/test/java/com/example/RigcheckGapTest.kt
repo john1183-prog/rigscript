@@ -27,6 +27,6 @@ class RigcheckGapTest {
         val out = proc.inputStream.bufferedReader().readText()
         assertEquals(out, 0, proc.waitFor())
         assertTrue(out, out.contains("PASS: the AI can set every settings field"))
-        assertTrue(out, out.contains("95 of 95"))
+        assertTrue(out, out.contains("96 of 96"))
     }
 }

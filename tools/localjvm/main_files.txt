@@ -117,3 +117,7 @@ engine/media/SoundDrive.kt
 engine/audio/PatternGrid.kt
 engine/MotionFeel.kt
 engine/NaturalPoses.kt
+engine/walk/WalkStyle.kt
+engine/walk/Walker.kt
+engine/walk/WalkPlan.kt
+engine/walk/FigureDraw.kt

@@ -285,7 +285,8 @@ object GlesExporter {
                                 referenceOverlay       = overlay,
                                 referenceOverlayBitmap = overlayBitmap,
                                 face                   = engine.renderFace,
-                                media                  = media
+                                media                  = media,
+                                angles = engine.renderAngles, hipDrop = engine.currentHipBobOffset
                             )
                             glRenderer.drawFigureFrame(frame, presentationTimeNs, targetIndex)
                             drain(t, audio, untilEos = false, job = job)

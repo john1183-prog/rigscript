@@ -136,7 +136,7 @@ fun EditorScreen(
     var actingBypass by remember { mutableStateOf(false) }
 
     val poses by vm.poses.collectAsStateWithLifecycle()
-    LaunchedEffect(script?.events, poses, project?.appearance?.figureStyle) {
+    LaunchedEffect(script?.events, script?.walkStyles, poses, project?.appearance?.figureStyle) {
         script?.let { keyframes = vm.compileTimeline(it, project?.appearance?.figureStyle) }
     }
     val captionCues = remember(script?.events) { script?.let { com.example.engine.TimelineCompiler.extractCaptions(it) } ?: emptyList() }

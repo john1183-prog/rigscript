@@ -43,7 +43,7 @@ class PromptSchemaTest {
     private val prompt: String by lazy { File(repoRoot(), "app/src/main/assets/prompt/system_prompt.txt").readText(Charsets.UTF_8) }
 
     private val classes: List<Class<*>> = listOf(
-        ScriptEvent::class.java, OverlayLayer::class.java, AnimScript::class.java, OverlayBehavior::class.java,
+        ScriptEvent::class.java, com.example.data.WalkOrder::class.java, OverlayLayer::class.java, AnimScript::class.java, OverlayBehavior::class.java,
         AudioReactEntry::class.java, CameraReactWindow::class.java, OverlayAnimKeyframe::class.java,
         SynthBank::class.java, SynthRecipe::class.java, SynthVoice::class.java, SynthFilter::class.java, SynthLfo::class.java,
         SynthDelay::class.java, SynthMusic::class.java, SynthTrack::class.java, SynthCue::class.java

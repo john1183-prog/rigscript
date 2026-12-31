@@ -396,7 +396,7 @@ class Walker:
             a = ankles[side][0]
             reach2 = (LEG * 0.999) ** 2 - (a[0] - pelvis[0]) ** 2 - (a[2] - pelvis[2]) ** 2
             h = soft_cap(h, a[1] + math.sqrt(max(reach2, 0.01)))
-        pelvis[1] = free + (h - free) * clamp(k * 5 + (0.0 if w else 1.0))   # standing keeps today's exact pose
+        pelvis[1] = free + (h - free) * (clamp(k * 5) if w else 0.0)   # standing keeps today's exact pose, with no pop at a walk's ends
         pelvis = tuple(pelvis)
 
         legs = {}

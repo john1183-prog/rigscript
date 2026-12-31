@@ -1,5 +1,6 @@
 package com.example.engine
 
+import com.example.engine.walk.WalkFrame
 import com.example.data.AmplitudeSettings
 import com.example.engine.acting.ActVerbTimeline
 import com.example.engine.acting.ActingContext
@@ -154,7 +155,7 @@ class PlaybackEngine {
      */
     val currentFigureOverrides: FigureOverrides get() = FigureOverrides(
         x = currentFigureX, y = currentFigureY, scale = currentFigureScale, headScale = currentHeadScale,
-        opacity = currentFigureOpacity, stretch = currentStretch,
+        opacity = currentFigureOpacity, stretch = currentStretch, walk = timeline.firstOrNull()?.walkPlan?.let { WalkFrame(it, currentTimeSec) },
         boneColor = currentBoneColor, headColor = currentHeadColor, jointColor = currentJointColor,
         bgColor = currentBgColor, backgroundGradientColor = currentBackgroundGradientColor,
         backgroundStyle = currentBackgroundStyle, groundLineColor = currentGroundLineColor,

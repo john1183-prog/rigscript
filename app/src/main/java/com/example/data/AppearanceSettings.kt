@@ -146,5 +146,8 @@ data class AppearanceSettings(
     val actingIntensity: String = "NORMAL",
 
     /** NATURAL (redrawn poses, grounded feet, head over the upper arms) or CLASSIC (as before). See engine.FigureStyle. */
-    val figureStyle: String = "NATURAL"
+    val figureStyle: String = "NATURAL",
+
+    /** Feet on a figure that walks or turns (a walk's own "feet" overrides it). Standing figures without walks follow [showFeet]. */
+    val walkFeet: Boolean = true
 )

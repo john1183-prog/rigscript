@@ -1,6 +1,8 @@
 package com.example.engine
 
 import com.example.data.AnimScript
+import com.example.engine.walk.WalkCommand
+import com.example.engine.walk.WalkPlan
 import com.example.data.PoseDef
 
 /**
@@ -136,7 +138,9 @@ data class BakedKeyframe(
     val feel: MotionFeel? = null,
     /** Grounded (natural) figures only: how far the feet leave the ground in the old and new pose; NaN = not grounded. */
     val fromLift: Float = Float.NaN,
-    val toLift: Float = Float.NaN
+    val toLift: Float = Float.NaN,
+    /** The script's walks and turns (the same object on every keyframe); null when it has none. */
+    val walkPlan: WalkPlan? = null
 )
 
 /**
@@ -212,6 +216,7 @@ object TimelineCompiler {
         // V2 — carried state across events. Expression and camera both use
         // carry-forward semantics identical to pose: a null field on the event
         // means "keep whatever was active", not "reset to default/NORMAL".
+        val walkCommands = ArrayList<WalkCommand>()
         var currentExpression = Expression.NORMAL
         var currentFeel: MotionFeel? = null
         var prevZoom = 1f
@@ -271,6 +276,15 @@ object TimelineCompiler {
             if (event.expression != null) {
                 currentExpression = Expression.fromString(event.expression)
             }
+            event.walk?.let { w ->
+                if (w.to != null) walkCommands.add(WalkCommand(event.timeSec, WalkCommand.WALK, x = w.to, style = w.style,
+                    yaw = WalkCommand.facingYaw(w.facing) ?: 0f, duration = w.duration, feet = w.feet))
+            }
+            if (event.walk?.to == null && event.figureX != null) walkCommands.add(WalkCommand(event.timeSec, WalkCommand.MOVE, x = event.figureX))
+            event.turn?.takeIf { it.isFinite() && it != 0f }?.let {
+                walkCommands.add(WalkCommand(event.timeSec, WalkCommand.TURN, degrees = it.coerceIn(-1440f, 1440f)))
+            }
+            WalkCommand.facingYaw(event.facing)?.let { walkCommands.add(WalkCommand(event.timeSec, WalkCommand.FACE, yaw = it)) }
             if (event.motion != null) currentFeel = MotionFeel.values().firstOrNull { it.name.equals(event.motion.trim(), ignoreCase = true) } ?: currentFeel
             val toZoom = event.cameraZoom ?: prevZoom
             val toPanX = event.cameraPanX ?: prevPanX
@@ -393,6 +407,10 @@ object TimelineCompiler {
             prevEyebrowColor = toEyebrowColor
         }
 
+        if (walkCommands.any { it.kind != WalkCommand.MOVE }) {
+            val plan = WalkPlan(walkCommands, script.walkStyles)
+            return result.map { it.copy(walkPlan = plan) }
+        }
         return result
     }
 

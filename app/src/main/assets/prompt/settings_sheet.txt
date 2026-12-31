@@ -61,6 +61,7 @@ Read-only values are shown in the document but a patch cannot change them: /proj
 /appearance/captionMaxHeightFraction  number 0.1..1  default 0.5  Caption max height: fraction of the frame height; 1 removes the cap
 
 ## Acting
+/appearance/walkFeet  yes/no  default true  Feet while walking: a walk's own feet setting overrides it
 /appearance/figureStyle  one of NATURAL|CLASSIC  default "NATURAL"  Figure style: CLASSIC is the earlier poses and drawing
 /appearance/actingIntensity  one of OFF|SUBTLE|NORMAL|BOLD  default "NORMAL"  Acting intensity: OFF is the plain motion without acting craft
 

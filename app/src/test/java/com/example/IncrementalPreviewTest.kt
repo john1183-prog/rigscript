@@ -53,6 +53,6 @@ class IncrementalPreviewTest {
     @Test
     fun aNewScriptFieldMustBeGivenToThePreview() {
         val fields = AnimScript::class.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.map { it.name }.sorted()
-        assertEquals(listOf("blinkEvents", "cameraReact", "events", "markerWarnings", "markers", "overlayLayers", "version"), fields)
+        assertEquals(listOf("blinkEvents", "cameraReact", "events", "markerWarnings", "markers", "overlayLayers", "version", "walkStyles"), fields)
     }
 }

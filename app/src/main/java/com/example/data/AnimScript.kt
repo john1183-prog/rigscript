@@ -119,6 +119,20 @@ import kotlinx.serialization.Transient
  *                    Setting [groundLineColor] without [showGroundLine] set
  *                    to true (here or earlier) has no visible effect.
  */
+/** A walk on an event. [to] is the target as a canvas fraction, like figureX. */
+@Serializable
+data class WalkOrder(
+    val to: Float? = null,
+    /** normal, brisk, stroll, tired, happy, sneak, march, run, or a name from the script's walkStyles. */
+    val style: String? = null,
+    /** Which way the figure faces when it arrives: front (default), left, right, back. */
+    val facing: String? = null,
+    /** Seconds the whole walk should take; absent keeps the style's own pace. */
+    val duration: Float? = null,
+    /** Feet on or off for this walk only; absent follows the project's setting. */
+    val feet: Boolean? = null
+)
+
 @Serializable
 data class ScriptEvent(
     val timeSec: Float,
@@ -171,7 +185,13 @@ data class ScriptEvent(
     /** One of the closed `emote` marks (exclaim, question, sweat, sparkle, heart, idea, anger, zzz, dots); unknown = ignored with a warning. */
     val emote: String? = null,
     /** Motion feel from this event on: natural, cartoon or snappy (see engine.MotionFeel); absent keeps the current one. */
-    val motion: String? = null
+    val motion: String? = null,
+    /** Walk from where the figure is to a new place with planted footsteps (see engine.walk). */
+    val walk: WalkOrder? = null,
+    /** Turn on the spot by this many degrees (positive turns toward screen right), stepping round. */
+    val turn: Float? = null,
+    /** Turn on the spot to face front, left, right or back. */
+    val facing: String? = null
 )
 
 /**
@@ -207,7 +227,9 @@ data class AnimScript(
     val markers: Map<String, Float> = emptyMap(),
     /** Camera reactivity (WP3.7): windows in which the camera zoom or shake follows the audio; null = none (legacy scripts untouched). See [CameraReactWindow]. */
     val cameraReact: List<CameraReactWindow>? = null,
-    @Transient val markerWarnings: List<String> = emptyList()
+    @Transient val markerWarnings: List<String> = emptyList(),
+    /** Custom walk styles by name: a few numbers over a built-in style (see engine.walk.WalkStyle). */
+    val walkStyles: Map<String, Map<String, Float>> = emptyMap()
 ) {
     companion object {
         /** Canonical blank script shown when a project is created. */

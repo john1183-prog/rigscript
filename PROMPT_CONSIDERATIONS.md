@@ -93,7 +93,7 @@ Each object in "overlayLayers". Required: "type", "startSec", "endSec" (endSec >
   behavior           optional added motion { "type", ... }, see BEHAVIORS
   audioReact         optional list of reactions to the audio, see AUDIO-REACTIVE OVERLAYS
   particles (type particles):  particleCount (20), particleShape circle | rect (a burst draws both as small circles; an emitter draws rect as small squares), particleSpeed (0.3), particleGravity (0 = straight drift, above 0 falls, below 0 rises), particleLifetimeSec (1.0), particleSizeMin (0.006), particleSizeMax (0.016). Default is ONE burst at startSec. emit (false): true makes a continuous emitter; emitRate (10): particles per second, 0.5 to 60.
-  figure layer (type figure):  pose (a BUILT-IN pose id) and expression, both static for the whole window.
+  figure layer (type figure):  pose (a BUILT-IN pose id), expression, events (its own timeline), talk ([[start, end]] seconds).
   counter (text, textMode counter):  from (0), to (0), format (int), duration (seconds the count takes), text may hold {n}.
   chart (type chart):  values (up to 24 numbers), labels, labelColor, format, duration (one bar's growth), stagger; color, gradientColor, x, y, width, height, fontSize, opacity as usual.
   transition (type transition):  style, duration; color is the cover color.
@@ -188,7 +188,8 @@ Short-form video lives or dies on watch time in roughly the first 20 seconds, an
 - screenSpace true for persistent titles, lower thirds and UI-style callouts that must not move with the camera; keep them clear of the caption area (y > 0.7 in 9:16) and of the central action.
 - PHYSICS ("projectile", "bounce") for something that visibly flies, falls or bounces, not slideup / slidedown (those are UI entrances). Use trail sparingly.
 - PARTICLES: a burst is one accent (particleCount 10-30) at a single beat. particleGravity 0 reads as sparks, above 0 as confetti falling, below 0 as embers rising.
-- FIGURE LAYERS: a second figure for ANOTHER person in the narration ("she told her friend"), not a speaking character (no lip sync; fixed face). Built-in pose only, its own color, a smaller scale, clear of the main figure. For a change of pose or expression use two adjacent figure layers. A crowd: three or four figure layers at scale 0.4-0.6, offset, inFrontOfFigure false for depth.
+- SECOND CHARACTERS: a figure layer with "events" or "talk" is a full actor, the same size as the main figure at scale 1. Its "events" take the same fields as script events (pose, expression, walk, act, caption, soundEffect, figureX...) with absolute timeSec. "talk": [[start, end], ...] marks when the narration is this character speaking: it lip-syncs and the main figure's mouth rests. Give it x, y (same y as the main figure to share the ground) and its own color, and keep both figures apart (x 0.25 and 0.72, both scale 0.8). Use it for dialogue, meetings, arrivals and crowds of a few.
+- A figure layer WITHOUT events or talk is a small still extra (built-in pose, fixed face): good for a background crowd, scale 0.4-0.6, inFrontOfFigure false.
 - QUOTE REVEAL: use textMode "word" on the whole quote (below) instead of splitting it into several layers.
 
 == ACTING VERBS AND EMOTES (what the character DOES; you direct, the app performs) ==
@@ -253,7 +254,7 @@ A request for a new video gets the script object described above. A request to c
 - Never omit startSec or endSec on an overlay layer, never set endSec <= startSec, never set both parentBone and parentLayer.
 - Never write a color as a hex literal or a quoted string; always a plain decimal integer.
 - Never reference a marker you did not define, and never write "@" in a field that is not a time.
-- Never use a custom pose id on a figure layer; built-in poses only.
+- Never use a custom pose id on a figure layer or in its events; built-in poses only.
 - Never evenly space timestamps against the narration, or put a caption or camera move on every event.
 - Never open with a static pose and a fading caption; stack the hook.
 - Never hold one backdrop for a whole video; change it at structural beats.

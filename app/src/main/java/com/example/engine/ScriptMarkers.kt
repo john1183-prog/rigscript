@@ -85,6 +85,18 @@ object MarkerPrePass {
         resolveList(tree.asArray(obj["events"]), "events", EVENT_FIELDS, tree, table, warnings, "event") { describeEvent(it, tree) }
         resolveBlinks(tree.asArray(obj["blinkEvents"]), tree, table, warnings)
         resolveList(tree.asArray(obj["overlayLayers"]), "overlayLayers", LAYER_FIELDS, tree, table, warnings, "layer") { describeLayer(it, tree) }
+        tree.asArray(obj["overlayLayers"])?.forEachIndexed { i, raw ->
+            val layer = tree.asObject(raw) ?: return@forEachIndexed
+            resolveList(tree.asArray(layer["events"]), "overlayLayers[$i].events", EVENT_FIELDS, tree, table, warnings, "event") { describeEvent(it, tree) }
+            tree.asArray(layer["talk"])?.forEach { pair ->
+                val times = tree.asArray(pair) ?: return@forEach
+                for (k in times.indices) {
+                    val text = tree.asString(times[k]) ?: continue
+                    val r = resolveOne(text, table)
+                    r.value?.let { times[k] = tree.number(it) } ?: run { warnings += "overlayLayers[$i].talk: ${r.problem}." }
+                }
+            }
+        }
         return warnings
     }
 

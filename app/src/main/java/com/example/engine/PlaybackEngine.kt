@@ -191,7 +191,14 @@ class PlaybackEngine {
      * with [OverlayResolver.applyParenting], once it has this specific
      * canvas's own bone positions.
      */
-    val currentOverlays: List<TimeResolvedOverlay> get() = OverlayResolver.resolveTimeBased(overlayLayers, currentTimeSec, audioBands)
+    val currentOverlays: List<TimeResolvedOverlay> get() {
+        val resolved = OverlayResolver.resolveTimeBased(overlayLayers, currentTimeSec, audioBands)
+        val c = cast() ?: return resolved
+        return resolved.map { r ->
+            val layer = if (r.type == "figure") overlayLayers.firstOrNull { it.id == r.id && Cast.isActor(it) && currentTimeSec >= it.startSec && currentTimeSec <= it.endSec } else null
+            if (layer == null) r else r.copy(actor = c.state(layer, currentTimeSec))
+        }
+    }
 
     /**
      * Where `audioReact` overlay layers read their loudness (WP3.7); null until the analysis is ready (the preview then shows no
@@ -210,8 +217,38 @@ class PlaybackEngine {
     }
 
     /** Loads the project's overlay layers — call whenever the active script changes. */
-    fun loadOverlayLayers(layers: List<com.example.data.OverlayLayer>) {
+    fun loadOverlayLayers(
+        layers: List<com.example.data.OverlayLayer>, walkStyles: Map<String, Map<String, Float>> = emptyMap()
+    ) {
         overlayLayers = layers
+        actorStyles = walkStyles
+        cast = null
+    }
+
+    // ── Supporting figures (engine.Cast) ─────────────────────────────────────
+    private var actorStyles: Map<String, Map<String, Float>> = emptyMap()
+    private var cast: Cast? = null
+    private var castKey: Any? = null
+
+    /** What the narration sounded like this frame, before anyone's `talk` window took it away from the main figure. */
+    internal var heardAmplitude = 0f
+        private set
+    internal var heardMouthShape = MouthShape.CLOSED
+        private set
+
+    /** Sets actors apart, so they do not blink in step with the main figure. */
+    internal var blinkSeedOffset = 0L
+
+    /** Null for a script without actors, which then costs one scan of the layers when it is loaded. */
+    private fun cast(): Cast? {
+        val layers = overlayLayers
+        val natural = timeline.firstOrNull()?.toLift?.isNaN() == false
+        val key = castKey as? Triple<*, *, *>
+        if (cast == null || key == null || key.first !== layers || key.second != natural || key.third !== amplitudeSettings) {
+            castKey = Triple(layers, natural, amplitudeSettings)
+            cast = if (layers.any { Cast.isActor(it) }) Cast(layers, actorStyles, natural, this) else null
+        }
+        return cast
     }
 
     // ── Sound effects (V2) — one-shot, edge-triggered, preview-only ─────────────
@@ -373,7 +410,7 @@ class PlaybackEngine {
         val merged = sortedSetOf<Float>()
         merged.addAll(scriptedTimes)
         if (settings.naturalBlinkEnabled && durationSec > 0f) {
-            val rng = kotlin.random.Random(BLINK_SEED)
+            val rng = kotlin.random.Random(BLINK_SEED + blinkSeedOffset)
             val lo = settings.blinkMinIntervalSec.coerceAtLeast(0.5f)
             val hi = settings.blinkMaxIntervalSec.coerceAtLeast(lo + 0.1f)
             var t = lo + rng.nextFloat() * (hi - lo)
@@ -489,10 +526,11 @@ class PlaybackEngine {
 
         // 3. Layer amplitude-driven motion on top
         clearAmplitudeRecord()
-        applyAmplitudeMotion(safeDt, rawAmp)
+        val heard = hear(rawAmp, rawMouthShape)
+        applyAmplitudeMotion(safeDt, heard)
 
         // 4. Propagate mouth shape from AudioPlayer → renderer
-        currentMouthShape = rawMouthShape
+        currentMouthShape = if (heard == 0f && rawAmp != 0f) MouthShape.CLOSED else rawMouthShape
 
         // 5. Acting layer (WP2.1): pure function of the state above; a no-op with acting OFF.
         applyActing(currentTimeSec)
@@ -533,12 +571,20 @@ class PlaybackEngine {
         resolveBaseAngles(timeSec)
         baseAngles.copyInto(currentAngles)
         clearAmplitudeRecord()
-        applyAmplitudeMotion(1f / 30f, rawAmp)
-        currentMouthShape = mouthShape
+        val heard = hear(rawAmp, mouthShape)
+        applyAmplitudeMotion(1f / 30f, heard)
+        currentMouthShape = if (heard == 0f && rawAmp != 0f) MouthShape.CLOSED else mouthShape
         applyActing(timeSec)
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
+
+    /** Records what was heard and returns what the main figure says of it: nothing while an actor has the voice. */
+    private fun hear(amplitude: Float, mouthShape: Int): Float {
+        heardAmplitude = amplitude
+        heardMouthShape = mouthShape
+        return if (cast()?.someoneElseSpeaks(currentTimeSec) == true) 0f else amplitude
+    }
 
     /**
      * WP2.6: what the legacy amplitude motion put into the CURRENT frame (idle breath amplitude and frequency, and the talk-sway plus
@@ -652,13 +698,19 @@ class PlaybackEngine {
      * The baked speech mouth for [ctx], or null when the legacy mouth must stay: amplitude motion switched off, no envelope,
      * or an envelope that is not at the analysis rate. The bake runs once per (envelope, classes, threshold).
      */
+    private var mouthTrackCast: Cast? = null
+
     private fun speechMouthTrack(ctx: ActingContext): MouthTrack? {
         val s = amplitudeSettings
         if (!s.enabled || ctx.envelope.isEmpty() || ctx.envelopeFps != ActingParams.MOUTH_ENV_FPS) return null
         var track = mouthTrack
         if (track == null || mouthTrackEnvelope !== ctx.envelope || mouthTrackShapes !== ctx.mouthShapes ||
-            mouthTrackThreshold != s.silenceThreshold) {
-            track = MouthTrack.bake(ctx.envelope, ctx.mouthShapes, s.silenceThreshold)
+            mouthTrackThreshold != s.silenceThreshold || mouthTrackCast !== cast()) {
+            mouthTrackCast = cast()
+            val c = cast()
+            val spoken = if (c == null || !c.anyoneTalks) ctx.envelope
+                         else c.masked(ctx.envelope, ctx.envelopeFps) { !c.someoneElseSpeaks(it) }
+            track = MouthTrack.bake(spoken, ctx.mouthShapes, s.silenceThreshold)
             mouthTrack = track
             mouthTrackEnvelope = ctx.envelope
             mouthTrackShapes = ctx.mouthShapes

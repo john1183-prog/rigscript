@@ -676,6 +676,10 @@ class RigRenderer {
     private fun drawGmsOverlay(canvas: Canvas, w: Int, h: Int, layer: ResolvedOverlay, appearance: AppearanceSettings) {
         if (layer.opacity <= 0.001f) return
         val minDim = min(w, h).toFloat()
+        if (layer.actor != null) { // absolute canvas pixels, the same list the GLES path draws
+            drawActor(canvas, w, h, layer, appearance)
+            return
+        }
         if (layer.type == "path") { // its own origin: the middle of the drawing, not the layer's x/y
             drawGmsPath(canvas, w, h, minDim, layer)
             return
@@ -694,6 +698,29 @@ class RigRenderer {
         }
 
         canvas.restore()
+    }
+
+    private fun drawActor(canvas: Canvas, w: Int, h: Int, layer: ResolvedOverlay, appearance: AppearanceSettings) {
+        val actor = layer.actor ?: return
+        val figure = actor.frame(layer.x, layer.y, layer.scale, layer.opacity, layer.color.toInt(), appearance, w, h)
+        for (p in figure.prims) when (p) {
+            is com.example.engine.walk.FigurePrim.Line -> {
+                figureBonePaint.color = p.color
+                figureBonePaint.strokeWidth = p.width
+                canvas.drawLine(p.x1, p.y1, p.x2, p.y2, figureBonePaint)
+            }
+            is com.example.engine.walk.FigurePrim.Circle -> {
+                figureHeadPaint.color = p.color
+                canvas.drawCircle(p.cx, p.cy, p.r, figureHeadPaint)
+            }
+            is com.example.engine.walk.FigurePrim.Oval -> {
+                figureEyePaint.color = p.color
+                canvas.save()
+                canvas.rotate(p.rotationDeg, p.cx, p.cy)
+                canvas.drawOval(p.cx - p.halfWidth, p.cy - p.halfHeight, p.cx + p.halfWidth, p.cy + p.halfHeight, figureEyePaint)
+                canvas.restore()
+            }
+        }
     }
 
     private fun combinedAlpha(baseColor: Int, opacity: Float): Int =

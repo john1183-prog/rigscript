@@ -302,3 +302,4 @@ Each step ends with its check. `python3 rigcheck.py steps` prints the same map; 
 
 98. **Walking export.** Export a project with a walk at 1080p 9:16 and at 16:9 with Canvas, and at 720p with GLES. **Expect:** the three match the preview. **Send:** the videos.
 
+99. Second character: add `{"id":"friend","type":"figure","startSec":0,"endSec":20,"x":0.15,"y":0.6,"color":4280444620,"events":[{"timeSec":1,"walk":{"to":0.3},"pose":"stand_straight"},{"timeSec":5,"pose":"wave"}],"talk":[[5,8]]}` to `overlayLayers`. Preview and export both: it walks in, waves, and only its mouth moves from 5 to 8 s.

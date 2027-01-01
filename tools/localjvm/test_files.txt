@@ -98,3 +98,4 @@ MotionFeelTest.kt
 NaturalPosesTest.kt
 WalkerTest.kt
 FigureDrawTest.kt
+CastTest.kt

@@ -431,7 +431,7 @@ fun EditorScreen(
                     },
                     update = { sv ->
                         sv.loadTimeline(keyframes)
-                        sv.setScriptParts(captionCues, soundCues, overlayCues, script?.cameraReact)
+                        sv.setScriptParts(captionCues, soundCues, overlayCues, script?.cameraReact, script?.walkStyles ?: emptyMap())
                         project?.appearance?.let { sv.setAppearance(it) }
                         sv.setActing(if (actingBypass) "OFF" else (project?.appearance?.actingIntensity ?: "NORMAL"), project?.id ?: "")
                         sv.setAmplitudeSettings(ampSettings)

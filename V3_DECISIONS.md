@@ -239,3 +239,9 @@ Not caps: ExportAspect LANDSCAPE; DiagnosticsDsp DEFAULT_MAX_SHIFT and GlesAccep
 - `walk`, `turn`, `facing` on events; custom styles in top-level `walkStyles`. Footsteps are planned per canvas shape; drawing is one primitive list for Canvas and GLES.
 - Feet: `appearance/walkFeet` (default on, for the whole video so they never pop), a walk's own `feet` overrides it.
 - A gesture keeps the arms while walking and stays turned toward the viewer. Hip pop at walk start and end fixed in the prototype and the port.
+
+## Second characters (1 Jan 2027)
+- A figure layer with `events` or `talk` is an actor: a second PlaybackEngine, so nothing about the figure is written twice. Without them the old still figure is unchanged.
+- Actor scale 1 = main figure size (the still extra keeps its 0.3 base). Layer x, y, scale, opacity, colour apply; layer rotation does not.
+- One narration, many voices: `talk` windows give the mouth to that actor and close the main figure's, in the plain and the acted mouth.
+- Actor captions and sounds join the script's. Actors are not targets of the script-wide checks yet.

@@ -132,7 +132,7 @@ object PerfRunner {
             it.loadBlinkSchedule(script.blinkEvents, loopSec)
             it.loadFidgetSchedule(FloatArray(0), AmplitudeAnalyzer.AMPLITUDE_ANALYSIS_FPS)
             it.loadCaptions(TimelineCompiler.extractCaptions(script))
-            it.loadOverlayLayers(TimelineCompiler.extractOverlayLayers(script))
+            it.loadOverlayLayers(TimelineCompiler.extractOverlayLayers(script), script.walkStyles)
             it.loadCameraReact(script.cameraReact)
             it.actingContext = com.example.engine.acting.ActingContext.create(
                 appearance.actingIntensity, project.id, FloatArray(0), AmplitudeAnalyzer.AMPLITUDE_ANALYSIS_FPS,

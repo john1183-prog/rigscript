@@ -1164,6 +1164,17 @@ data class GlesFigureFrame(
             appearance: AppearanceSettings
         ): OverlayShapeDraw? {
             if (layer.opacity <= 0.001f || layer.type != "figure") return null
+            layer.actor?.let { actor ->
+                val figure = actor.frame(layer.x, layer.y, layer.scale, layer.opacity, layer.color.toInt(), appearance, canvasW, canvasH)
+                val list = figure.prims.map { p ->
+                    when (p) {
+                        is FigurePrim.Line -> OverlayDrawCommand.Line(p.x1, p.y1, p.x2, p.y2, p.width / 2f, p.color)
+                        is FigurePrim.Circle -> OverlayDrawCommand.Circle(p.cx, p.cy, p.r, p.color)
+                        is FigurePrim.Oval -> OverlayDrawCommand.Oval(p.cx, p.cy, p.halfWidth, p.halfHeight, p.color, p.rotationDeg)
+                    }
+                }
+                return OverlayShapeDraw(commands = list, glow = false, glowColor = 0, glowRadiusPx = 0f)
+            }
             val angles = layer.figurePoseAngles ?: return null
             val bones = StickFigureRig.BONES
             val n = StickFigureRig.BONE_COUNT

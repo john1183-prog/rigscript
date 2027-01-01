@@ -437,6 +437,10 @@ data class OverlayLayer(
     // Figure layers (only used when type == "figure")
     val pose: String? = null,
     val expression: String? = null,
+    // A figure layer with `events` or `talk` is a full actor (see engine.Cast): its own poses, walks and turns over time, the same
+    // fields as script events with absolute times. `talk` = [start, end] second pairs when the narration is THIS figure speaking.
+    val events: List<ScriptEvent>? = null,
+    val talk: List<List<Float>>? = null,
     // Kinetic text (WP3.1, only used when type == "text"); the defaults are the legacy block text.
     val textMode: String = "block",
     val stagger: Float = 0.1f,

@@ -135,7 +135,8 @@ class AnimationSurfaceView @JvmOverloads constructor(
         captions: List<CaptionCue>,
         soundCues: List<SoundEffectCue>,
         overlays: List<com.example.data.OverlayLayer>,
-        cameraReact: List<com.example.data.CameraReactWindow>?
+        cameraReact: List<com.example.data.CameraReactWindow>?,
+        walkStyles: Map<String, Map<String, Float>> = emptyMap()
     ) {
         if (captions !== loadedCaptions) {
             loadedCaptions = captions
@@ -147,7 +148,7 @@ class AnimationSurfaceView @JvmOverloads constructor(
         }
         if (overlays !== loadedOverlays) {
             loadedOverlays = overlays
-            renderHandler.post { engine.loadOverlayLayers(overlays); engine.refreshActing() }
+            renderHandler.post { engine.loadOverlayLayers(overlays, walkStyles); engine.refreshActing() }
         }
         if (cameraReact !== loadedCameraReact) {
             loadedCameraReact = cameraReact

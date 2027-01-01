@@ -414,6 +414,11 @@ object TimelineCompiler {
         return result
     }
 
+    /** The main figure's events and those of the actors (their captions and sounds count like any other). */
+    private fun everyEvent(script: AnimScript): List<com.example.data.ScriptEvent> =
+        if (script.overlayLayers.none { it.events != null }) script.events
+        else script.events + script.overlayLayers.filter { Cast.isActor(it) }.flatMap { it.events ?: emptyList() }
+
     /**
      * Extracts caption cues from [script]'s events. Kept as a separate pass
      * (rather than something computed alongside [compile]'s keyframe loop)
@@ -422,14 +427,14 @@ object TimelineCompiler {
      * into [BakedKeyframe] at all.
      */
     fun extractCaptions(script: AnimScript): List<CaptionCue> =
-        script.events
+        everyEvent(script)
             .filter { !it.caption.isNullOrBlank() }
             .sortedBy { it.timeSec }
             .map { CaptionCue(it.timeSec, it.timeSec + it.captionDurationSec.coerceAtLeast(0.1f), it.caption!!) }
 
     /** Extracts one-shot sound-effect trigger points — see [SoundEffectCue]'s doc comment. */
     fun extractSoundEffectCues(script: AnimScript): List<SoundEffectCue> =
-        script.events
+        everyEvent(script)
             .filter { !it.soundEffect.isNullOrBlank() }
             .sortedBy { it.timeSec }
             .map { SoundEffectCue(it.timeSec, it.soundEffect!!, it.soundEffectVolume) }

@@ -223,7 +223,7 @@ object VideoExporter {
             it.loadBlinkSchedule(project.script.blinkEvents, totalSec)
             it.loadFidgetSchedule(envelope, envFps)
             it.loadCaptions(TimelineCompiler.extractCaptions(project.script))
-            it.loadOverlayLayers(TimelineCompiler.extractOverlayLayers(project.script))
+            it.loadOverlayLayers(TimelineCompiler.extractOverlayLayers(project.script), project.script.walkStyles)
             it.loadCameraReact(project.script.cameraReact)
             it.actingContext = com.example.engine.acting.ActingContext.create(
                 appearance.actingIntensity, project.id, envelope, envFps, mouthShapes = mouthEnvelope,

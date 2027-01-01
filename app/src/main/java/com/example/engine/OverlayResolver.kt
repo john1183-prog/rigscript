@@ -36,6 +36,8 @@ data class ResolvedOverlay(
     val figurePoseAngles: List<Float>? = null,
     /** Only set when [type] == "figure" — see [com.example.engine.Expression]'s constants. */
     val figureExpression: Int = 0,
+    /** A figure layer with its own timeline (see [Cast]); null = the static supporting figure. */
+    val actor: ActorState? = null,
     /** See [com.example.data.OverlayLayer.inFrontOfFigure]. */
     val inFrontOfFigure: Boolean = true,
     /** See [com.example.data.OverlayLayer.screenSpace]. */
@@ -105,6 +107,8 @@ data class TimeResolvedOverlay(
     val figurePoseAngles: List<Float>? = null,
     /** Only set when [type] == "figure" — see [ResolvedOverlay.figureExpression]. */
     val figureExpression: Int = 0,
+    /** A figure layer with its own timeline (see [Cast]); null = the static supporting figure. */
+    val actor: ActorState? = null,
     /** See [com.example.data.OverlayLayer.inFrontOfFigure]. */
     val inFrontOfFigure: Boolean = true,
     /** See [com.example.data.OverlayLayer.screenSpace]. */
@@ -800,7 +804,7 @@ object OverlayResolver {
                 width = p.width, height = p.height, radius = p.radius,
                 glow = p.glow, glowColor = p.glowColor, glowRadius = p.glowRadius,
                 trailPoints = p.trailPointsLocal,
-                figurePoseAngles = p.figurePoseAngles, figureExpression = p.figureExpression,
+                figurePoseAngles = p.figurePoseAngles, figureExpression = p.figureExpression, actor = p.actor,
                 inFrontOfFigure = p.inFrontOfFigure,
                 screenSpace = w.screenSpace,
                 textUnits = p.textUnits,
